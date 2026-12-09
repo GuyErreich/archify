@@ -540,5 +540,17 @@
   "viewer.passport.back": "상위 다이어그램으로 돌아가기",
   "viewer.passport.back.aria": "상위 다이어그램으로 돌아가기",
   "viewer.nav.back": "뒤로",
-  "viewer.nav.back.title": "상위 다이어그램으로 돌아가기"
+  "viewer.nav.back.title": "상위 다이어그램으로 돌아가기",
+  "viewer.story.prev": "← 이전",
+  "viewer.story.next": "다음 →",
+  "viewer.story.steps": "스토리 단계",
+  "viewer.story.stepsToggle": "단계",
+  "viewer.story.info": "스토리 설명",
+  "viewer.story.details": "세부 정보 · 출처, 관계 →",
+  "viewer.story.esc": "Esc",
+  "viewer.story.captionIndex": "단계 {current} / {total}",
+  "viewer.story.stepBadge": "단계 {n}",
+  "viewer.story.hint": "← → 단계 · 1–9 이동 · Home / End · Enter 노드 열기 · Esc 닫기",
+  "viewer.story.hintShort": "← → 단계 · 1–9 이동 · Esc 닫기",
+  "viewer.story.allSteps": "← 모든 단계"
 }
