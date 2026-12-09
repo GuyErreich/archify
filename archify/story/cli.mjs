@@ -20,6 +20,8 @@ import {
   validatePlanAgainstParts,
   validatePortableSourcePath,
 } from './choreography-plan.mjs';
+import { buildInteractiveStoryHtml } from './interactive-html.mjs';
+import { compileInteractiveStory, STORY_LAYOUTS } from './interactive-plan.mjs';
 import { publishStorySvgOutputs, writeStoryOutput } from './output.mjs';
 import { buildStoryStageHtml } from './story-stage-html.mjs';
 import { compileStorySvg, createCompiledStoryTheme } from './story-svg.mjs';
@@ -30,7 +32,8 @@ const skillRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const EXPORT_TYPES = new Set(['architecture', 'workflow', 'sequence', 'dataflow', 'lifecycle', 'erd', 'tree', 'class', 'timeline', 'waterfall']);
 const LEGACY_ACTIONS = new Set(['scan', 'draft', 'attach']);
 const CHOREO_ACTIONS = new Set(['validate', 'svg', 'stage', 'video']);
-const VALUE_FLAGS = new Set(['--repo-root', '--theme', '--preset', '--quality', '--format', '--fps', '--start', '--seconds']);
+const INTERACTIVE_ACTIONS = new Set(['interactive']);
+const VALUE_FLAGS = new Set(['--repo-root', '--theme', '--preset', '--quality', '--format', '--fps', '--start', '--seconds', '--layout']);
 
 function runGit(repoRoot, args) {
   return spawnSync('git', ['--no-replace-objects', '-C', repoRoot, ...args], {
@@ -885,6 +888,183 @@ async function runStoryStageCommand(spec, opts, defaultTheme) {
   return result;
 }
 
+function parseInteractiveArgs(args) {
+  const options = {
+    json: false, repoRoot: undefined, layout: undefined, positional: [],
+  };
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--json') { options.json = true; continue; }
+    if (arg === '--repo-root') {
+      if (options.repoRoot) throw new Error('--repo-root may only be specified once.');
+      options.repoRoot = path.resolve(takeFlagValue('--repo-root', args, i));
+      i += 1; continue;
+    }
+    if (arg === '--layout') {
+      options.layout = takeFlagValue('--layout', args, i);
+      i += 1; continue;
+    }
+    if (arg.startsWith('--')) throw new Error(`Unknown story option ${arg}`);
+    options.positional.push(arg);
+  }
+  return options;
+}
+
+function loadChoreographyDiagrams(rawSpec, baseDir) {
+  const diagrams = {};
+  const htmlByView = {};
+  const factsByView = {};
+  for (const view of rawSpec.views || []) {
+    if (view.diagram) {
+      diagrams[view.id] = view.diagram;
+      continue;
+    }
+    if (!view.input) continue;
+    const inputPath = path.resolve(baseDir, view.input);
+    if (/\.json$/i.test(view.input)) {
+      diagrams[view.id] = readJsonFile(inputPath, { view: view.id });
+      continue;
+    }
+    if (!fs.existsSync(inputPath)) {
+      failChoreography('input/not-found', 'views', `View "${view.id}" HTML input not found: "${inputPath}".`, {
+        subject: { view: view.id, input: inputPath },
+        supportedFixes: ['pass an existing rendered native HTML file'],
+      });
+    }
+    const loaded = readStoryView(inputPath, { inferLegacyType: true });
+    htmlByView[view.id] = loaded.html;
+    factsByView[view.id] = loaded.facts;
+  }
+  return { diagrams, htmlByView, factsByView };
+}
+
+async function firstNativeHtml({ htmlByView, diagrams, repoRoot }) {
+  const html = Object.values(htmlByView).find(Boolean);
+  if (html) return html;
+  const firstView = Object.entries(diagrams)[0];
+  if (!firstView) {
+    failChoreography('story/missing-diagram', 'views', 'story interactive needs a native Viewer HTML file or a renderable view.', {
+      supportedFixes: ['pass native.html + brief.json, or a choreography view with HTML/JSON input'],
+    });
+  }
+  const [viewId, diagram] = firstView;
+  const temp = createOwnedTempDirectory('archify-story-interactive-');
+  const type = diagram.diagram_type;
+  const diagramInputPath = path.join(temp.path, `${viewId}.inline.json`);
+  fs.writeFileSync(diagramInputPath, `${JSON.stringify(diagram, null, 2)}\n`, 'utf8');
+  const htmlPath = path.join(temp.path, `${viewId}.html`);
+  try {
+    return renderDiagramToHtml({
+      type,
+      input: diagramInputPath,
+      out: htmlPath,
+      env: repoRoot ? { ARCHIFY_REPO_ROOT: repoRoot } : {},
+    });
+  } finally {
+    await temp.cleanup().catch(() => {});
+  }
+}
+
+async function runStoryInteractiveCommand(args) {
+  const opts = parseInteractiveArgs(args);
+  if (opts.layout !== undefined && !STORY_LAYOUTS.includes(opts.layout)) {
+    failChoreography(
+      'cli/unsupported-option',
+      'arguments',
+      `Unknown layout "${opts.layout}". Expected one of: ${STORY_LAYOUTS.join(', ')}.`,
+      {
+        subject: { option: '--layout', value: opts.layout },
+        supportedFixes: [`pass --layout ${STORY_LAYOUTS.join('|')}`],
+      },
+    );
+  }
+  const positional = opts.positional;
+  const outputArg = positional.at(-1);
+  const inputs = positional.slice(1, -1);
+  if (inputs.length !== 1 && inputs.length !== 2) {
+    throw new Error(
+      'Use story interactive <choreography.json> <out.html>, or story interactive <native.html> <brief.json> <out.html>.',
+    );
+  }
+
+  let compileInput;
+  let compileOptions = { repoRoot: opts.repoRoot };
+  if (opts.layout !== undefined) compileOptions.layout = opts.layout;
+  let nativeHtml;
+  const inputPaths = [];
+
+  if (inputs.length === 1) {
+    const specPath = path.resolve(inputs[0]);
+    const rawSpec = readJsonFile(specPath);
+    const baseDir = path.dirname(specPath);
+    const loaded = loadChoreographyDiagrams(rawSpec, baseDir);
+    inputPaths.push(specPath);
+    compileInput = rawSpec;
+    compileOptions = {
+      ...compileOptions,
+      diagrams: loaded.diagrams,
+      htmlByView: loaded.htmlByView,
+      factsByView: loaded.factsByView,
+      baseDir,
+    };
+    nativeHtml = await firstNativeHtml({
+      htmlByView: loaded.htmlByView,
+      diagrams: loaded.diagrams,
+      repoRoot: opts.repoRoot,
+    });
+  } else {
+    const htmlPath = path.resolve(inputs[0]);
+    const briefPath = path.resolve(inputs[1]);
+    if (!fs.existsSync(htmlPath)) {
+      failChoreography('input/not-found', 'input', `Source HTML not found: "${htmlPath}".`, {
+        subject: { input: htmlPath },
+        supportedFixes: ['pass an existing native Archify HTML file'],
+      });
+    }
+    const brief = readJsonFile(briefPath, { brief: briefPath });
+    const loaded = readStoryView(htmlPath, { inferLegacyType: true });
+    inputPaths.push(htmlPath, briefPath);
+    compileInput = {
+      brief,
+      html: loaded.html,
+      facts: loaded.facts,
+      diagramType: loaded.type,
+    };
+    compileOptions = { ...compileOptions, viewId: 'main', diagramType: loaded.type };
+    nativeHtml = loaded.html;
+  }
+
+  const { document, warnings } = compileInteractiveStory(compileInput, compileOptions);
+  for (const warning of warnings) {
+    console.error(`warn [MISSING_EXPLANATION] step "${warning.stepId}" highlights "${warning.elementId}" with no explanation or storyNote`);
+  }
+
+  const html = buildInteractiveStoryHtml(nativeHtml, document);
+  const safeHtml = writeValidatedStoryFile({
+    requestedOutput: outputArg,
+    requiredExtension: '.html',
+    inputPaths,
+    content: html,
+  });
+  const result = {
+    ok: true,
+    command: 'story',
+    action: 'interactive',
+    id: document.id,
+    title: document.title,
+    layout: document.layout,
+    steps: document.steps.length,
+    elements: Object.keys(document.elements).length,
+    warnings,
+    output: safeHtml,
+    bytes: Buffer.byteLength(html, 'utf8'),
+    sha256: sha256(html),
+  };
+  if (opts.json) console.log(JSON.stringify(result, null, 2));
+  else console.log(safeHtml);
+  return result;
+}
+
 export async function commandStory(args) {
   const json = args.includes('--json');
   const positional = [];
@@ -896,13 +1076,18 @@ export async function commandStory(args) {
   let inputForError;
   let briefForError;
   try {
-    if (!action || (!LEGACY_ACTIONS.has(action) && !CHOREO_ACTIONS.has(action))) {
-      throw new Error('Use story scan|draft|attach|validate|svg|stage|video ...');
+    if (!action || (!LEGACY_ACTIONS.has(action) && !CHOREO_ACTIONS.has(action) && !INTERACTIVE_ACTIONS.has(action))) {
+      throw new Error('Use story scan|draft|attach|validate|svg|stage|video|interactive ...');
     }
     if (LEGACY_ACTIONS.has(action)) {
       inputForError = positional[1] && path.resolve(positional[1]);
       briefForError = positional[2] && path.resolve(positional[2]);
       return runLegacyStoryCommand(args, json);
+    }
+    if (action === 'interactive') {
+      inputForError = positional[1] && path.resolve(positional[1]);
+      briefForError = positional.length >= 4 ? path.resolve(positional[2]) : undefined;
+      return await runStoryInteractiveCommand(args);
     }
 
     const opts = parseChoreographyArgs(args, action);
