@@ -540,5 +540,17 @@
   "viewer.passport.back": "返回上一級",
   "viewer.passport.back.aria": "返回父級圖",
   "viewer.nav.back": "返回",
-  "viewer.nav.back.title": "返回父級圖"
+  "viewer.nav.back.title": "返回父級圖",
+  "viewer.story.prev": "← 上一步",
+  "viewer.story.next": "下一步 →",
+  "viewer.story.steps": "故事步驟",
+  "viewer.story.stepsToggle": "步驟",
+  "viewer.story.info": "故事說明",
+  "viewer.story.details": "詳情 · 來源、關係 →",
+  "viewer.story.esc": "Esc",
+  "viewer.story.captionIndex": "步驟 {current} / {total}",
+  "viewer.story.stepBadge": "步驟 {n}",
+  "viewer.story.hint": "← → 切換步驟 · 1–9 跳轉 · Home / End · Enter 開啟節點 · Esc 關閉",
+  "viewer.story.hintShort": "← → 切換步驟 · 1–9 跳轉 · Esc 關閉",
+  "viewer.story.allSteps": "← 全部步驟"
 }

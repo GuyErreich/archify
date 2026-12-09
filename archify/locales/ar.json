@@ -540,5 +540,17 @@
   "viewer.passport.back": "العودة إلى المخطط الأصل",
   "viewer.passport.back.aria": "العودة إلى المخطط الأصل",
   "viewer.nav.back": "رجوع",
-  "viewer.nav.back.title": "العودة إلى المخطط الأصل"
+  "viewer.nav.back.title": "العودة إلى المخطط الأصل",
+  "viewer.story.prev": "← السابق",
+  "viewer.story.next": "التالي →",
+  "viewer.story.steps": "خطوات القصة",
+  "viewer.story.stepsToggle": "خطوات",
+  "viewer.story.info": "شرح القصة",
+  "viewer.story.details": "التفاصيل · المصادر والعلاقات →",
+  "viewer.story.esc": "Esc",
+  "viewer.story.captionIndex": "الخطوة {current} / {total}",
+  "viewer.story.stepBadge": "الخطوة {n}",
+  "viewer.story.hint": "← → خطوة · 1–9 انتقال · Home / End · Enter فتح العقدة · Esc إغلاق",
+  "viewer.story.hintShort": "← → خطوة · 1–9 انتقال · Esc إغلاق",
+  "viewer.story.allSteps": "← كل الخطوات"
 }

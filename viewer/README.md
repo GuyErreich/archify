@@ -8,6 +8,9 @@ motion mode and ownership, `node-finder.js` for node search and endpoint picking
 and legend previews, `route-probe.js` for directed paths and Route Journey,
 `focus.js` for semantic selection, relationships, reachability and shared flow tokens,
 `focus-handoff.js` for the shared step / guided-view focus, visibility, and camera-handoff layer,
+`story-info-renderer.js` for explanation-first node cards, `story-layout-stepper.js`,
+`story-layout-popover.js`, and `story-layout-rail.js` for interactive story chrome,
+`story-controller.js` for the interactive StoryDocument runtime,
 `guided-views.js` for chapter rail, story trail, playback shortcuts, and click-to-exit,
 `tree-branches.js` for hierarchy expand/collapse (active only on tree diagrams),
 `export.js` for export menus, serialization, images, cards, clipboard and WebM,
@@ -32,15 +35,15 @@ bytes. Rebuild other affected examples and distribution outputs according to
 [Contributing](../CONTRIBUTING.md#packages-and-generated-artifacts).
 
 Assembly inserts JavaScript fragments verbatim at fixed markers. It concatenates
-`css/01-theme.css` through `css/16-explanation.css` in filename order without
+`css/01-theme.css` through `css/17-story-interactive.css` in filename order without
 separators, then reindents the combined stylesheet four spaces inside the
 shell's `<style>` block. `fonts.css` is injected verbatim at `ARCHIFY:FONTS`,
 including its license and embedded font data. These rules preserve the delivered
 template bytes while keeping the standalone sources easy to edit.
-Reader, Chrome Layout, Camera, Radar, Motion Governor, Finder, Intent Trace, Semantic Lens, Route Probe, Focus, Focus Handoff and Export
+Reader, Chrome Layout, Camera, Radar, Motion Governor, Finder, Intent Trace, Semantic Lens, Route Probe, Focus, Focus Handoff, Story, and Export
 extractions preserve delivered HTML bytes. Focus Handoff is assembled after Focus
-and before Intent Trace so Guided Views (optional, currently unwired) and the
-upcoming StepController can share it. Guided Views stays out of the delivered
+and before the Story runtime so Guided Views (optional, currently unwired) and the
+interactive story controller can share it. Guided Views stays out of the delivered
 template until a later PR restores its shell marker. Export cleanup adds a
 private function and a call, changing script bytes but preserving cleanup order
 and SVG output. All JavaScript fragments retain classic-script scope and

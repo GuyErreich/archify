@@ -62,6 +62,13 @@
       var activePreviewIndex = -1;
       var previewOwnerToken = 0;
 
+      if (document.getElementById('archify-story-data')) {
+        if (panel) {
+          panel.hidden = true;
+          panel.setAttribute('data-story-disabled', '');
+        }
+        return { count: 0, active: function () { return null; } };
+      }
       try { views = JSON.parse(data.textContent || '[]'); } catch (_) { views = []; }
       if (views.length > MAX_VIEWS) views = views.slice(0, MAX_VIEWS);
       if (!views.length) return { count: 0, active: function () { return null; } };

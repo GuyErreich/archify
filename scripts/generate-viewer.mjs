@@ -23,6 +23,7 @@ export const viewerCssSources = [
   'css/14-canvas.css',
   'css/15-motion.css',
   'css/16-explanation.css',
+  'css/17-story-interactive.css',
 ];
 // A CSS marker occupies its own line. Its indent (zero for verbatim fonts)
 // applies to non-empty lines. Script markers preserve the surrounding shell.
@@ -41,6 +42,11 @@ const fragments = [
   ['/* ARCHIFY:TREE_BRANCHES */', 'tree-branches.js'],
   ['/* ARCHIFY:FOCUS */', 'focus.js'],
   ['/* ARCHIFY:FOCUS_HANDOFF */', 'focus-handoff.js', undefined, { optional: true }],
+  ['/* ARCHIFY:STORY_INFO */', 'story-info-renderer.js', undefined, { optional: true }],
+  ['/* ARCHIFY:STORY_LAYOUT_STEPPER */', 'story-layout-stepper.js', undefined, { optional: true }],
+  ['/* ARCHIFY:STORY_LAYOUT_POPOVER */', 'story-layout-popover.js', undefined, { optional: true }],
+  ['/* ARCHIFY:STORY_LAYOUT_RAIL */', 'story-layout-rail.js', undefined, { optional: true }],
+  ['/* ARCHIFY:STORY_CONTROLLER */', 'story-controller.js', undefined, { optional: true }],
   ['/* ARCHIFY:INTENT_TRACE */', 'intent-trace.js'],
   ['/* ARCHIFY:SEMANTIC_LENS */', 'semantic-lens.js'],
   ['/* ARCHIFY:ROUTE_PROBE */', 'route-probe.js'],

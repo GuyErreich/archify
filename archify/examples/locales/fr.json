@@ -511,5 +511,17 @@
   "viewer.feedback.star": "Mettre une Star",
   "viewer.feedback.starLabel": "Mettre une étoile à Archify sur GitHub",
   "viewer.feedback.starTitle": "Soutenir Archify sur GitHub",
-  "viewer.feedback.starBody": "Chaque étoile nous aide à continuer de le développer en open source."
+  "viewer.feedback.starBody": "Chaque étoile nous aide à continuer de le développer en open source.",
+  "viewer.story.prev": "← Précédent",
+  "viewer.story.next": "Suivant →",
+  "viewer.story.steps": "Étapes de l’histoire",
+  "viewer.story.stepsToggle": "Étapes",
+  "viewer.story.info": "Explication de l’histoire",
+  "viewer.story.details": "Détails · sources, relations →",
+  "viewer.story.esc": "Esc",
+  "viewer.story.captionIndex": "Étape {current} / {total}",
+  "viewer.story.stepBadge": "Étape {n}",
+  "viewer.story.hint": "← → étape · 1–9 saut · Home / End · Entrée ouvrir le nœud · Esc fermer",
+  "viewer.story.hintShort": "← → étape · 1–9 saut · Esc fermer",
+  "viewer.story.allSteps": "← Toutes les étapes"
 }
