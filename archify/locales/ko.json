@@ -552,5 +552,6 @@
   "viewer.story.stepBadge": "단계 {n}",
   "viewer.story.hint": "← → 단계 · 1–9 이동 · Home / End · Enter 노드 열기 · Esc 닫기",
   "viewer.story.hintShort": "← → 단계 · 1–9 이동 · Esc 닫기",
-  "viewer.story.allSteps": "← 모든 단계"
+  "viewer.story.allSteps": "← 모든 단계",
+  "viewer.story.notInStep": "이 단계에 없음"
 }

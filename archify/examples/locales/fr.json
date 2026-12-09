@@ -523,5 +523,6 @@
   "viewer.story.stepBadge": "Étape {n}",
   "viewer.story.hint": "← → étape · 1–9 saut · Home / End · Entrée ouvrir le nœud · Esc fermer",
   "viewer.story.hintShort": "← → étape · 1–9 saut · Esc fermer",
-  "viewer.story.allSteps": "← Toutes les étapes"
+  "viewer.story.allSteps": "← Toutes les étapes",
+  "viewer.story.notInStep": "Pas dans cette étape"
 }

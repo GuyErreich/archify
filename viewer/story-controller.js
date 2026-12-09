@@ -3,6 +3,17 @@
        Owns step index, layout adapters, keyboard guards, and the
        isolation layer between step visibility and Semantic Passport.
        ============================================================ */
+    window.ArchifyStory = {
+      state: function () {
+        return { step: -1, stepCount: 0, visible: [], highlighted: [], selected: null, layout: null, panel: null };
+      },
+      goTo: function () { return false; },
+      next: function () { return false; },
+      prev: function () { return false; },
+      inspect: function () { return false; },
+      close: function () { return false; }
+    };
+
     Archify.storyController = (function () {
       var api = {
         active: function () { return false; },
@@ -40,6 +51,7 @@
       var face = null;
       var adapter = null;
       var badges = [];
+      var writingHash = false;
       var LAYOUTS = { stepper: true, popover: true, rail: true };
 
       try { documentPayload = JSON.parse(dataNode.textContent || '{}'); } catch (_) { documentPayload = null; }
@@ -62,8 +74,10 @@
       adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName]) || (Archify.storyLayouts && Archify.storyLayouts.stepper) || null;
       if (adapter && typeof adapter.mount === 'function') adapter.mount(publicApi(), document);
 
-      goto(0, { instant: true, restore: true });
+      var boot = readHash(0);
+      goto(boot.step, { instant: true, restore: true, keepNode: boot.focus, updateUrl: false });
       bind();
+      writeHash();
 
       function disableGuidedViews() {
         var panel = document.getElementById('guided-views');
@@ -120,6 +134,42 @@
         return Array.prototype.find.call(svg.querySelectorAll('[data-node-id]'), function (node) {
           return node.getAttribute('data-node-id') === id;
         }) || null;
+      }
+
+      function clampStep(value) {
+        var n = parseInt(value, 10);
+        if (!isFinite(n)) return 0;
+        if (n >= 0 && n < steps.length) return n;
+        if (n === steps.length) return steps.length - 1;
+        return Math.max(0, Math.min(steps.length - 1, n));
+      }
+
+      function readHash(fallbackStep) {
+        var index = fallbackStep == null ? stepIndex : fallbackStep;
+        var focusId = null;
+        try {
+          var params = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+          if (params.has('step')) index = clampStep(params.get('step'));
+          focusId = params.get('focus');
+        } catch (_) {}
+        return { step: index, focus: focusId || null };
+      }
+
+      function writeHash() {
+        var params;
+        try { params = new URLSearchParams((location.hash || '').replace(/^#/, '')); }
+        catch (_) { params = new URLSearchParams(); }
+        params.set('step', String(stepIndex));
+        if (openNodeId) params.set('focus', openNodeId);
+        else params.delete('focus');
+        var next = params.toString();
+        var current = (location.hash || '').replace(/^#/, '');
+        if (next === current) return;
+        writingHash = true;
+        try {
+          history.replaceState(null, '', location.pathname + location.search + (next ? '#' + next : ''));
+        } catch (_) {}
+        writingHash = false;
       }
 
       function clearHighlights() {
@@ -251,6 +301,19 @@
         };
       }
 
+      function storyState() {
+        var step = currentStep();
+        return {
+          step: stepIndex,
+          stepCount: steps.length,
+          visible: visibleIds(step).filter(function (id) { return findNode(id); }),
+          highlighted: highlightIds(step).filter(function (id) { return findNode(id); }),
+          selected: openNodeId,
+          layout: layoutName,
+          panel: face === 'details' ? 'passport' : (face === 'explanation' ? 'explanation' : null)
+        };
+      }
+
       function syncAdapter() {
         if (adapter && typeof adapter.sync === 'function') adapter.sync(state());
       }
@@ -280,20 +343,46 @@
         }
       }
 
-      function goto(index, options) {
-        options = options || {};
-        if (index < 0 || index >= steps.length) return false;
-        if (options.keepInfo !== true) closeInfo({ silent: true });
-        stepIndex = index;
-        applyStep(currentStep(), options);
-        writeDom();
-        syncAdapter();
-        return true;
-      }
-
       function isVisible(id) {
         var node = findNode(id);
         return Boolean(node && !node.hasAttribute('data-step-focus-hidden'));
+      }
+
+      function restoreNodeFocus(id) {
+        var node = findNode(id);
+        if (!node || node.hasAttribute('data-step-focus-hidden')) return;
+        if (!node.hasAttribute('tabindex')) node.setAttribute('tabindex', '0');
+        try { node.focus({ preventScroll: true }); }
+        catch (_) { try { node.focus(); } catch (__) {} }
+      }
+
+      function goto(index, options) {
+        options = options || {};
+        if (index < 0 || index >= steps.length) return false;
+        var keepId = Object.prototype.hasOwnProperty.call(options, 'keepNode') ? options.keepNode : openNodeId;
+        var keepFace = Object.prototype.hasOwnProperty.call(options, 'keepFace') ? options.keepFace : face;
+        stepIndex = index;
+        applyStep(currentStep(), options);
+        if (keepId) {
+          if (isVisible(keepId)) {
+            var nextFace = keepFace;
+            var element = elements[keepId];
+            if (nextFace === 'explanation' && Archify.storyInfoRenderer &&
+                !Archify.storyInfoRenderer.hasExplanation(element, currentStep() && currentStep().id)) {
+              nextFace = 'details';
+            }
+            openNode(keepId, { face: nextFace || undefined, updateUrl: false });
+          } else {
+            closeInfo({ silent: true, restoreFocus: false, updateUrl: false });
+          }
+        } else if (openNodeId) {
+          closeInfo({ silent: true, restoreFocus: false, updateUrl: false });
+        } else {
+          writeDom();
+          syncAdapter();
+        }
+        if (options.updateUrl !== false) writeHash();
+        return true;
       }
 
       function openNode(id, options) {
@@ -308,11 +397,15 @@
           relationships: { incoming: [], outgoing: [] }
         };
         var step = currentStep() || {};
+        var highlighted = highlightIds(step);
         var nextFace = options.face;
         if (!nextFace) {
           nextFace = Archify.storyInfoRenderer && Archify.storyInfoRenderer.hasExplanation(element, step.id)
             ? 'explanation'
             : 'details';
+        } else if (nextFace === 'explanation' && Archify.storyInfoRenderer &&
+            !Archify.storyInfoRenderer.hasExplanation(element, step.id)) {
+          nextFace = 'details';
         }
         openNodeId = id;
         face = nextFace;
@@ -329,18 +422,21 @@
             step: step,
             stepIndex: stepIndex,
             face: face,
+            outsideHighlight: highlighted.indexOf(id) === -1,
             onDetails: function () { openNode(id, { face: 'details' }); },
             onExplanation: function () { openNode(id, { face: 'explanation' }); },
             onClose: function () { closeInfo(); }
           });
         }
         syncAdapter();
+        if (options.updateUrl !== false) writeHash();
         return true;
       }
 
       function closeInfo(options) {
         options = options || {};
         var hadPassport = passportOpen();
+        var restoreId = openNodeId;
         openNodeId = null;
         face = null;
         if (adapter && typeof adapter.hideInfo === 'function') adapter.hideInfo();
@@ -353,6 +449,8 @@
         writeDom();
         if (hadPassport) restoreStepView({ instant: true });
         if (!options.silent) syncAdapter();
+        if (options.updateUrl !== false) writeHash();
+        if (options.restoreFocus !== false && restoreId) restoreNodeFocus(restoreId);
         return true;
       }
 
@@ -402,7 +500,6 @@
         if (event.key === 'Escape') {
           if (openNodeId || passportOpen()) {
             event.preventDefault();
-            if (passportOpen() && layoutName !== 'rail' && face === 'details') closePassport();
             closeInfo();
           }
           return;
@@ -453,6 +550,12 @@
         }
       }
 
+      function syncFromHash() {
+        if (writingHash) return;
+        var parsed = readHash(stepIndex);
+        goto(parsed.step, { instant: true, keepNode: parsed.focus, updateUrl: false });
+      }
+
       function bind() {
         document.addEventListener('keydown', onKeydown, true);
         if (svg) {
@@ -466,9 +569,7 @@
           });
           observer.observe(svg, { attributes: true, attributeFilter: ['data-focus-active'] });
         }
-        window.addEventListener('hashchange', function () {
-          writeDom();
-        });
+        window.addEventListener('hashchange', syncFromHash);
       }
 
       function snapshot() {
@@ -513,6 +614,14 @@
       writeDom();
       syncAdapter();
       Object.keys(exported).forEach(function (key) { api[key] = exported[key]; });
+      window.ArchifyStory = {
+        state: storyState,
+        goTo: function (n) { return goto(clampStep(n)); },
+        next: function () { return goto(Math.min(steps.length - 1, stepIndex + 1)); },
+        prev: function () { return goto(Math.max(0, stepIndex - 1)); },
+        inspect: function (id) { return openNode(id); },
+        close: function () { return closeInfo(); }
+      };
       }
 
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

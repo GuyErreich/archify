@@ -552,5 +552,6 @@
   "viewer.story.stepBadge": "Step {n}",
   "viewer.story.hint": "← → step · 1–9 jump · Home / End · Enter open node · Esc close",
   "viewer.story.hintShort": "← → step · 1–9 jump · Esc close",
-  "viewer.story.allSteps": "← All steps"
+  "viewer.story.allSteps": "← All steps",
+  "viewer.story.notInStep": "Not in this step"
 }

@@ -500,5 +500,6 @@
   "viewer.story.stepBadge": "Passo {n}",
   "viewer.story.hint": "← → passo · 1–9 saltar · Home / End · Enter abrir nó · Esc fechar",
   "viewer.story.hintShort": "← → passo · 1–9 saltar · Esc fechar",
-  "viewer.story.allSteps": "← Todos os passos"
+  "viewer.story.allSteps": "← Todos os passos",
+  "viewer.story.notInStep": "Não está neste passo"
 }
