@@ -34,6 +34,7 @@ const COMMAND_USAGE = {
     'svg <choreography.json> <output.svg|stem> [--theme both|light|dark] [--preset name] [--still] [--repo-root path] [--json]',
     'stage <choreography.json> <output.html> [--theme light|dark] [--preset name] [--repo-root path] [--json]',
     'video <choreography.json> <output.mp4|output.webm> [--format mp4|webm] [--fps 30|60] [--theme light|dark] [--preset name] [--repo-root path] [--json]',
+    'interactive <choreography.json|native.html brief.json> <out.html> [--layout stepper|popover|rail] [--repo-root path] [--json]',
   ],
   render: '<type> <input.json> [output.html] [--quality standard|showcase] [--repo-root path]',
   compare: 'architecture <base.json> <head.json> [output.html] [--receipt path] [--json] [--quality standard|showcase] [--repo-root path]',
