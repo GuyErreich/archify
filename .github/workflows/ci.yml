@@ -426,20 +426,29 @@ jobs:
           # GitHub releases too, so releases/latest can name them instead of the
           # Archify Skill. Select the newest release whose tag is an Archify
           # v<major>.<minor>.<patch> tag.
-          latest_stable_tag="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '[.[] | select(.draft == false and .prerelease == false) | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))][0].tag_name')"
+          # Forks do not publish Skill releases; bind the public notifier to the
+          # canonical Skill repository and fetch that tag for the ZIP compare.
+          canonical_repo="tt-a1i/archify"
+          releases_repo="${GITHUB_REPOSITORY}"
+          tag_remote="origin"
+          if [[ "${GITHUB_REPOSITORY}" != "${canonical_repo}" ]]; then
+            releases_repo="${canonical_repo}"
+            tag_remote="https://github.com/${canonical_repo}.git"
+          fi
+          latest_stable_tag="$(gh api "repos/${releases_repo}/releases?per_page=100" --jq '[.[] | select(.draft == false and .prerelease == false) | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))][0].tag_name')"
           if [[ "$latest_stable_tag" != "v${manifest_version}" ]]; then
             echo "::error::stable.json v${manifest_version} must match the latest published stable Release ${latest_stable_tag:-'(missing)'}"
             exit 1
           fi
-          release_asset_id="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/v${manifest_version}" --jq 'select(.draft == false and .prerelease == false) | .assets[] | select(.name == "archify.zip") | .id')"
+          release_asset_id="$(gh api "repos/${releases_repo}/releases/tags/v${manifest_version}" --jq 'select(.draft == false and .prerelease == false) | .assets[] | select(.name == "archify.zip") | .id')"
           if [[ -z "$release_asset_id" ]]; then
             echo "::error::v${manifest_version} must have a published stable GitHub Release with an archify.zip asset before stable.json is merged"
             exit 1
           fi
           published_archive="$RUNNER_TEMP/archify-v${manifest_version}.zip"
-          gh api "repos/${GITHUB_REPOSITORY}/releases/assets/${release_asset_id}" \
+          gh api "repos/${releases_repo}/releases/assets/${release_asset_id}" \
             -H 'Accept: application/octet-stream' > "$published_archive"
-          git fetch --force --no-tags --depth=1 origin \
+          git fetch --force --no-tags --depth=1 "$tag_remote" \
             "refs/tags/v${manifest_version}:refs/tags/v${manifest_version}"
           tagged_archive="$RUNNER_TEMP/archify-tag-v${manifest_version}.zip"
           git show "v${manifest_version}:archify.zip" > "$tagged_archive"

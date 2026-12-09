@@ -40,6 +40,23 @@ function spawnBash(args, options) {
   return result;
 }
 
+function spawnUnzip(args, options = {}) {
+  const unzipCandidates = process.platform === 'win32'
+    ? [
+      process.env.UNZIP,
+      'C:\\Program Files\\Git\\usr\\bin\\unzip.exe',
+      'unzip',
+    ].filter(Boolean)
+    : ['unzip'];
+  let result;
+  for (const unzip of unzipCandidates) {
+    if (path.isAbsolute(unzip) && !fs.existsSync(unzip)) continue;
+    result = spawnSync(unzip, args, options);
+    if (result.error?.code !== 'ENOENT' && result.status !== 127) break;
+  }
+  return result;
+}
+
 function spawnBuildZip(outputPath, options = {}) {
   const script = path.join(repoRoot, 'scripts', 'build-zip.sh');
   const { cwd = repoRoot, env = process.env, ...rest } = options;
@@ -203,7 +220,7 @@ test('CI binds a public notifier manifest to the Release asset, tagged archive, 
   assert.equal(probe.status, 1, probe.stderr);
   assert.match(probe.stdout, /must match the latest published stable Release v0\.0\.0/);
   assert.deepEqual(probe.stderr.trim().split(/\r?\n/), [
-    'api', 'repos/example/project/releases?per_page=100', '--jq',
+    'api', 'repos/tt-a1i/archify/releases?per_page=100', '--jq',
     '[.[] | select(.draft == false and .prerelease == false) | select(.tag_name | test("^v[0-9]+\\\\.[0-9]+\\\\.[0-9]+$"))][0].tag_name',
   ]);
   assert.match(script, /validateStableUpdateManifest/);
@@ -711,7 +728,7 @@ canonicalZipTest('package smoke rejects every dependency metadata field in a bui
 
     const extracted = path.join(fixture, 'extracted');
     fs.mkdirSync(extracted);
-    const unzip = spawnSync('unzip', ['-q', archive, '-d', extracted], { encoding: 'utf8' });
+    const unzip = spawnUnzip(['-q', archive, '-d', extracted], { encoding: 'utf8' });
     assert.equal(unzip.status, 0, `${unzip.stdout}\n${unzip.stderr}`);
     const builtPackage = path.join(extracted, 'archify');
     const dependencyFields = {
@@ -748,7 +765,7 @@ canonicalZipTest('built archives contain the embedded notifier runtime', () => {
     const build = spawnBuildZip(archive);
     assert.equal(build.status, 0, `${build.stdout}\n${build.stderr}`);
 
-    const listing = spawnSync('unzip', ['-Z1', archive], { encoding: 'utf8' });
+    const listing = spawnUnzip(['-Z1', archive], { encoding: 'utf8' });
     assert.equal(listing.status, 0, `${listing.stdout}\n${listing.stderr}`);
     const entries = new Set(listing.stdout.trim().split('\n'));
     assert.ok(entries.has('archify/skill-release.json'));
@@ -780,7 +797,7 @@ canonicalZipTest('archive build excludes untracked files and external symlinks f
     const build = spawnBuildZip(archive);
     assert.equal(build.status, 0, `${build.stdout}\n${build.stderr}`);
 
-    const listing = spawnSync('unzip', ['-Z1', archive], { encoding: 'utf8' });
+    const listing = spawnUnzip(['-Z1', archive], { encoding: 'utf8' });
     assert.equal(listing.status, 0, `${listing.stdout}\n${listing.stderr}`);
     assert.doesNotMatch(listing.stdout, new RegExp(marker), 'untracked files and symlinks must not enter the archive');
   } finally {
