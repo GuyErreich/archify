@@ -542,7 +542,6 @@
   "viewer.nav.back": "กลับ",
   "viewer.nav.back.title": "กลับไปยังไดอะแกรมหลัก",
   "viewer.story.prev": "← ก่อนหน้า",
-  "viewer.story.next": "ถัดไป →",
   "viewer.story.steps": "ขั้นตอนเรื่องราว",
   "viewer.story.stepsToggle": "ขั้นตอน",
   "viewer.story.info": "คำอธิบายเรื่องราว",
@@ -553,5 +552,6 @@
   "viewer.story.hint": "← → ขั้นตอน · 1–9 กระโดด · Home / End · Enter เปิดโหนด · Esc ปิด",
   "viewer.story.hintShort": "← → ขั้นตอน · 1–9 กระโดด · Esc ปิด",
   "viewer.story.allSteps": "← ทุกขั้นตอน",
-  "viewer.story.notInStep": "ไม่อยู่ในขั้นตอนนี้"
+  "viewer.story.notInStep": "ไม่อยู่ในขั้นตอนนี้",
+  "viewer.story.nextStep": "ถัดไป →"
 }

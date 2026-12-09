@@ -542,7 +542,6 @@
   "viewer.nav.back": "Back",
   "viewer.nav.back.title": "Return to the parent diagram",
   "viewer.story.prev": "← Prev",
-  "viewer.story.next": "Next →",
   "viewer.story.steps": "Story steps",
   "viewer.story.stepsToggle": "Steps",
   "viewer.story.info": "Story explanation",
@@ -553,5 +552,6 @@
   "viewer.story.hint": "← → step · 1–9 jump · Home / End · Enter open node · Esc close",
   "viewer.story.hintShort": "← → step · 1–9 jump · Esc close",
   "viewer.story.allSteps": "← All steps",
-  "viewer.story.notInStep": "Not in this step"
+  "viewer.story.notInStep": "Not in this step",
+  "viewer.story.nextStep": "Next →"
 }

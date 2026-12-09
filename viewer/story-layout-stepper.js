@@ -91,7 +91,7 @@
           type: 'button',
           class: 'story-nav-btn story-nav-next',
           'data-story-action': 'next',
-          text: text('viewer.story.next')
+          text: text('viewer.story.nextStep')
         });
         countEl = el('span', { class: 'story-step-count', 'data-story-counter': '', 'aria-live': 'polite' });
         segments = el('div', {

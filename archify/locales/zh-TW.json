@@ -542,7 +542,6 @@
   "viewer.nav.back": "返回",
   "viewer.nav.back.title": "返回父級圖",
   "viewer.story.prev": "← 上一步",
-  "viewer.story.next": "下一步 →",
   "viewer.story.steps": "故事步驟",
   "viewer.story.stepsToggle": "步驟",
   "viewer.story.info": "故事說明",
@@ -553,5 +552,6 @@
   "viewer.story.hint": "← → 切換步驟 · 1–9 跳轉 · Home / End · Enter 開啟節點 · Esc 關閉",
   "viewer.story.hintShort": "← → 切換步驟 · 1–9 跳轉 · Esc 關閉",
   "viewer.story.allSteps": "← 全部步驟",
-  "viewer.story.notInStep": "不在目前步驟"
+  "viewer.story.notInStep": "不在目前步驟",
+  "viewer.story.nextStep": "下一步 →"
 }

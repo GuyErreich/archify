@@ -542,7 +542,6 @@
   "viewer.nav.back": "Volver",
   "viewer.nav.back.title": "Volver al diagrama principal",
   "viewer.story.prev": "← Anterior",
-  "viewer.story.next": "Siguiente →",
   "viewer.story.steps": "Pasos de la historia",
   "viewer.story.stepsToggle": "Pasos",
   "viewer.story.info": "Explicación de la historia",
@@ -553,5 +552,6 @@
   "viewer.story.hint": "← → paso · 1–9 saltar · Home / End · Enter abrir nodo · Esc cerrar",
   "viewer.story.hintShort": "← → paso · 1–9 saltar · Esc cerrar",
   "viewer.story.allSteps": "← Todos los pasos",
-  "viewer.story.notInStep": "No está en este paso"
+  "viewer.story.notInStep": "No está en este paso",
+  "viewer.story.nextStep": "Siguiente →"
 }

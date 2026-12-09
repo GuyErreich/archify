@@ -490,7 +490,6 @@
   "viewer.feedback.starTitle": "Archify auf GitHub unterstützen",
   "viewer.feedback.starBody": "Jeder Stern hilft uns, das Projekt offen weiterzuentwickeln.",
   "viewer.story.prev": "← Zurück",
-  "viewer.story.next": "Weiter →",
   "viewer.story.steps": "Story-Schritte",
   "viewer.story.stepsToggle": "Schritte",
   "viewer.story.info": "Story-Erklärung",
@@ -501,5 +500,6 @@
   "viewer.story.hint": "← → Schritt · 1–9 Sprung · Home / End · Enter öffnet den Knoten · Esc schließt",
   "viewer.story.hintShort": "← → Schritt · 1–9 Sprung · Esc schließt",
   "viewer.story.allSteps": "← Alle Schritte",
-  "viewer.story.notInStep": "Nicht in diesem Schritt"
+  "viewer.story.notInStep": "Nicht in diesem Schritt",
+  "viewer.story.nextStep": "Weiter →"
 }

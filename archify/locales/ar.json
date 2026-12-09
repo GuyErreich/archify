@@ -542,7 +542,6 @@
   "viewer.nav.back": "رجوع",
   "viewer.nav.back.title": "العودة إلى المخطط الأصل",
   "viewer.story.prev": "← السابق",
-  "viewer.story.next": "التالي →",
   "viewer.story.steps": "خطوات القصة",
   "viewer.story.stepsToggle": "خطوات",
   "viewer.story.info": "شرح القصة",
@@ -553,5 +552,6 @@
   "viewer.story.hint": "← → خطوة · 1–9 انتقال · Home / End · Enter فتح العقدة · Esc إغلاق",
   "viewer.story.hintShort": "← → خطوة · 1–9 انتقال · Esc إغلاق",
   "viewer.story.allSteps": "← كل الخطوات",
-  "viewer.story.notInStep": "ليس في هذه الخطوة"
+  "viewer.story.notInStep": "ليس في هذه الخطوة",
+  "viewer.story.nextStep": "التالي →"
 }

@@ -490,7 +490,6 @@
   "viewer.feedback.starTitle": "GitHub で Archify を応援",
   "viewer.feedback.starBody": "ひとつひとつのスターが、オープンソース開発を続ける励みになります。",
   "viewer.story.prev": "← 前へ",
-  "viewer.story.next": "次へ →",
   "viewer.story.steps": "ストーリーの手順",
   "viewer.story.stepsToggle": "手順",
   "viewer.story.info": "ストーリーの説明",
@@ -501,5 +500,6 @@
   "viewer.story.hint": "← → 手順 · 1–9 ジャンプ · Home / End · Enter でノードを開く · Esc で閉じる",
   "viewer.story.hintShort": "← → 手順 · 1–9 ジャンプ · Esc で閉じる",
   "viewer.story.allSteps": "← すべての手順",
-  "viewer.story.notInStep": "この手順にはありません"
+  "viewer.story.notInStep": "この手順にはありません",
+  "viewer.story.nextStep": "次へ →"
 }
