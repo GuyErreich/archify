@@ -552,5 +552,6 @@
   "viewer.story.stepBadge": "步骤 {n}",
   "viewer.story.hint": "← → 切换步骤 · 1–9 跳转 · Home / End · Enter 打开节点 · Esc 关闭",
   "viewer.story.hintShort": "← → 切换步骤 · 1–9 跳转 · Esc 关闭",
-  "viewer.story.allSteps": "← 全部步骤"
+  "viewer.story.allSteps": "← 全部步骤",
+  "viewer.story.notInStep": "不在当前步骤"
 }

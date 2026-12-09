@@ -19,6 +19,8 @@
         clone.style.removeProperty('clip-path');
         clone.removeAttribute('data-view-scale');
         clone.removeAttribute('data-focus-active');
+        clone.removeAttribute('data-story-step');
+        clone.removeAttribute('data-story-open-node');
         clone.removeAttribute('data-step-focus-active');
         clone.removeAttribute('data-step-focus-motion');
         clone.removeAttribute('data-step-handoff');
@@ -182,6 +184,8 @@
         });
         return !clone.hasAttribute('data-view-scale') &&
           !clone.hasAttribute('data-focus-active') &&
+          !clone.hasAttribute('data-story-step') &&
+          !clone.hasAttribute('data-story-open-node') &&
           !clone.hasAttribute('data-step-focus-active') &&
           !clone.hasAttribute('data-step-focus-motion') &&
           !clone.hasAttribute('data-step-handoff') &&

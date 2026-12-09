@@ -552,5 +552,6 @@
   "viewer.story.stepBadge": "Шаг {n}",
   "viewer.story.hint": "← → шаг · 1–9 переход · Home / End · Enter открыть узел · Esc закрыть",
   "viewer.story.hintShort": "← → шаг · 1–9 переход · Esc закрыть",
-  "viewer.story.allSteps": "← Все шаги"
+  "viewer.story.allSteps": "← Все шаги",
+  "viewer.story.notInStep": "Не на этом шаге"
 }

@@ -552,5 +552,6 @@
   "viewer.story.stepBadge": "Paso {n}",
   "viewer.story.hint": "← → paso · 1–9 saltar · Home / End · Enter abrir nodo · Esc cerrar",
   "viewer.story.hintShort": "← → paso · 1–9 saltar · Esc cerrar",
-  "viewer.story.allSteps": "← Todos los pasos"
+  "viewer.story.allSteps": "← Todos los pasos",
+  "viewer.story.notInStep": "No está en este paso"
 }

@@ -6332,6 +6332,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       cursor: pointer;
     }
     .story-info-title { color: var(--text); font-size: 0.95rem; }
+    .story-info-out-of-step {
+      display: inline-flex;
+      width: max-content;
+      padding: 0.08rem 0.45rem;
+      border: 1px solid color-mix(in srgb, var(--text-faint) 55%, var(--toolbar-border));
+      border-radius: 999px;
+      color: var(--text-faint);
+      font-size: 0.52rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
     .story-info-body p,
     .story-info-summary,
     .story-info-note p {
@@ -7706,6 +7718,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         clone.style.removeProperty('clip-path');
         clone.removeAttribute('data-view-scale');
         clone.removeAttribute('data-focus-active');
+        clone.removeAttribute('data-story-step');
+        clone.removeAttribute('data-story-open-node');
         clone.removeAttribute('data-step-focus-active');
         clone.removeAttribute('data-step-focus-motion');
         clone.removeAttribute('data-step-handoff');
@@ -7869,6 +7883,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         });
         return !clone.hasAttribute('data-view-scale') &&
           !clone.hasAttribute('data-focus-active') &&
+          !clone.hasAttribute('data-story-step') &&
+          !clone.hasAttribute('data-story-open-node') &&
           !clone.hasAttribute('data-step-focus-active') &&
           !clone.hasAttribute('data-step-focus-motion') &&
           !clone.hasAttribute('data-step-handoff') &&
@@ -12235,6 +12251,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function syncFocusFromHash() {
         try {
+          if (html.getAttribute('data-story-layout') || html.getAttribute('data-story-active') === 'true') return;
           var params = new URLSearchParams(location.hash.replace(/^#/, ''));
           var relation = params.get('relation');
           var initial = params.get('focus');
@@ -12719,6 +12736,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return el('span', { 'data-story-meta': kind, text: value });
       }
 
+      function outOfStepBadge(options) {
+        if (!options || !options.outsideHighlight) return null;
+        return el('span', {
+          class: 'story-info-out-of-step',
+          'data-story-not-in-step': '',
+          text: text('viewer.story.notInStep')
+        });
+      }
+
       function renderExplanation(host, options) {
         var element = options.element;
         var step = options.step || {};
@@ -12765,6 +12791,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             close
           ]),
           el('strong', { class: 'story-info-title', text: label }),
+          outOfStepBadge(options),
           el('div', { class: 'story-info-body' }, body ? [] : null),
           noteBox,
           details
@@ -12842,6 +12869,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             close
           ]),
           el('strong', { class: 'story-info-title', text: label }),
+          outOfStepBadge(options),
           el('div', { class: 'story-info-meta' }, [
             metaChip('kind', clip(element.kind)),
             metaChip('tag', clip(element.tag)),
@@ -13474,6 +13502,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
        Owns step index, layout adapters, keyboard guards, and the
        isolation layer between step visibility and Semantic Passport.
        ============================================================ */
+    window.ArchifyStory = {
+      state: function () {
+        return { step: -1, stepCount: 0, visible: [], highlighted: [], selected: null, layout: null, panel: null };
+      },
+      goTo: function () { return false; },
+      next: function () { return false; },
+      prev: function () { return false; },
+      inspect: function () { return false; },
+      close: function () { return false; }
+    };
+
     Archify.storyController = (function () {
       var api = {
         active: function () { return false; },
@@ -13511,6 +13550,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var face = null;
       var adapter = null;
       var badges = [];
+      var writingHash = false;
       var LAYOUTS = { stepper: true, popover: true, rail: true };
 
       try { documentPayload = JSON.parse(dataNode.textContent || '{}'); } catch (_) { documentPayload = null; }
@@ -13533,8 +13573,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName]) || (Archify.storyLayouts && Archify.storyLayouts.stepper) || null;
       if (adapter && typeof adapter.mount === 'function') adapter.mount(publicApi(), document);
 
-      goto(0, { instant: true, restore: true });
+      var boot = readHash(0);
+      goto(boot.step, { instant: true, restore: true, keepNode: boot.focus, updateUrl: false });
       bind();
+      writeHash();
 
       function disableGuidedViews() {
         var panel = document.getElementById('guided-views');
@@ -13591,6 +13633,42 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return Array.prototype.find.call(svg.querySelectorAll('[data-node-id]'), function (node) {
           return node.getAttribute('data-node-id') === id;
         }) || null;
+      }
+
+      function clampStep(value) {
+        var n = parseInt(value, 10);
+        if (!isFinite(n)) return 0;
+        if (n >= 0 && n < steps.length) return n;
+        if (n === steps.length) return steps.length - 1;
+        return Math.max(0, Math.min(steps.length - 1, n));
+      }
+
+      function readHash(fallbackStep) {
+        var index = fallbackStep == null ? stepIndex : fallbackStep;
+        var focusId = null;
+        try {
+          var params = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+          if (params.has('step')) index = clampStep(params.get('step'));
+          focusId = params.get('focus');
+        } catch (_) {}
+        return { step: index, focus: focusId || null };
+      }
+
+      function writeHash() {
+        var params;
+        try { params = new URLSearchParams((location.hash || '').replace(/^#/, '')); }
+        catch (_) { params = new URLSearchParams(); }
+        params.set('step', String(stepIndex));
+        if (openNodeId) params.set('focus', openNodeId);
+        else params.delete('focus');
+        var next = params.toString();
+        var current = (location.hash || '').replace(/^#/, '');
+        if (next === current) return;
+        writingHash = true;
+        try {
+          history.replaceState(null, '', location.pathname + location.search + (next ? '#' + next : ''));
+        } catch (_) {}
+        writingHash = false;
       }
 
       function clearHighlights() {
@@ -13722,6 +13800,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         };
       }
 
+      function storyState() {
+        var step = currentStep();
+        return {
+          step: stepIndex,
+          stepCount: steps.length,
+          visible: visibleIds(step).filter(function (id) { return findNode(id); }),
+          highlighted: highlightIds(step).filter(function (id) { return findNode(id); }),
+          selected: openNodeId,
+          layout: layoutName,
+          panel: face === 'details' ? 'passport' : (face === 'explanation' ? 'explanation' : null)
+        };
+      }
+
       function syncAdapter() {
         if (adapter && typeof adapter.sync === 'function') adapter.sync(state());
       }
@@ -13751,20 +13842,46 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       }
 
-      function goto(index, options) {
-        options = options || {};
-        if (index < 0 || index >= steps.length) return false;
-        if (options.keepInfo !== true) closeInfo({ silent: true });
-        stepIndex = index;
-        applyStep(currentStep(), options);
-        writeDom();
-        syncAdapter();
-        return true;
-      }
-
       function isVisible(id) {
         var node = findNode(id);
         return Boolean(node && !node.hasAttribute('data-step-focus-hidden'));
+      }
+
+      function restoreNodeFocus(id) {
+        var node = findNode(id);
+        if (!node || node.hasAttribute('data-step-focus-hidden')) return;
+        if (!node.hasAttribute('tabindex')) node.setAttribute('tabindex', '0');
+        try { node.focus({ preventScroll: true }); }
+        catch (_) { try { node.focus(); } catch (__) {} }
+      }
+
+      function goto(index, options) {
+        options = options || {};
+        if (index < 0 || index >= steps.length) return false;
+        var keepId = Object.prototype.hasOwnProperty.call(options, 'keepNode') ? options.keepNode : openNodeId;
+        var keepFace = Object.prototype.hasOwnProperty.call(options, 'keepFace') ? options.keepFace : face;
+        stepIndex = index;
+        applyStep(currentStep(), options);
+        if (keepId) {
+          if (isVisible(keepId)) {
+            var nextFace = keepFace;
+            var element = elements[keepId];
+            if (nextFace === 'explanation' && Archify.storyInfoRenderer &&
+                !Archify.storyInfoRenderer.hasExplanation(element, currentStep() && currentStep().id)) {
+              nextFace = 'details';
+            }
+            openNode(keepId, { face: nextFace || undefined, updateUrl: false });
+          } else {
+            closeInfo({ silent: true, restoreFocus: false, updateUrl: false });
+          }
+        } else if (openNodeId) {
+          closeInfo({ silent: true, restoreFocus: false, updateUrl: false });
+        } else {
+          writeDom();
+          syncAdapter();
+        }
+        if (options.updateUrl !== false) writeHash();
+        return true;
       }
 
       function openNode(id, options) {
@@ -13779,11 +13896,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           relationships: { incoming: [], outgoing: [] }
         };
         var step = currentStep() || {};
+        var highlighted = highlightIds(step);
         var nextFace = options.face;
         if (!nextFace) {
           nextFace = Archify.storyInfoRenderer && Archify.storyInfoRenderer.hasExplanation(element, step.id)
             ? 'explanation'
             : 'details';
+        } else if (nextFace === 'explanation' && Archify.storyInfoRenderer &&
+            !Archify.storyInfoRenderer.hasExplanation(element, step.id)) {
+          nextFace = 'details';
         }
         openNodeId = id;
         face = nextFace;
@@ -13800,18 +13921,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             step: step,
             stepIndex: stepIndex,
             face: face,
+            outsideHighlight: highlighted.indexOf(id) === -1,
             onDetails: function () { openNode(id, { face: 'details' }); },
             onExplanation: function () { openNode(id, { face: 'explanation' }); },
             onClose: function () { closeInfo(); }
           });
         }
         syncAdapter();
+        if (options.updateUrl !== false) writeHash();
         return true;
       }
 
       function closeInfo(options) {
         options = options || {};
         var hadPassport = passportOpen();
+        var restoreId = openNodeId;
         openNodeId = null;
         face = null;
         if (adapter && typeof adapter.hideInfo === 'function') adapter.hideInfo();
@@ -13824,6 +13948,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         writeDom();
         if (hadPassport) restoreStepView({ instant: true });
         if (!options.silent) syncAdapter();
+        if (options.updateUrl !== false) writeHash();
+        if (options.restoreFocus !== false && restoreId) restoreNodeFocus(restoreId);
         return true;
       }
 
@@ -13873,7 +13999,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (event.key === 'Escape') {
           if (openNodeId || passportOpen()) {
             event.preventDefault();
-            if (passportOpen() && layoutName !== 'rail' && face === 'details') closePassport();
             closeInfo();
           }
           return;
@@ -13924,6 +14049,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       }
 
+      function syncFromHash() {
+        if (writingHash) return;
+        var parsed = readHash(stepIndex);
+        goto(parsed.step, { instant: true, keepNode: parsed.focus, updateUrl: false });
+      }
+
       function bind() {
         document.addEventListener('keydown', onKeydown, true);
         if (svg) {
@@ -13937,9 +14068,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           });
           observer.observe(svg, { attributes: true, attributeFilter: ['data-focus-active'] });
         }
-        window.addEventListener('hashchange', function () {
-          writeDom();
-        });
+        window.addEventListener('hashchange', syncFromHash);
       }
 
       function snapshot() {
@@ -13984,6 +14113,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       writeDom();
       syncAdapter();
       Object.keys(exported).forEach(function (key) { api[key] = exported[key]; });
+      window.ArchifyStory = {
+        state: storyState,
+        goTo: function (n) { return goto(clampStep(n)); },
+        next: function () { return goto(Math.min(steps.length - 1, stepIndex + 1)); },
+        prev: function () { return goto(Math.max(0, stepIndex - 1)); },
+        inspect: function (id) { return openNode(id); },
+        close: function () { return closeInfo(); }
+      };
       }
 
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

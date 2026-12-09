@@ -500,5 +500,6 @@
   "viewer.story.stepBadge": "Schritt {n}",
   "viewer.story.hint": "← → Schritt · 1–9 Sprung · Home / End · Enter öffnet den Knoten · Esc schließt",
   "viewer.story.hintShort": "← → Schritt · 1–9 Sprung · Esc schließt",
-  "viewer.story.allSteps": "← Alle Schritte"
+  "viewer.story.allSteps": "← Alle Schritte",
+  "viewer.story.notInStep": "Nicht in diesem Schritt"
 }

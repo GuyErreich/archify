@@ -500,5 +500,6 @@
   "viewer.story.stepBadge": "手順 {n}",
   "viewer.story.hint": "← → 手順 · 1–9 ジャンプ · Home / End · Enter でノードを開く · Esc で閉じる",
   "viewer.story.hintShort": "← → 手順 · 1–9 ジャンプ · Esc で閉じる",
-  "viewer.story.allSteps": "← すべての手順"
+  "viewer.story.allSteps": "← すべての手順",
+  "viewer.story.notInStep": "この手順にはありません"
 }

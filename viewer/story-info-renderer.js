@@ -58,6 +58,15 @@
         return el('span', { 'data-story-meta': kind, text: value });
       }
 
+      function outOfStepBadge(options) {
+        if (!options || !options.outsideHighlight) return null;
+        return el('span', {
+          class: 'story-info-out-of-step',
+          'data-story-not-in-step': '',
+          text: text('viewer.story.notInStep')
+        });
+      }
+
       function renderExplanation(host, options) {
         var element = options.element;
         var step = options.step || {};
@@ -104,6 +113,7 @@
             close
           ]),
           el('strong', { class: 'story-info-title', text: label }),
+          outOfStepBadge(options),
           el('div', { class: 'story-info-body' }, body ? [] : null),
           noteBox,
           details
@@ -181,6 +191,7 @@
             close
           ]),
           el('strong', { class: 'story-info-title', text: label }),
+          outOfStepBadge(options),
           el('div', { class: 'story-info-meta' }, [
             metaChip('kind', clip(element.kind)),
             metaChip('tag', clip(element.tag)),

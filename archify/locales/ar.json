@@ -552,5 +552,6 @@
   "viewer.story.stepBadge": "الخطوة {n}",
   "viewer.story.hint": "← → خطوة · 1–9 انتقال · Home / End · Enter فتح العقدة · Esc إغلاق",
   "viewer.story.hintShort": "← → خطوة · 1–9 انتقال · Esc إغلاق",
-  "viewer.story.allSteps": "← كل الخطوات"
+  "viewer.story.allSteps": "← كل الخطوات",
+  "viewer.story.notInStep": "ليس في هذه الخطوة"
 }
