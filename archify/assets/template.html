@@ -6227,6 +6227,60 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       outline-offset: 1px;
     }
 
+    /* Layout A keeps the stepper bar inside a 1440×900 fold: the page is a
+       100dvh flex column, the canvas shrinks, and the drawer opens above the
+       docked bar instead of pushing it off-screen. */
+    html[data-story-layout="stepper"]:not([data-embed="true"]) body {
+      height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .container {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      width: 100%;
+      height: calc(100dvh - var(--archify-page-top) - 2rem);
+      max-height: calc(100dvh - var(--archify-page-top) - 2rem);
+      min-height: 0;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .header {
+      flex: none;
+      margin-bottom: 0;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .diagram-container {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      overflow: hidden;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .diagram-container > svg {
+      flex: 1 1 auto;
+      height: 100%;
+      width: 100%;
+      min-height: 0;
+      min-width: 0;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .story-stepper-host {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      margin-top: 0;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .story-drawer:not([hidden]) {
+      flex: 0 1 auto;
+      max-height: min(28vh, 14rem);
+      overflow: auto;
+      margin-bottom: 0.5rem;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .reader-rail,
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .rail-reveal {
+      display: none;
+    }
+
     .story-stepper-host { margin-top: 0.65rem; }
     .story-stepper {
       padding: 0.7rem 1rem 0.45rem;
@@ -6299,6 +6353,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .story-drawer[hidden],
     .story-popover[hidden],
     .story-rail-drill[hidden],
+    .story-rail-list[hidden],
     .story-dock-menu[hidden] { display: none; }
     .story-sheet-handle {
       display: none;
@@ -6483,6 +6538,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     .story-rail-index { color: var(--text-faint); font-size: 0.62rem; }
     .story-rail-list { display: grid; gap: 0.4rem; flex: 1 1 auto; align-content: start; }
+    .story-rail-list[hidden],
+    .story-rail[data-story-rail-mode="drill"] .story-rail-list { display: none; }
     .story-rail-item {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
@@ -6544,6 +6601,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
 
     @media (max-width: 720px) {
+      html[data-story-layout="stepper"]:not([data-embed="true"]) .container {
+        padding-bottom: 4.4rem;
+      }
+      html[data-story-layout="stepper"]:not([data-embed="true"]) .story-stepper-host {
+        height: 0;
+        margin: 0;
+        overflow: visible;
+      }
       .story-step-caption { left: 0.5rem; top: 0.5rem; }
       .story-drawer[data-story-sheet],
       .story-popover[data-story-sheet],
@@ -6571,6 +6636,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         z-index: 41;
         transform: none;
         border-radius: 0.85rem;
+        /* --panel is translucent in dark; --toolbar-menu-bg is the opaque chrome fill. */
+        background: var(--toolbar-menu-bg);
+        backdrop-filter: none;
       }
       .story-dock { justify-content: center; }
       .story-stepper-hint { display: none; }
@@ -12832,7 +12900,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             type: 'button',
             class: 'story-info-back',
             'data-story-action': 'explanation',
-            text: text('viewer.passport.explanation.backLink')
+            text: text('viewer.story.backToExplanation')
           })
           : null;
         close.addEventListener('click', function (event) {
@@ -13872,10 +13940,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             }
             openNode(keepId, { face: nextFace || undefined, updateUrl: false });
           } else {
-            closeInfo({ silent: true, restoreFocus: false, updateUrl: false });
+            closeInfo({ restoreFocus: false, updateUrl: false });
           }
         } else if (openNodeId) {
-          closeInfo({ silent: true, restoreFocus: false, updateUrl: false });
+          closeInfo({ restoreFocus: false, updateUrl: false });
         } else {
           writeDom();
           syncAdapter();

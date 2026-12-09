@@ -154,7 +154,7 @@
             type: 'button',
             class: 'story-info-back',
             'data-story-action': 'explanation',
-            text: text('viewer.passport.explanation.backLink')
+            text: text('viewer.story.backToExplanation')
           })
           : null;
         close.addEventListener('click', function (event) {

@@ -553,5 +553,6 @@
   "viewer.story.hintShort": "← → step · 1–9 jump · Esc close",
   "viewer.story.allSteps": "← All steps",
   "viewer.story.notInStep": "Not in this step",
-  "viewer.story.nextStep": "Next →"
+  "viewer.story.nextStep": "Next →",
+  "viewer.story.backToExplanation": "← Explain"
 }

@@ -524,5 +524,6 @@
   "viewer.story.hintShort": "← → étape · 1–9 saut · Esc fermer",
   "viewer.story.allSteps": "← Toutes les étapes",
   "viewer.story.notInStep": "Pas dans cette étape",
-  "viewer.story.nextStep": "Suivant →"
+  "viewer.story.nextStep": "Suivant →",
+  "viewer.story.backToExplanation": "← Expliquer"
 }

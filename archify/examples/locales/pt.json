@@ -501,5 +501,6 @@
   "viewer.story.hintShort": "← → passo · 1–9 saltar · Esc fechar",
   "viewer.story.allSteps": "← Todos os passos",
   "viewer.story.notInStep": "Não está neste passo",
-  "viewer.story.nextStep": "Seguinte →"
+  "viewer.story.nextStep": "Seguinte →",
+  "viewer.story.backToExplanation": "← Explicar"
 }

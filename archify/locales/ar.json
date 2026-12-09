@@ -553,5 +553,6 @@
   "viewer.story.hintShort": "← → خطوة · 1–9 انتقال · Esc إغلاق",
   "viewer.story.allSteps": "← كل الخطوات",
   "viewer.story.notInStep": "ليس في هذه الخطوة",
-  "viewer.story.nextStep": "التالي →"
+  "viewer.story.nextStep": "التالي →",
+  "viewer.story.backToExplanation": "← شرح"
 }
