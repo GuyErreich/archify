@@ -890,7 +890,7 @@ async function runStoryStageCommand(spec, opts, defaultTheme) {
 
 function parseInteractiveArgs(args) {
   const options = {
-    json: false, repoRoot: undefined, layout: 'stepper', positional: [],
+    json: false, repoRoot: undefined, layout: undefined, positional: [],
   };
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
@@ -967,7 +967,7 @@ async function firstNativeHtml({ htmlByView, diagrams, repoRoot }) {
 
 async function runStoryInteractiveCommand(args) {
   const opts = parseInteractiveArgs(args);
-  if (!STORY_LAYOUTS.includes(opts.layout)) {
+  if (opts.layout !== undefined && !STORY_LAYOUTS.includes(opts.layout)) {
     failChoreography(
       'cli/unsupported-option',
       'arguments',
@@ -988,7 +988,8 @@ async function runStoryInteractiveCommand(args) {
   }
 
   let compileInput;
-  let compileOptions = { layout: opts.layout, repoRoot: opts.repoRoot };
+  let compileOptions = { repoRoot: opts.repoRoot };
+  if (opts.layout !== undefined) compileOptions.layout = opts.layout;
   let nativeHtml;
   const inputPaths = [];
 

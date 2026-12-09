@@ -301,12 +301,25 @@ test('MISSING_EXPLANATION warns only when a highlighted node has neither explana
   assert.equal(noted.warnings.some((warning) => warning.elementId === 'gateway'), false);
 });
 
-test('layout option defaults to stepper, overrides input, and rejects invalid values', () => {
+test('layout option defaults to stepper, uses authored layout, overrides input, and rejects invalid values', () => {
   const input = choreography();
   assert.equal(input.layout, 'rail');
-  assert.equal(compileInteractiveStory(input).document.layout, 'stepper');
+  assert.equal(compileInteractiveStory(input).document.layout, 'rail');
+  const untitled = structuredClone(input);
+  delete untitled.layout;
+  assert.equal(compileInteractiveStory(untitled).document.layout, 'stepper');
   assert.equal(compileInteractiveStory(input, { layout: 'popover' }).document.layout, 'popover');
   assert.throws(() => compileInteractiveStory(input, { layout: 'carousel' }), /Unknown layout "carousel"/);
+  const invalidAuthored = structuredClone(input);
+  invalidAuthored.layout = 'carousel';
+  assert.throws(() => compileInteractiveStory(invalidAuthored), /Unknown layout "carousel"/);
+  const briefInput = {
+    brief: { ...brief(), layout: 'popover' },
+    html: nativeHtml(),
+    facts: factsFromHtml(),
+    diagramType: 'architecture',
+  };
+  assert.equal(compileInteractiveStory(briefInput).document.layout, 'popover');
 });
 
 test('compiled documents validate against story-document.schema.json', () => {
@@ -319,7 +332,7 @@ test('compiled documents validate against story-document.schema.json', () => {
   assert.equal(validateStoryDocument(badLayout), false);
 });
 
-test('story interactive CLI defaults layout, overrides input, and rejects invalid --layout', () => {
+test('story interactive CLI uses authored layout, overrides with --layout, and rejects invalid values', () => {
   const dir = scratch();
   const htmlPath = path.join(dir, 'native.html');
   const briefPath = path.join(dir, 'brief.json');
@@ -330,22 +343,38 @@ test('story interactive CLI defaults layout, overrides input, and rejects invali
   spec.views = [{ id: 'arch', type: 'architecture', input: 'native.html' }];
   fs.writeFileSync(choreoPath, JSON.stringify(spec, null, 2));
 
-  const defaultOut = path.join(dir, 'default.html');
-  const defaultRun = run(['story', 'interactive', choreoPath, defaultOut, '--json'], dir);
-  assert.equal(defaultRun.status, 0, defaultRun.stderr + defaultRun.stdout);
-  const defaultReceipt = JSON.parse(defaultRun.stdout);
-  assert.equal(defaultReceipt.layout, 'stepper');
-  assert.match(fs.readFileSync(defaultOut, 'utf8'), /data-story-layout="stepper"/);
-  assert.match(defaultRun.stderr, /warn \[MISSING_EXPLANATION] step "clientStep" highlights "client" with no explanation or storyNote/);
+  const authoredOut = path.join(dir, 'authored.html');
+  const authoredRun = run(['story', 'interactive', choreoPath, authoredOut, '--json'], dir);
+  assert.equal(authoredRun.status, 0, authoredRun.stderr + authoredRun.stdout);
+  const authoredReceipt = JSON.parse(authoredRun.stdout);
+  assert.equal(authoredReceipt.layout, 'rail');
+  assert.match(fs.readFileSync(authoredOut, 'utf8'), /data-story-layout="rail"/);
+  assert.match(authoredRun.stderr, /warn \[MISSING_EXPLANATION] step "clientStep" highlights "client" with no explanation or storyNote/);
 
   const overrideOut = path.join(dir, 'popover.html');
-  const overrideRun = run(['story', 'interactive', htmlPath, briefPath, overrideOut, '--layout', 'popover', '--json'], dir);
+  const overrideRun = run(['story', 'interactive', choreoPath, overrideOut, '--layout', 'popover', '--json'], dir);
   assert.equal(overrideRun.status, 0, overrideRun.stderr + overrideRun.stdout);
   assert.equal(JSON.parse(overrideRun.stdout).layout, 'popover');
   assert.match(fs.readFileSync(overrideOut, 'utf8'), /data-story-layout="popover"/);
 
-  const invalid = run(['story', 'interactive', choreoPath, path.join(dir, 'bad.html'), '--layout', 'carousel'], dir);
-  assert.notEqual(invalid.status, 0);
-  assert.match(invalid.stderr, /Unknown layout "carousel"/);
+  const briefOut = path.join(dir, 'brief.html');
+  const briefRun = run(['story', 'interactive', htmlPath, briefPath, briefOut, '--json'], dir);
+  assert.equal(briefRun.status, 0, briefRun.stderr + briefRun.stdout);
+  assert.equal(JSON.parse(briefRun.stdout).layout, 'stepper');
+  assert.match(fs.readFileSync(briefOut, 'utf8'), /data-story-layout="stepper"/);
+
+  const invalidFlag = run(['story', 'interactive', choreoPath, path.join(dir, 'bad.html'), '--layout', 'carousel'], dir);
+  assert.notEqual(invalidFlag.status, 0);
+  assert.match(invalidFlag.stderr, /Unknown layout "carousel"/);
   assert.equal(fs.existsSync(path.join(dir, 'bad.html')), false);
+
+  const invalidAuthoredPath = path.join(dir, 'invalid-layout.json');
+  const invalidSpec = choreography();
+  invalidSpec.layout = 'carousel';
+  invalidSpec.views = [{ id: 'arch', type: 'architecture', input: 'native.html' }];
+  fs.writeFileSync(invalidAuthoredPath, JSON.stringify(invalidSpec, null, 2));
+  const invalidAuthored = run(['story', 'interactive', invalidAuthoredPath, path.join(dir, 'authored-bad.html')], dir);
+  assert.notEqual(invalidAuthored.status, 0);
+  assert.match(invalidAuthored.stderr, /Unknown layout "carousel"/);
+  assert.equal(fs.existsSync(path.join(dir, 'authored-bad.html')), false);
 });

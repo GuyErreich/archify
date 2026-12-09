@@ -34,8 +34,17 @@ function fail(code, message, extra = {}) {
   failChoreography(code, extra.stage || 'manifest', message, extra);
 }
 
-function resolveLayout(_input, options = {}) {
-  const raw = options.layout !== undefined ? options.layout : 'stepper';
+function authoredLayout(input) {
+  const obj = asObject(input);
+  if (!obj) return undefined;
+  if (obj.layout !== undefined) return obj.layout;
+  const brief = asObject(obj.brief);
+  if (brief && brief.layout !== undefined) return brief.layout;
+  return undefined;
+}
+
+function resolveLayout(input, options = {}) {
+  const raw = options.layout ?? authoredLayout(input) ?? 'stepper';
   if (!LAYOUTS.has(raw)) {
     fail('story/invalid-layout', `Unknown layout "${raw}". Expected one of: ${STORY_LAYOUTS.join(', ')}.`, {
       stage: 'arguments',
