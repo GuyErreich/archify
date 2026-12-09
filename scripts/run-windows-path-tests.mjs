@@ -10,6 +10,7 @@ import {
   sameLocation,
   sidecarNamespaceComponentKey,
 } from '../archify/renderers/shared/path-semantics.mjs';
+import { parseRepositoryRemote } from '../archify/renderers/shared/repository-location.mjs';
 import { checkForUpdate } from '../archify/scripts/check-update.mjs';
 import { stageCleanSkill } from './stage-clean-skill.mjs';
 
@@ -45,6 +46,18 @@ function runCli(args, { timeout = 120_000 } = {}) {
 
 function requireSuccess(label, result) {
   assert.equal(result.status, 0, commandFailure(label, result));
+}
+
+const UPSTREAM_GITHUB_REPOSITORY = 'https://github.com/tt-a1i/archify';
+
+function expectedEvidenceRepositoryUrl() {
+  const origin = spawnSync('git', ['-C', repoRoot, 'remote', 'get-url', 'origin'], {
+    encoding: 'utf8',
+  });
+  if (origin.status !== 0) return UPSTREAM_GITHUB_REPOSITORY;
+  const location = parseRepositoryRemote(origin.stdout.trim());
+  if (location?.provider !== 'github' || !location.path) return UPSTREAM_GITHUB_REPOSITORY;
+  return `https://github.com/${location.path}`;
 }
 
 function requireControlledDirectory(name) {
@@ -260,7 +273,7 @@ async function runControlledWindowsPathE2E() {
     requireSuccess('repository revision discovery', revision);
     const evidenceDiagram = JSON.parse(fs.readFileSync(architectureInput, 'utf8'));
     evidenceDiagram.meta.repository = {
-      url: 'https://github.com/tt-a1i/archify',
+      url: expectedEvidenceRepositoryUrl(),
       revision: revision.stdout.trim(),
     };
     evidenceDiagram.components[0].sources = [{

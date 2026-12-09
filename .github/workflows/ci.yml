@@ -412,11 +412,17 @@ jobs:
           test "$RUN_MANIFEST" = true
           case "$CI_SCOPE" in docs|core|full) ;; *) exit 1 ;; esac
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           package-manager-cache: false
           node-version: 22
+      - name: Skip upstream Release check on forks
+        if: github.repository != 'tt-a1i/archify'
+        run: echo '::notice::Skipped the public notifier Release check because this repository is not tt-a1i/archify.'
       - name: Public notifier manifest must reference an existing stable Release
+        if: github.repository == 'tt-a1i/archify'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

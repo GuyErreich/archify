@@ -190,7 +190,16 @@ test('an exact tag fetch restores an annotated object after a SHA-only checkout'
 test('CI binds a public notifier manifest to the Release asset, tagged archive, and tag tree build', () => {
   const workflow = fs.readFileSync(path.join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
   const job = parse(workflow).jobs['published-update-manifest'];
+  const checkout = job.steps.find(step => step.uses?.startsWith('actions/checkout@'));
+  const notice = job.steps.find(step => step.name === 'Skip upstream Release check on forks');
   const step = job.steps.find(step => step.name === 'Public notifier manifest must reference an existing stable Release');
+  const guard = job.steps.find(step => step.name === 'Require successful scope checks');
+  assert.ok(guard);
+  assert.equal(guard.if, undefined);
+  assert.equal(checkout.with?.['persist-credentials'], false);
+  assert.equal(notice.if, "github.repository != 'tt-a1i/archify'");
+  assert.match(notice.run, /Skipped the public notifier Release check because this repository is not tt-a1i\/archify/);
+  assert.equal(step.if, "github.repository == 'tt-a1i/archify'");
   const script = step.run.split('\n').filter(line => !line.trimStart().startsWith('#')).join('\n');
   // Capture the actual first API request. A filter left only in a comment must fail.
   const gh = 'gh() { printf "%s\\n" "$@" >&2; case "$2" in */releases\\?*) echo v0.0.0;; *) return 71;; esac; }';
