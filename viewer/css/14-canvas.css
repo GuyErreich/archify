@@ -457,10 +457,6 @@ svg[data-step-focus-active] [data-graph-role="automatic-crossover"]:has(> [data-
 svg[data-step-focus-active] [data-step-focus-selected] {
   filter: drop-shadow(0 0 10px var(--frontend-stroke));
 }
-svg[data-step-focus-active] [data-step-focus-hidden] {
-  opacity: 0;
-  pointer-events: none;
-}
 svg[data-step-handoff] [data-node-id][data-step-handoff-role="stay"] { opacity: 1; }
 svg[data-step-handoff] [data-node-id][data-step-handoff-role="enter"] { opacity: 0.78; }
 svg[data-step-handoff] [data-node-id][data-step-handoff-role="leave"] { opacity: 0.26; }
@@ -481,6 +477,14 @@ svg[data-focus-active] [data-focus-match] { opacity: 1; }
 svg[data-focus-active] [data-graph-role="automatic-crossover"]:has(> [data-focus-match]) > [data-graph-role="automatic-crossover-underlay"] { opacity: 1; }
 svg[data-focus-active] [data-focus-selected] {
   filter: drop-shadow(0 0 10px var(--frontend-stroke));
+}
+/* Step-hidden must outrank Passport dim/match (same (0,2,1) specificity as
+   [data-node-id] / [data-focus-match], plus a dual-active selector that beats
+   higher-specificity Passport node/edge/neighbor rules). */
+svg[data-step-focus-active] [data-step-focus-hidden],
+svg[data-step-focus-active][data-focus-active] [data-step-focus-hidden] {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Authored Reachability is a bounded graph query over the relationships
