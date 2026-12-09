@@ -542,7 +542,6 @@
   "viewer.nav.back": "Назад",
   "viewer.nav.back.title": "Вернуться к родительской диаграмме",
   "viewer.story.prev": "← Назад",
-  "viewer.story.next": "Далее →",
   "viewer.story.steps": "Шаги истории",
   "viewer.story.stepsToggle": "Шаги",
   "viewer.story.info": "Пояснение истории",
@@ -553,5 +552,6 @@
   "viewer.story.hint": "← → шаг · 1–9 переход · Home / End · Enter открыть узел · Esc закрыть",
   "viewer.story.hintShort": "← → шаг · 1–9 переход · Esc закрыть",
   "viewer.story.allSteps": "← Все шаги",
-  "viewer.story.notInStep": "Не на этом шаге"
+  "viewer.story.notInStep": "Не на этом шаге",
+  "viewer.story.nextStep": "Далее →"
 }

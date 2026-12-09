@@ -542,7 +542,6 @@
   "viewer.nav.back": "뒤로",
   "viewer.nav.back.title": "상위 다이어그램으로 돌아가기",
   "viewer.story.prev": "← 이전",
-  "viewer.story.next": "다음 →",
   "viewer.story.steps": "스토리 단계",
   "viewer.story.stepsToggle": "단계",
   "viewer.story.info": "스토리 설명",
@@ -553,5 +552,6 @@
   "viewer.story.hint": "← → 단계 · 1–9 이동 · Home / End · Enter 노드 열기 · Esc 닫기",
   "viewer.story.hintShort": "← → 단계 · 1–9 이동 · Esc 닫기",
   "viewer.story.allSteps": "← 모든 단계",
-  "viewer.story.notInStep": "이 단계에 없음"
+  "viewer.story.notInStep": "이 단계에 없음",
+  "viewer.story.nextStep": "다음 →"
 }

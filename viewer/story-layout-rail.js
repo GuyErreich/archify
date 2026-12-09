@@ -77,7 +77,7 @@
         info = el('div', { class: 'story-rail-info', 'data-story-info-host': '' });
         drill = el('div', { class: 'story-rail-drill', hidden: true }, [info]);
         prevBtn = el('button', { type: 'button', class: 'story-nav-btn story-nav-prev', 'data-story-action': 'prev', text: text('viewer.story.prev') });
-        nextBtn = el('button', { type: 'button', class: 'story-nav-btn story-nav-next', 'data-story-action': 'next', text: text('viewer.story.next') });
+        nextBtn = el('button', { type: 'button', class: 'story-nav-btn story-nav-next', 'data-story-action': 'next', text: text('viewer.story.nextStep') });
         countEl = el('span', { class: 'story-step-count', 'data-story-counter': '', 'aria-live': 'polite' });
         host = el('aside', {
           class: 'story-chrome story-rail no-print',

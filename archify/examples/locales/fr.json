@@ -513,7 +513,6 @@
   "viewer.feedback.starTitle": "Soutenir Archify sur GitHub",
   "viewer.feedback.starBody": "Chaque étoile nous aide à continuer de le développer en open source.",
   "viewer.story.prev": "← Précédent",
-  "viewer.story.next": "Suivant →",
   "viewer.story.steps": "Étapes de l’histoire",
   "viewer.story.stepsToggle": "Étapes",
   "viewer.story.info": "Explication de l’histoire",
@@ -524,5 +523,6 @@
   "viewer.story.hint": "← → étape · 1–9 saut · Home / End · Entrée ouvrir le nœud · Esc fermer",
   "viewer.story.hintShort": "← → étape · 1–9 saut · Esc fermer",
   "viewer.story.allSteps": "← Toutes les étapes",
-  "viewer.story.notInStep": "Pas dans cette étape"
+  "viewer.story.notInStep": "Pas dans cette étape",
+  "viewer.story.nextStep": "Suivant →"
 }

@@ -101,7 +101,7 @@
           info = el('div', { class: 'story-popover-body', 'data-story-info-host': '' })
         ]);
         prevBtn = el('button', { type: 'button', class: 'story-dock-btn', 'data-story-action': 'prev', 'aria-label': text('viewer.story.prev'), text: '←' });
-        nextBtn = el('button', { type: 'button', class: 'story-dock-btn story-dock-next', 'data-story-action': 'next', 'aria-label': text('viewer.story.next'), text: '→' });
+        nextBtn = el('button', { type: 'button', class: 'story-dock-btn story-dock-next', 'data-story-action': 'next', 'aria-label': text('viewer.story.nextStep'), text: '→' });
         countEl = el('span', { class: 'story-step-count', 'data-story-counter': '', 'aria-live': 'polite' });
         menu = el('div', { class: 'story-dock-menu', hidden: true, role: 'menu', 'aria-label': text('viewer.story.steps') });
         var stepsToggle = el('button', {

@@ -490,7 +490,6 @@
   "viewer.feedback.starTitle": "Apoie o Archify no GitHub",
   "viewer.feedback.starBody": "Cada estrela nos ajuda a continuar evoluindo o projeto em código aberto.",
   "viewer.story.prev": "← Anterior",
-  "viewer.story.next": "Seguinte →",
   "viewer.story.steps": "Passos da história",
   "viewer.story.stepsToggle": "Passos",
   "viewer.story.info": "Explicação da história",
@@ -501,5 +500,6 @@
   "viewer.story.hint": "← → passo · 1–9 saltar · Home / End · Enter abrir nó · Esc fechar",
   "viewer.story.hintShort": "← → passo · 1–9 saltar · Esc fechar",
   "viewer.story.allSteps": "← Todos os passos",
-  "viewer.story.notInStep": "Não está neste passo"
+  "viewer.story.notInStep": "Não está neste passo",
+  "viewer.story.nextStep": "Seguinte →"
 }
