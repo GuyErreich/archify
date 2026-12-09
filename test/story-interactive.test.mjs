@@ -1,177 +1,30 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { storyDocument as validateStoryDocument } from '../archify/renderers/shared/generated-validators.mjs';
 import { buildInteractiveStoryHtml, serializeStoryDocumentJson } from '../archify/story/interactive-html.mjs';
 import { buildElementInfo, compileInteractiveStory } from '../archify/story/interactive-plan.mjs';
+import {
+  EXPLANATION_LIMIT,
+  REVISION,
+  SOURCE_LIMIT,
+  STORY_NOTE_LIMIT,
+  architectureDiagram,
+  brief,
+  choreography,
+  factsFromHtml,
+  nativeHtml,
+  runCli,
+} from './helpers/interactive-story.mjs';
 import { createScratchDirectory } from './helpers/scratch-directory.mjs';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const skillRoot = path.resolve(here, '..', 'archify');
-const cli = path.join(skillRoot, 'bin', 'archify.mjs');
-const REVISION = 'a'.repeat(40);
 
 function scratch() {
   return createScratchDirectory(path.join(os.tmpdir(), 'archify-story-interactive-'));
 }
 
-function run(args, cwd = skillRoot) {
-  return spawnSync(process.execPath, [cli, ...args], {
-    cwd,
-    encoding: 'utf8',
-    maxBuffer: 16 * 1024 * 1024,
-    env: { ...process.env, ARCHIFY_UPDATE_CHECK_DISABLED: '1' },
-  });
-}
-
-function architectureDiagram({ explanation = true, notes = true } = {}) {
-  return {
-    schema_version: 1,
-    diagram_type: 'architecture',
-    meta: {
-      title: 'Gateway',
-      output: 'gateway.html',
-      repository: { url: 'https://github.com/example/repo', revision: REVISION },
-    },
-    components: [
-      { id: 'client', type: 'frontend', label: 'Client', sublabel: 'Web', pos: [40, 40], size: [120, 60] },
-      {
-        id: 'gateway',
-        type: 'backend',
-        label: 'Gateway',
-        sublabel: 'edge',
-        tag: 'prod',
-        ...(explanation ? { explanation: 'Terminates TLS and routes inbound jobs.' } : {}),
-        sources: [{ path: 'src/gateway.mjs', line: 1, end_line: 4, label: 'enqueue' }],
-        href: 'gateway-detail.html',
-        pos: [220, 40],
-        size: [140, 60],
-      },
-      { id: 'db', type: 'database', label: 'DB', pos: [420, 40], size: [120, 60] },
-    ],
-    connections: [
-      { id: 'c_req', from: 'client', to: 'gateway', label: 'POST /jobs' },
-      { id: 'c_store', from: 'gateway', to: 'db', label: 'SQL' },
-    ],
-    cards: notes
-      ? [
-        { dot: 'slate', title: 'Notes', items: ['Edge notes card'] },
-        { dot: 'cyan', title: 'Gateway', items: ['TLS terminator'] },
-      ]
-      : [],
-  };
-}
-
-function choreography({ explanation = true, storyNotes = true, extraStep = null, highlightUnknown = false } = {}) {
-  const steps = [
-    {
-      id: 'intro',
-      view: 'arch',
-      title: 'Meet the gateway',
-      body: 'Traffic enters through the gateway.',
-      focus: ['gateway'],
-      ...(storyNotes ? { storyNotes: { gateway: 'Story note for this step.' } } : {}),
-    },
-    {
-      id: 'clientStep',
-      view: 'arch',
-      title: 'Client starts the call',
-      body: 'The browser posts a job.',
-      focus: ['client'],
-      trace: { edges: ['c_req'] },
-    },
-  ];
-  if (extraStep) steps.push(extraStep);
-  if (highlightUnknown) {
-    steps.push({
-      id: 'broken',
-      view: 'arch',
-      title: 'Broken reference',
-      body: 'This step names a node that does not exist.',
-      focus: ['missingNode'],
-    });
-  }
-  return {
-    schema_version: 1,
-    kind: 'story-choreography',
-    id: 'walkthrough',
-    title: 'Gateway walkthrough',
-    layout: 'rail',
-    views: [{ id: 'arch', type: 'architecture', diagram: architectureDiagram({ explanation }) }],
-    steps,
-  };
-}
-
-function nativeHtml() {
-  const evidence = {
-    verified: true,
-    repository: { url: 'https://github.com/example/repo', revision: REVISION },
-    nodes: {
-      gateway: [{ path: 'src/gateway.mjs', line: 1, end_line: 4, label: 'enqueue', revision: REVISION }],
-    },
-  };
-  return `<!DOCTYPE html>
-<html lang="en" data-theme="dark" data-preset="classic">
-<head><title>Gateway</title></head>
-<body>
-<svg viewBox="0 0 400 200" data-quality-profile="standard" data-diagram-type="architecture">
-  <g data-node-id="client" data-node-label="Client" data-node-kind="frontend" data-node-sublabel="Web"><text>Client</text></g>
-  <g data-node-id="gateway" data-node-label="Gateway" data-node-kind="backend" data-node-tag="prod"><text>Gateway</text></g>
-  <g data-node-id="db" data-node-label="DB" data-node-kind="database"><text>DB</text></g>
-  <g data-edge-id="c_req" data-edge-key="client~gateway" data-edge-from="client" data-edge-to="gateway" data-edge-label="POST /jobs"></g>
-  <g data-edge-id="c_store" data-edge-key="gateway~db" data-edge-from="gateway" data-edge-to="db" data-edge-label="SQL"></g>
-</svg>
-<script id="archify-explanations-data" type="application/json">{"gateway":"Terminates TLS and routes inbound jobs."}</script>
-<script id="archify-source-evidence-data" type="application/json">${JSON.stringify(evidence)}</script>
-</body>
-</html>`;
-}
-
-function brief() {
-  return {
-    version: 2,
-    title: 'Gateway path',
-    intro: 'Establish the complete diagram.',
-    outro: 'Return to its original context.',
-    scenes: [{
-      title: 'Gateway',
-      points: [{
-        anchor: 'gateway',
-        via: 'c_req',
-        title: 'Meet the gateway',
-        text: 'The gateway is the front door.',
-      }],
-    }],
-  };
-}
-
-function factsFromHtml() {
-  return {
-    title: 'Gateway',
-    diagramType: 'architecture',
-    repository: { url: 'https://github.com/example/repo', revision: REVISION },
-    nodes: [
-      { id: 'client', label: 'Client', kind: 'frontend', sublabel: 'Web', sources: [] },
-      {
-        id: 'gateway',
-        label: 'Gateway',
-        kind: 'backend',
-        tag: 'prod',
-        explanation: 'Terminates TLS and routes inbound jobs.',
-        sources: [{ path: 'src/gateway.mjs', line: 1, end_line: 4, label: 'enqueue', revision: REVISION }],
-      },
-      { id: 'db', label: 'DB', kind: 'database', sources: [] },
-    ],
-    edges: [
-      { id: 'c_req', from: 'client', to: 'gateway', label: 'POST /jobs' },
-      { id: 'c_store', from: 'gateway', to: 'db', label: 'SQL' },
-    ],
-  };
-}
+const run = runCli;
 
 test('compileInteractiveStory compiles choreography steps and ElementInfo', () => {
   const { document, warnings } = compileInteractiveStory(choreography(), { layout: 'stepper' });
@@ -377,4 +230,198 @@ test('story interactive CLI uses authored layout, overrides with --layout, and r
   assert.notEqual(invalidAuthored.status, 0);
   assert.match(invalidAuthored.stderr, /Unknown layout "carousel"/);
   assert.equal(fs.existsSync(path.join(dir, 'authored-bad.html')), false);
+});
+
+const compileRejections = [
+  {
+    name: 'empty steps array',
+    spec: () => ({ ...choreography(), steps: [] }),
+    pattern: /at least one step/,
+  },
+  {
+    name: 'duplicate step ids',
+    spec: () => {
+      const input = choreography();
+      input.steps[1].id = 'intro';
+      return input;
+    },
+    pattern: /Duplicate step id "intro"/,
+  },
+  {
+    name: 'unknown view reference',
+    spec: () => choreography({
+      extraStep: {
+        id: 'elsewhere',
+        view: 'missingView',
+        title: 'Unknown view',
+        body: 'This step names a view that was never declared.',
+        focus: ['gateway'],
+      },
+    }),
+    pattern: /unknown view "missingView"/,
+  },
+];
+
+for (const row of compileRejections) {
+  test(`compileInteractiveStory rejects ${row.name}`, () => {
+    assert.throws(() => compileInteractiveStory(row.spec()), row.pattern);
+  });
+}
+
+test('compileInteractiveStory accepts a one-step story', () => {
+  const spec = choreography({
+    steps: [{
+      id: 'only',
+      view: 'arch',
+      title: 'Single beat',
+      body: 'One step is enough to compile.',
+      focus: ['gateway'],
+      storyNotes: { gateway: 'Only this note.' },
+    }],
+  });
+  const { document, warnings } = compileInteractiveStory(spec, { layout: 'stepper' });
+  assert.equal(document.steps.length, 1);
+  assert.equal(document.steps[0].id, 'only');
+  assert.deepEqual(document.steps[0].highlight, ['gateway']);
+  assert.equal(document.elements.gateway.storyNotes.only, 'Only this note.');
+  assert.equal(warnings.length, 0);
+  assert.equal(validateStoryDocument(document), true, JSON.stringify(validateStoryDocument.errors));
+});
+
+test('revisits keep per-step storyNotes isolated on the same node', () => {
+  const spec = choreography({
+    steps: [
+      {
+        id: 'intro',
+        view: 'arch',
+        title: 'First visit',
+        body: 'Gateway appears in the opening beat.',
+        focus: ['gateway'],
+        storyNotes: { gateway: 'Note for the first visit.' },
+      },
+      {
+        id: 'revisit',
+        view: 'arch',
+        title: 'Second visit',
+        body: 'The same gateway, a later beat.',
+        focus: ['gateway'],
+        storyNotes: { gateway: 'Note for the revisit only.' },
+      },
+      {
+        id: 'clientStep',
+        view: 'arch',
+        title: 'Leave the gateway',
+        body: 'The client is a different node.',
+        focus: ['client'],
+      },
+    ],
+  });
+  const { document } = compileInteractiveStory(spec);
+  assert.equal(document.elements.gateway.storyNotes.intro, 'Note for the first visit.');
+  assert.equal(document.elements.gateway.storyNotes.revisit, 'Note for the revisit only.');
+  assert.equal(document.elements.gateway.storyNotes.clientStep, undefined);
+  assert.equal(document.elements.client.storyNotes, undefined);
+  assert.notEqual(document.elements.gateway.storyNotes.intro, document.elements.gateway.storyNotes.revisit);
+});
+
+const layoutPrecedence = [
+  { name: 'options.layout wins over authored layout', inputLayout: 'rail', options: { layout: 'popover' }, expected: 'popover' },
+  { name: 'authored layout wins when options omit layout', inputLayout: 'rail', options: {}, expected: 'rail' },
+  { name: 'default stepper when neither options nor input set layout', inputLayout: undefined, options: {}, expected: 'stepper' },
+  { name: 'options.layout wins over missing authored layout', inputLayout: undefined, options: { layout: 'rail' }, expected: 'rail' },
+];
+
+for (const row of layoutPrecedence) {
+  test(`resolveLayout precedence: ${row.name}`, () => {
+    const input = choreography();
+    if (row.inputLayout === undefined) delete input.layout;
+    else input.layout = row.inputLayout;
+    assert.equal(compileInteractiveStory(input, row.options).document.layout, row.expected);
+  });
+}
+
+test('content caps clip explanation to 1200 characters, storyNotes to the schema limit, and sources to 3', () => {
+  const longExplanation = 'E'.repeat(EXPLANATION_LIMIT + 80);
+  const longNote = 'N'.repeat(STORY_NOTE_LIMIT + 80);
+  const twelveHundredNote = 'S'.repeat(EXPLANATION_LIMIT);
+  const sources = [
+    { path: 'src/a.mjs', line: 1, label: 'a' },
+    { path: 'src/b.mjs', line: 2, label: 'b' },
+    { path: 'src/c.mjs', line: 3, label: 'c' },
+    { path: 'src/d.mjs', line: 4, label: 'd' },
+    { path: 'src/e.mjs', line: 5, label: 'e' },
+  ];
+  const spec = choreography({
+    steps: [
+      {
+        id: 'intro',
+        view: 'arch',
+        title: 'Caps',
+        body: 'Oversize explanation, notes, and sources must clip.',
+        focus: ['gateway'],
+        storyNotes: { gateway: longNote },
+      },
+      {
+        id: 'revisit',
+        view: 'arch',
+        title: 'Preserved note',
+        body: 'A 1200-character story note must survive compile.',
+        focus: ['gateway'],
+        storyNotes: { gateway: twelveHundredNote },
+      },
+    ],
+  });
+  spec.views[0].diagram = architectureDiagram({
+    explanation: false,
+    sources,
+  });
+  spec.views[0].diagram.components.find((node) => node.id === 'gateway').explanation = longExplanation;
+
+  const { document } = compileInteractiveStory(spec);
+  const gateway = document.elements.gateway;
+  assert.equal(gateway.explanation.length, EXPLANATION_LIMIT);
+  assert.equal(gateway.storyNotes.intro.length, STORY_NOTE_LIMIT);
+  assert.equal(gateway.storyNotes.revisit.length, EXPLANATION_LIMIT);
+  assert.equal(gateway.sources.length, SOURCE_LIMIT);
+  assert.deepEqual(gateway.sources.map((source) => source.path), ['src/a.mjs', 'src/b.mjs', 'src/c.mjs']);
+  assert.equal(validateStoryDocument(document), true, JSON.stringify(validateStoryDocument.errors));
+
+  const direct = buildElementInfo({
+    diagrams: { arch: spec.views[0].diagram },
+    storyNotes: new Map([['gateway', document.elements.gateway.storyNotes]]),
+    revision: REVISION,
+  });
+  assert.equal(direct.gateway.explanation.length, EXPLANATION_LIMIT);
+  assert.equal(direct.gateway.sources.length, SOURCE_LIMIT);
+  assert.equal(direct.gateway.storyNotes.intro.length, STORY_NOTE_LIMIT);
+  assert.equal(direct.gateway.storyNotes.revisit.length, EXPLANATION_LIMIT);
+});
+
+test('MISSING_EXPLANATION warnings include code, stepId, elementId, and the CLI writes them to stderr', () => {
+  const { warnings } = compileInteractiveStory(choreography({ explanation: false, storyNotes: false }));
+  const warning = warnings.find((entry) => entry.stepId === 'intro' && entry.elementId === 'gateway');
+  assert.deepEqual(
+    { code: warning.code, stepId: warning.stepId, elementId: warning.elementId, message: warning.message },
+    {
+      code: 'MISSING_EXPLANATION',
+      stepId: 'intro',
+      elementId: 'gateway',
+      message: 'warn [MISSING_EXPLANATION] step "intro" highlights "gateway" with no explanation or storyNote',
+    },
+  );
+
+  const dir = scratch();
+  const htmlPath = path.join(dir, 'native.html');
+  const choreoPath = path.join(dir, 'choreography.json');
+  fs.writeFileSync(htmlPath, nativeHtml().replace(
+    /<script id="archify-explanations-data" type="application\/json">[\s\S]*?<\/script>/,
+    '<script id="archify-explanations-data" type="application/json">{}</script>',
+  ));
+  const spec = choreography({ explanation: false, storyNotes: false });
+  spec.views = [{ id: 'arch', type: 'architecture', input: 'native.html' }];
+  fs.writeFileSync(choreoPath, JSON.stringify(spec, null, 2));
+  const result = run(['story', 'interactive', choreoPath, path.join(dir, 'out.html'), '--json'], dir);
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.match(result.stderr, /warn \[MISSING_EXPLANATION] step "intro" highlights "gateway" with no explanation or storyNote/);
+  assert.match(result.stderr, /warn \[MISSING_EXPLANATION] step "clientStep" highlights "client" with no explanation or storyNote/);
 });
