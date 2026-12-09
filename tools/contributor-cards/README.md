@@ -28,18 +28,7 @@ Each PR has one filename and one comment marker. Unchanged images do not create 
 
 ## GitHub workflow
 
-[Contributor cards](../../.github/workflows/contributor-cards.yml) provides:
-
-- Automatic publication after a human-authored PR from someone other than the repository owner merges into `dev` or `main` in `tt-a1i/archify`.
-- **Run workflow** with a merged PR number for preview or backfill, including owner PRs. **Publish** defaults to false; enable it to post/update the reply.
-- A downloadable workflow artifact retained for seven days; published PNGs live in the data branch independently of that retention.
-- Scoped unit/browser checks on PRs and pushes to `dev` or `main` when this tool or its workflow changes.
-
-During dev integration, use the local CLI preview and the scoped CI checks. The upgraded Actions renderer becomes available after the tool is promoted to the default branch.
-
-Privileged runs explicitly check out the default branch, never the PR head or merge ref. PR text is read as JSON, validated and HTML-escaped; it is never interpolated into shell commands or JavaScript. Exported HTML has a restrictive content policy, and Chrome blocks network requests during rendering. Checkout does not persist credentials. Job permissions are limited to repository content and PR comments. Per-PR concurrency prevents duplicate replies; publication handles races between different PRs.
-
-To stop automatic replies, disable this workflow in Actions. Historical PRs are not automatically backfilled. Re-enable and use a manual run to recover a failed card. No separate API key, paid image generation or external publishing service is needed for each card.
+This fork does not register `.github/workflows/contributor-cards.yml`. That workflow used `pull_request_target`, which is disallowed here, and failed with `startup_failure` on every PR. Use the local CLI above for previews. Automatic publication remains an upstream `tt-a1i/archify` concern.
 
 ## Validation
 
