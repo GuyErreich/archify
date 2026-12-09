@@ -7,6 +7,8 @@ motion mode and ownership, `node-finder.js` for node search and endpoint picking
 `intent-trace.js` for hover/focus previews, `semantic-lens.js` for type selection
 and legend previews, `route-probe.js` for directed paths and Route Journey,
 `focus.js` for semantic selection, relationships, reachability and shared flow tokens,
+`focus-handoff.js` for the shared step / guided-view focus, visibility, and camera-handoff layer,
+`guided-views.js` for chapter rail, story trail, playback shortcuts, and click-to-exit,
 `tree-branches.js` for hierarchy expand/collapse (active only on tree diagrams),
 `export.js` for export menus, serialization, images, cards, clipboard and WebM,
 `export-cleanup.js` for its private SVG clone cleanup, `css/` for the ordered
@@ -35,8 +37,11 @@ separators, then reindents the combined stylesheet four spaces inside the
 shell's `<style>` block. `fonts.css` is injected verbatim at `ARCHIFY:FONTS`,
 including its license and embedded font data. These rules preserve the delivered
 template bytes while keeping the standalone sources easy to edit.
-Reader, Chrome Layout, Camera, Radar, Motion Governor, Finder, Intent Trace, Semantic Lens, Route Probe, Focus and Export
-extractions preserve delivered HTML bytes. Export cleanup adds a
+Reader, Chrome Layout, Camera, Radar, Motion Governor, Finder, Intent Trace, Semantic Lens, Route Probe, Focus, Focus Handoff and Export
+extractions preserve delivered HTML bytes. Focus Handoff is assembled after Focus
+and before Intent Trace so Guided Views (optional, currently unwired) and the
+upcoming StepController can share it. Guided Views stays out of the delivered
+template until a later PR restores its shell marker. Export cleanup adds a
 private function and a call, changing script bytes but preserving cleanup order
 and SVG output. All JavaScript fragments retain classic-script scope and
 initialization order.
@@ -261,6 +266,31 @@ Passport grouping, cyclic Reach and strict rejection, cold/hash URLs, copy feedb
 real pulse end/cancel, media preference transitions, actual SVG export, three widths
 and dark/light screenshots. Explicit DOM/clipboard/visibility/pointerType fixtures
 cover controlled edge cases and are not claims about OS permissions or devices.
+
+## Focus Handoff contract
+
+`focus-handoff.js` initializes `Archify.focusHandoff` once after Focus and
+before Intent Trace. Guided Views is assembled after it when the optional
+`ARCHIFY:GUIDED_VIEWS` marker is present. The interface is `delta`, `apply`,
+`clear`, `reveal`, `restoreView`, `beginHandoff`, `cancelHandoff`,
+`settleHandoff`, `afterHandoff`, `classifyHandoff`, `drawHandoffAnchor`,
+`reducedMotion`, `motionAllowed`, `active`, and `handoff`.
+
+- `delta(previousIds, nextIds)` returns `{ stay, enter, leave }` copies in the
+  supplied order. It does not read the DOM.
+- `apply(ids, { hideUnmatched })` writes `data-step-focus-*` on live
+  `[data-node-id]` / `[data-edge-id]` / `[data-edge-from]` elements. Matching
+  edges require both endpoints in the selection. `hideUnmatched: true` marks
+  the rest `aria-hidden` and `data-step-focus-hidden` (CSS `pointer-events:
+  none`); otherwise they dim. This does not call `Archify.focus`.
+- `clear` removes the step layer and optional in-flight handoff. It never
+  clears Passport. Closing Passport (`Archify.focus.clear`) restores this
+  layer's camera through `restoreView` when a step selection is active.
+- `beginHandoff` owns hold/settle camera timing, Motion Governor `handoff`
+  claims, and reduced-motion / hidden / embed / print guards. Chapter overlay
+  copy, `[` / `]` / `P`, the five-view cap, trail UI, and `releaseForNode`
+  click-to-exit remain in `guided-views.js`.
+- Export cleanup strips step-focus and handoff decorations from clones.
 
 ## Route Probe contract
 

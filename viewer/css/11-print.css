@@ -69,9 +69,13 @@
   .relationship-hit-overlay { display: none !important; }
   .relationship-pulse-overlay { display: none !important; }
   .route-probe-overlay, .route-journey-overlay { display: none !important; }
+  .step-handoff-overlay { display: none !important; }
   .diagram-container svg[data-focus-active] [data-node-id],
   .diagram-container svg[data-focus-active] [data-edge-from],
   .diagram-container svg[data-focus-active] [data-graph-role="automatic-crossover-underlay"],
+  .diagram-container svg[data-step-focus-active] [data-node-id],
+  .diagram-container svg[data-step-focus-active] [data-edge-from],
+  .diagram-container svg[data-step-focus-active] [data-graph-role="automatic-crossover-underlay"],
   .diagram-container svg[data-reach-active] [data-node-id],
   .diagram-container svg[data-reach-active] [data-edge-from],
   .diagram-container svg[data-reach-active] [data-graph-role="automatic-crossover-underlay"],
@@ -81,6 +85,10 @@
     opacity: 1 !important;
     filter: none !important;
     animation: none !important;
+  }
+  .diagram-container svg[data-step-focus-active] [data-step-focus-hidden] {
+    opacity: 0 !important;
+    pointer-events: none !important;
   }
   h1, .subtitle { color: #0f172a; }
 }

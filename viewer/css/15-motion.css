@@ -320,6 +320,8 @@ html[data-ambient-motion="running"][data-motion="live"]:not([data-motion-owner])
     filter: none;
   }
   .relationship-pulse-overlay { display: none !important; }
+  .step-handoff-overlay { display: none !important; }
+  .step-handoff-anchor { animation: none !important; }
   svg [data-node-id], svg [data-edge-from], svg [data-detail], svg [data-detail-anchor], svg [data-legend-hit], svg { transition: none !important; }
 }
 
