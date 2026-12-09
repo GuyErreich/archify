@@ -183,6 +183,7 @@ test('media fixtures and Story inputs select the check that reads them', () => {
     ['archify/story/story-container.js', 'story'],
     ['archify/renderers/shared/svg-bake.mjs', 'story'],
     ['archify/schemas/story-choreography.schema.json', 'story'],
+    ['archify/schemas/story-document.schema.json', 'story'],
     ['examples/checkout-platform-delta.html', 'viewer'],
     ['docs/gallery/artifacts/production-deployment.architecture.html', 'viewer'],
     ['archify/examples/agent-tool-call.workflow.json', 'full'],
@@ -320,7 +321,7 @@ test('Windows-only regressions retain native coverage and provision the package 
 });
 
 test('Story filesystem and process owners retain full regression and Windows gates', () => {
-  for (const file of ['output.mjs', 'tool.mjs', 'cli.mjs', 'choreography-plan.mjs']) {
+  for (const file of ['output.mjs', 'tool.mjs', 'cli.mjs', 'choreography-plan.mjs', 'interactive-plan.mjs', 'interactive-html.mjs']) {
     const plan = classifyPaths([`archify/story/${file}`]);
     assert.equal(plan.scope, 'full', file);
     assert.equal(plan.windows, true, file);

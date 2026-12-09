@@ -143,7 +143,7 @@ export function classifyPaths(paths, onFullPath) {
       plan.generated = plan.browser = plan.package = true;
       continue;
     }
-    if (name === 'archify/schemas/story-choreography.schema.json') {
+    if (name === 'archify/schemas/story-choreography.schema.json' || name === 'archify/schemas/story-document.schema.json') {
       media.add('story');
       own('schema'); plan.generated = plan.browser = plan.package = true; continue;
     }
