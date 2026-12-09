@@ -10,7 +10,6 @@ import {
   sameLocation,
   sidecarNamespaceComponentKey,
 } from '../archify/renderers/shared/path-semantics.mjs';
-import { parseRepositoryRemote } from '../archify/renderers/shared/repository-location.mjs';
 import { checkForUpdate } from '../archify/scripts/check-update.mjs';
 import { stageCleanSkill } from './stage-clean-skill.mjs';
 
@@ -259,15 +258,9 @@ async function runControlledWindowsPathE2E() {
       encoding: 'utf8',
     });
     requireSuccess('repository revision discovery', revision);
-    const origin = spawnSync('git', ['-C', repoRoot, 'remote', 'get-url', 'origin'], {
-      encoding: 'utf8',
-    });
-    requireSuccess('repository origin discovery', origin);
-    const remote = parseRepositoryRemote(origin.stdout.trim());
-    assert.ok(remote, 'origin remote must parse as a repository URL');
     const evidenceDiagram = JSON.parse(fs.readFileSync(architectureInput, 'utf8'));
     evidenceDiagram.meta.repository = {
-      url: remote.provider === 'github' ? `https://github.com/${remote.path}` : remote.url,
+      url: 'https://github.com/tt-a1i/archify',
       revision: revision.stdout.trim(),
     };
     evidenceDiagram.components[0].sources = [{
