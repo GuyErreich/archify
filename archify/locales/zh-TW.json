@@ -553,5 +553,6 @@
   "viewer.story.hintShort": "← → 切換步驟 · 1–9 跳轉 · Esc 關閉",
   "viewer.story.allSteps": "← 全部步驟",
   "viewer.story.notInStep": "不在目前步驟",
-  "viewer.story.nextStep": "下一步 →"
+  "viewer.story.nextStep": "下一步 →",
+  "viewer.story.backToExplanation": "← 說明"
 }

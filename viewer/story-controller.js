@@ -373,10 +373,10 @@
             }
             openNode(keepId, { face: nextFace || undefined, updateUrl: false });
           } else {
-            closeInfo({ silent: true, restoreFocus: false, updateUrl: false });
+            closeInfo({ restoreFocus: false, updateUrl: false });
           }
         } else if (openNodeId) {
-          closeInfo({ silent: true, restoreFocus: false, updateUrl: false });
+          closeInfo({ restoreFocus: false, updateUrl: false });
         } else {
           writeDom();
           syncAdapter();

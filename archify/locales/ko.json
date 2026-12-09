@@ -553,5 +553,6 @@
   "viewer.story.hintShort": "← → 단계 · 1–9 이동 · Esc 닫기",
   "viewer.story.allSteps": "← 모든 단계",
   "viewer.story.notInStep": "이 단계에 없음",
-  "viewer.story.nextStep": "다음 →"
+  "viewer.story.nextStep": "다음 →",
+  "viewer.story.backToExplanation": "← 설명"
 }

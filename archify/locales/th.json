@@ -553,5 +553,6 @@
   "viewer.story.hintShort": "← → ขั้นตอน · 1–9 กระโดด · Esc ปิด",
   "viewer.story.allSteps": "← ทุกขั้นตอน",
   "viewer.story.notInStep": "ไม่อยู่ในขั้นตอนนี้",
-  "viewer.story.nextStep": "ถัดไป →"
+  "viewer.story.nextStep": "ถัดไป →",
+  "viewer.story.backToExplanation": "← อธิบาย"
 }

@@ -501,5 +501,6 @@
   "viewer.story.hintShort": "← → 手順 · 1–9 ジャンプ · Esc で閉じる",
   "viewer.story.allSteps": "← すべての手順",
   "viewer.story.notInStep": "この手順にはありません",
-  "viewer.story.nextStep": "次へ →"
+  "viewer.story.nextStep": "次へ →",
+  "viewer.story.backToExplanation": "← 説明"
 }
