@@ -43,6 +43,24 @@ function loadFixture(file) {
   return JSON.parse(fs.readFileSync(path.join(fixtureDir, file), 'utf8'));
 }
 
+function gitHeadRevision() {
+  const result = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const revision = result.stdout.trim();
+  assert.match(revision, /^[a-f0-9]{40}$/i);
+  return revision;
+}
+
+function pinCitedRevision(spec) {
+  const repository = spec.views[0].diagram.meta.repository;
+  assert.equal(
+    Object.hasOwn(repository, 'revision'),
+    false,
+    'cited fixture must not pin a squash-volatile revision',
+  );
+  repository.revision = gitHeadRevision();
+}
+
 function isolatedHome() {
   const root = createScratchDirectory(path.join(os.tmpdir(), 'archify-explain-home-'));
   fs.mkdirSync(path.join(root, '.agents', 'skills'), { recursive: true });
@@ -204,6 +222,7 @@ const compileCases = fixtureCases.flatMap((fixture) => layouts.map((layout) => (
 for (const row of compileCases) {
   test(`explain fixture ${row.name} compiles as ${row.layout} with explanations`, () => {
     const spec = loadFixture(row.file);
+    if (row.cited) pinCitedRevision(spec);
     const diagram = spec.views[0].diagram;
     assert.equal(architecture(diagram), true, JSON.stringify(architecture.errors));
     assert.equal(
@@ -237,8 +256,13 @@ for (const row of compileCases) {
 
     const dir = createScratchDirectory(path.join(os.tmpdir(), `archify-explain-${row.name}-${row.layout}-`));
     const out = path.join(dir, `${row.layout}.html`);
+    let input = path.join(fixtureDir, row.file);
+    if (row.cited) {
+      input = path.join(dir, row.file);
+      fs.writeFileSync(input, `${JSON.stringify(spec, null, 2)}\n`);
+    }
     const compiled = runWrapper([
-      'story', 'interactive', path.join(fixtureDir, row.file), out, '--layout', row.layout, '--json',
+      'story', 'interactive', input, out, '--layout', row.layout, '--json',
       ...(row.cited ? ['--repo-root', repoRoot] : []),
     ]);
     assert.equal(compiled.status, 0, compiled.stderr + compiled.stdout);

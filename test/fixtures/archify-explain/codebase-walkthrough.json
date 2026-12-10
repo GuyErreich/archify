@@ -17,8 +17,7 @@
           "quality_profile": "standard",
           "repository": {
             "url": "https://github.com/GuyErreich/archify",
-            "provider": "github",
-            "revision": "99334377ae7c45995258ba227d2eda3c0f48a354"
+            "provider": "github"
           }
         },
         "components": [
