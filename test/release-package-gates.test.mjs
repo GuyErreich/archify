@@ -23,6 +23,24 @@ const canonicalZipTest = (name, fn) => test(name, {
   skip: canonicalZipSkip,
 }, fn);
 
+function unzipCommand() {
+  if (process.platform !== 'win32') return 'unzip';
+  const candidates = [
+    process.env.UNZIP,
+    'C:\\Program Files\\Git\\usr\\bin\\unzip.exe',
+    'unzip',
+  ].filter(Boolean);
+  return candidates.find(candidate => candidate === 'unzip' || fs.existsSync(candidate)) || 'unzip';
+}
+
+function spawnUnzip(args, options = {}) {
+  return spawnSync(unzipCommand(), args, { encoding: 'utf8', ...options });
+}
+
+function spawnFailure(result) {
+  return [result.error?.message, result.stdout, result.stderr].filter(Boolean).join('\n');
+}
+
 function spawnBash(args, options) {
   const bashCandidates = process.platform === 'win32'
     ? [
@@ -720,8 +738,8 @@ canonicalZipTest('package smoke rejects every dependency metadata field in a bui
 
     const extracted = path.join(fixture, 'extracted');
     fs.mkdirSync(extracted);
-    const unzip = spawnSync('unzip', ['-q', archive, '-d', extracted], { encoding: 'utf8' });
-    assert.equal(unzip.status, 0, `${unzip.stdout}\n${unzip.stderr}`);
+    const unzip = spawnUnzip(['-q', archive, '-d', extracted]);
+    assert.equal(unzip.status, 0, spawnFailure(unzip));
     const builtPackage = path.join(extracted, 'archify');
     const dependencyFields = {
       dependencies: { runtime: '1.0.0' },
@@ -757,8 +775,8 @@ canonicalZipTest('built archives contain the embedded notifier runtime', () => {
     const build = spawnBuildZip(archive);
     assert.equal(build.status, 0, `${build.stdout}\n${build.stderr}`);
 
-    const listing = spawnSync('unzip', ['-Z1', archive], { encoding: 'utf8' });
-    assert.equal(listing.status, 0, `${listing.stdout}\n${listing.stderr}`);
+    const listing = spawnUnzip(['-Z1', archive]);
+    assert.equal(listing.status, 0, spawnFailure(listing));
     const entries = new Set(listing.stdout.trim().split('\n'));
     assert.ok(entries.has('archify/skill-release.json'));
     assert.ok(entries.has('archify/scripts/check-update.mjs'));
@@ -789,8 +807,8 @@ canonicalZipTest('archive build excludes untracked files and external symlinks f
     const build = spawnBuildZip(archive);
     assert.equal(build.status, 0, `${build.stdout}\n${build.stderr}`);
 
-    const listing = spawnSync('unzip', ['-Z1', archive], { encoding: 'utf8' });
-    assert.equal(listing.status, 0, `${listing.stdout}\n${listing.stderr}`);
+    const listing = spawnUnzip(['-Z1', archive]);
+    assert.equal(listing.status, 0, spawnFailure(listing));
     assert.doesNotMatch(listing.stdout, new RegExp(marker), 'untracked files and symlinks must not enter the archive');
   } finally {
     fs.rmSync(untracked, { force: true });
