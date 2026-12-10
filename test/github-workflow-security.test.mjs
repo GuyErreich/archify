@@ -62,10 +62,15 @@ test('Dependabot updates GitHub Actions weekly and each Node lockfile directory'
   const updates = config.updates;
   const actions = updates.filter(entry => entry['package-ecosystem'] === 'github-actions');
   assert.deepEqual(actions.map(entry => ({
-    directory: entry.directory,
+    directories: entry.directories,
     interval: entry.schedule.interval,
     prefix: entry['commit-message']?.prefix,
-  })), [{ directory: '/', interval: 'weekly', prefix: 'ci' }]);
+  })), [{
+    directories: ['/', '/.github/actions/setup-pnpm'],
+    interval: 'weekly',
+    prefix: 'ci',
+  }]);
+  assert.equal(actions[0].directory, undefined);
   const npm = updates.filter(entry => entry['package-ecosystem'] === 'npm');
   assert.deepEqual(
     npm.map(entry => ({
@@ -89,8 +94,8 @@ test('Gitleaks extends the default rules with only the IndexNow public-key allow
   assert.match(source, /useDefault\s*=\s*true/);
   assert.doesNotMatch(source, /\[\[rules\]\]/);
   assert.equal([...source.matchAll(/\[\[allowlists\]\]/g)].length, 1);
-  assert.match(source, /website\/scripts\/indexnow\\\.mjs\$/);
-  assert.match(source, /0e4ac4a253b420619eb3de08ba664736/);
+  assert.doesNotMatch(source, /^\s*paths\s*=/m);
+  assert.match(source, /regexes = \[\s*'''\^0e4ac4a253b420619eb3de08ba664736\$'''\s*,?\s*\]/);
 });
 
 test('CI secret-scan always runs the pinned reusable workflow', () => {

@@ -5,9 +5,6 @@ useDefault = true
 
 [[allowlists]]
 description = "Published IndexNow site-ownership key (public by protocol, hosted at /{key}.txt)"
-paths = [
-  '''(^|/)website/scripts/indexnow\.mjs$''',
-]
 regexes = [
-  '''0e4ac4a253b420619eb3de08ba664736''',
+  '''^0e4ac4a253b420619eb3de08ba664736$''',
 ]
