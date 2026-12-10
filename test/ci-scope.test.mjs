@@ -393,6 +393,28 @@ test('the shared SVG baker runs both PR export and Story regression gates', () =
   assert.deepEqual(selectAffectedTests(plan.owners, [], [...affected, 'test/cli.test.mjs']), affected.sort());
 });
 
+test('companion explain skill changes keep authoring suites without packaging or browser gates', () => {
+  const available = ['test/skill-metadata.test.mjs', 'test/skill-installation.test.mjs',
+    'test/pr-pack.test.mjs', 'test/cli.test.mjs'];
+  for (const source of ['archify-explain/SKILL.md', 'archify-explain/bin/archify-explain.mjs',
+    'archify-explain/references/explain-workflow.md']) {
+    const plan = classifyPaths([source]);
+    assert.equal(plan.scope, 'core', source);
+    assert.deepEqual(plan.owners, ['authoring'], source);
+    assert.ok(plan.generated, source);
+    assert.equal(plan.browser, false, source);
+    assert.equal(plan.webm, false, source);
+    assert.equal(plan.package, false, source);
+    assert.equal(plan.website, false, source);
+    assert.deepEqual(plan.changedTests, [], source);
+    const selected = selectAffectedTests(plan.owners, [], available);
+    assert.ok(selected.includes('test/skill-metadata.test.mjs'), `${source}: skill-metadata`);
+    assert.ok(selected.includes('test/skill-installation.test.mjs'), `${source}: skill-installation`);
+    assert.ok(!selected.includes('test/pr-pack.test.mjs'), source);
+    assert.ok(!selected.includes('test/cli.test.mjs'), source);
+  }
+});
+
 test('companion PR skill changes keep PR authoring suites without packaging or browser gates', () => {
   const available = ['test/skill-metadata.test.mjs', 'test/skill-installation.test.mjs',
     'test/pr-pack.test.mjs', 'test/pr-attach.test.mjs', 'test/cli.test.mjs'];

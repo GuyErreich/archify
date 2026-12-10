@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "kind": "story-choreography",
+  "id": "explainCompilePath",
+  "title": "How archify-explain compiles a walkthrough",
+  "layout": "stepper",
+  "views": [
+    {
+      "id": "compile",
+      "type": "architecture",
+      "diagram": {
+        "schema_version": 1,
+        "diagram_type": "architecture",
+        "meta": {
+          "title": "Explain compile path",
+          "output": "explain-compile.html",
+          "quality_profile": "standard",
+          "repository": {
+            "url": "https://github.com/GuyErreich/archify",
+            "provider": "github"
+          }
+        },
+        "components": [
+          {
+            "id": "wrapper",
+            "type": "external",
+            "label": "Explain wrapper",
+            "sublabel": "bin/archify-explain.mjs",
+            "explanation": "The explain wrapper is the only command the companion Skill runs. It locates the installed core CLI, then spawnSyncs the same argv. It never downloads a Skill or implements story interactive itself.",
+            "sources": [
+              { "path": "archify-explain/bin/archify-explain.mjs", "line": 40, "end_line": 102, "label": "resolveCore" }
+            ],
+            "pos": [40, 48],
+            "size": [170, 64]
+          },
+          {
+            "id": "coreCli",
+            "type": "backend",
+            "label": "Core CLI",
+            "sublabel": "bin/archify.mjs",
+            "explanation": "The core archify CLI is the installed product entrypoint. After the wrapper finds it, this file parses the first argument and dynamically imports the story command module that owns interactive compile.",
+            "sources": [
+              { "path": "archify/bin/archify.mjs", "line": 234, "end_line": 235, "label": "commandStory" }
+            ],
+            "pos": [260, 48],
+            "size": [150, 64]
+          },
+          {
+            "id": "storyCli",
+            "type": "backend",
+            "label": "Story CLI",
+            "sublabel": "story/cli.mjs",
+            "explanation": "The story CLI accepts story interactive, loads choreography or native HTML plus a brief, and asks the compiler for a StoryDocument. It then writes standalone Viewer HTML and prints MISSING_EXPLANATION warnings.",
+            "sources": [
+              { "path": "archify/story/cli.mjs", "line": 968, "end_line": 1065, "label": "runStoryInteractiveCommand" }
+            ],
+            "pos": [460, 48],
+            "size": [150, 64]
+          },
+          {
+            "id": "compiler",
+            "type": "backend",
+            "label": "Interactive plan",
+            "sublabel": "compileInteractiveStory",
+            "explanation": "compileInteractiveStory is the public compile seam. It resolves layout, builds steps and ElementInfo, warns when a highlighted node has neither explanation nor a step note, and validates the story-document schema.",
+            "sources": [
+              { "path": "archify/story/interactive-plan.mjs", "line": 591, "end_line": 641, "label": "compileInteractiveStory" }
+            ],
+            "pos": [660, 48],
+            "size": [170, 64]
+          },
+          {
+            "id": "htmlOut",
+            "type": "frontend",
+            "label": "Story HTML",
+            "sublabel": "interactive-html.mjs",
+            "explanation": "The HTML builder embeds the compiled StoryDocument as #archify-story-data and stamps data-story-layout on the document element so the Viewer can boot stepper, popover, or rail without another network fetch.",
+            "sources": [
+              { "path": "archify/story/interactive-html.mjs", "line": 13, "end_line": 45, "label": "buildInteractiveStoryHtml" }
+            ],
+            "pos": [880, 48],
+            "size": [160, 64]
+          }
+        ],
+        "connections": [
+          {
+            "id": "eDelegate",
+            "from": "wrapper",
+            "to": "coreCli",
+            "label": "delegates argv"
+          },
+          {
+            "id": "eRoute",
+            "from": "coreCli",
+            "to": "storyCli",
+            "label": "routes story interactive"
+          },
+          {
+            "id": "eCompile",
+            "from": "storyCli",
+            "to": "compiler",
+            "label": "compiles document"
+          },
+          {
+            "id": "eEmbed",
+            "from": "compiler",
+            "to": "htmlOut",
+            "label": "embeds story payload"
+          }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "nameWrapper",
+      "view": "compile",
+      "title": "Name the wrapper",
+      "body": "Name the explain wrapper so later steps have an entrypoint to follow.",
+      "visible": ["wrapper"],
+      "highlight": ["wrapper"],
+      "focus": ["wrapper"],
+      "storyNotes": {
+        "wrapper": "This step only names the wrapper. No core CLI is invoked yet, so the later handoff of argv has not started."
+      }
+    },
+    {
+      "id": "delegateArgv",
+      "view": "compile",
+      "title": "Delegate the argv",
+      "body": "The wrapper spawnSyncs the core CLI with the same argv so explain never reimplements commands.",
+      "visible": ["wrapper", "coreCli"],
+      "highlight": ["wrapper", "coreCli"],
+      "focus": ["coreCli"],
+      "trace": { "edges": ["eDelegate"] },
+      "storyNotes": {
+        "wrapper": "The wrapper resolves a sibling or ARCHIFY_BIN path and spawnSyncs argv unchanged. That handoff is the only way explain commands reach core.",
+        "coreCli": "Argv arrives from the wrapper, not from a second installer. The core CLI now owns command dispatch for this process."
+      }
+    },
+    {
+      "id": "routeStory",
+      "view": "compile",
+      "title": "Route story interactive",
+      "body": "The core CLI imports the story module so story interactive can compile a walkthrough.",
+      "visible": ["wrapper", "coreCli", "storyCli"],
+      "highlight": ["coreCli", "storyCli"],
+      "focus": ["storyCli"],
+      "trace": { "edges": ["eRoute"] },
+      "storyNotes": {
+        "coreCli": "The core CLI sees story interactive and imports the story module. Control leaves generic command routing and enters walkthrough compile.",
+        "storyCli": "Routing arrives from the core CLI. The story module now reads choreography or native HTML plus a brief."
+      }
+    },
+    {
+      "id": "compileDocument",
+      "view": "compile",
+      "title": "Compile the document",
+      "body": "The story CLI calls compileInteractiveStory so highlighted nodes get explanations and notes.",
+      "visible": ["wrapper", "coreCli", "storyCli", "compiler"],
+      "highlight": ["storyCli", "compiler"],
+      "focus": ["compiler"],
+      "trace": { "edges": ["eCompile"] },
+      "storyNotes": {
+        "storyCli": "The story CLI passes choreography into compileInteractiveStory. The compiler returns a StoryDocument plus any MISSING_EXPLANATION warnings.",
+        "compiler": "Choreography arrives from the story CLI. The compiler builds steps, ElementInfo, and layout before HTML embedding."
+      }
+    },
+    {
+      "id": "embedPayload",
+      "view": "compile",
+      "title": "Embed the payload",
+      "body": "The HTML builder embeds the StoryDocument so the Viewer can boot the chosen layout.",
+      "visible": ["wrapper", "coreCli", "storyCli", "compiler", "htmlOut"],
+      "highlight": ["compiler", "htmlOut"],
+      "focus": ["htmlOut"],
+      "trace": { "edges": ["eEmbed"] },
+      "storyNotes": {
+        "compiler": "The compiled document is serialized into the Viewer HTML. The layout attribute and story payload are the outbound contract the browser runtime reads.",
+        "htmlOut": "The StoryDocument arrives from the compiler. This HTML is the standalone file the reader opens, with #archify-story-data already inside it."
+      }
+    }
+  ]
+}

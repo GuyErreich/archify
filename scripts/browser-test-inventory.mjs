@@ -64,6 +64,7 @@ export const browserTestFiles = [
   'story-choreography-browser.test.mjs',
   'packaged-examples-browser.test.mjs',
   'story-interactive-browser.test.mjs',
+  'archify-explain-browser.test.mjs',
   'story-layout-browser.test.mjs',
   'export-svg-delivery.test.mjs',
   // Benchmark observers and real export integration require this explicit Chrome lane.
