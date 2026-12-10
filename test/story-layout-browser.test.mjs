@@ -14,7 +14,7 @@ import { createScratchDirectory } from './helpers/scratch-directory.mjs';
 const chrome = resolveStoryChrome();
 const cases = STORY_LAYOUTS.flatMap((layout) => STORY_VIEWPORTS.map((viewport) => ({ layout, ...viewport })));
 
-test('interactive story layouts keep chrome in-viewport across stepper, popover, and rail', {
+test('interactive story layouts keep chrome in-viewport across stage aliases', {
   skip: skipStoryChrome(chrome),
 }, async (t) => {
   const dir = createScratchDirectory(path.join(os.tmpdir(), 'archify-story-layout-browser-'));
@@ -29,8 +29,8 @@ test('interactive story layouts keep chrome in-viewport across stepper, popover,
       assert.match(fs.readFileSync(files[row.layout], 'utf8'), /\bdata-story-layout="stage"/);
       await load(files[row.layout], { width: row.width, height: row.height });
       const boot = await run('ArchifyStory.state()');
-      // Deprecated aliases compile to stage; main Viewer remaps unknown "stage" to stepper.
-      assert.equal(boot.layout, 'stepper');
+      // Deprecated aliases compile to stage; the Viewer boots the unified stage layout.
+      assert.equal(boot.layout, 'stage');
       assert.equal(boot.panel, null);
 
       await openNode('gateway');
@@ -105,41 +105,43 @@ test('interactive story layouts keep chrome in-viewport across stepper, popover,
         };
       })()`);
 
-      assert.equal(geometry.layout, 'stepper');
+      assert.equal(geometry.layout, 'stage');
       assert.ok(geometry.node && geometry.node.width > 0 && geometry.node.height > 0, `${row.layout} selected node must keep a non-zero rect`);
 
-      if (boot.layout === 'stepper' && row.width === 1440 && row.height === 900 && row.layout === 'stepper') {
-        assert.ok(geometry.stepper, 'stepper bar is present');
-        assert.ok(geometry.stepper.top >= 0 && geometry.stepper.bottom <= 900, `stepper bar must sit inside the 900px fold, got ${JSON.stringify(geometry.stepper)}`);
+      if (boot.layout === 'stage' && row.width === 1440 && row.height === 900 && row.layout === 'stepper') {
+        assert.ok(geometry.stepper, 'stage step bar is present');
+        assert.ok(geometry.stepper.top >= 0 && geometry.stepper.bottom <= 900, `stage step bar must sit inside the 900px fold, got ${JSON.stringify(geometry.stepper)}`);
         assert.ok(geometry.drawer && !geometry.drawer.hidden, 'open drawer is visible');
         assert.ok(geometry.drawer.top >= 0 && geometry.drawer.bottom <= 900, `drawer must stay on-screen, got ${JSON.stringify(geometry.drawer)}`);
-        assert.ok(geometry.drawer.bottom <= geometry.stepper.top + 1, `drawer must sit above the stepper bar, drawer=${JSON.stringify(geometry.drawer)} stepper=${JSON.stringify(geometry.stepper)}`);
+        assert.ok(geometry.drawer.bottom <= geometry.stepper.top + 1, `drawer must sit above the stage step bar, drawer=${JSON.stringify(geometry.drawer)} stepper=${JSON.stringify(geometry.stepper)}`);
       }
-
-      // Rail chrome is not mounted until PR 2: compiled stage HTML boots stepper on main.
 
       if (row.width === 320 && row.height === 640) {
         await openNode('gateway');
         await wait("ArchifyStory.state().selected === 'gateway'", 'phone sheet requires an open card');
-        const sheet = await run(`(() => {
+        const phone = await run(`(() => {
+          const box = (el) => {
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+          };
           const sheet = document.querySelector('[data-story-sheet]');
-          if (!sheet) return null;
-          const r = sheet.getBoundingClientRect();
           return {
-            parentIsBody: sheet.parentElement === document.body,
-            left: r.left,
-            right: r.right,
-            top: r.top,
-            bottom: r.bottom,
-            width: r.width,
-            height: r.height,
+            sheet: sheet ? { ...box(sheet), parentIsBody: sheet.parentElement === document.body } : null,
+            stage: box(document.querySelector('[data-story-stage]')),
+            bar: box(document.querySelector('[data-story-stepper]')),
+            sheetMode: document.documentElement.hasAttribute('data-story-sheet-mode'),
           };
         })()`);
-        assert.ok(sheet, `${row.layout} phone sheet mounts`);
-        assert.equal(sheet.parentIsBody, true, `${row.layout} phone sheet mounts on document.body`);
-        assert.ok(sheet.left >= -1 && sheet.top >= -1, `${row.layout} sheet stays in-viewport: ${JSON.stringify(sheet)}`);
-        assert.ok(sheet.right <= 320 + 1 && sheet.bottom <= 640 + 1, `${row.layout} sheet stays in-viewport: ${JSON.stringify(sheet)}`);
-        assert.ok(sheet.width > 0 && sheet.height > 0);
+        assert.ok(phone.sheet, `${row.layout} phone sheet mounts`);
+        assert.equal(phone.sheetMode, true, `${row.layout} phone uses stage sheet mode`);
+        assert.ok(phone.sheet.width > 0 && phone.sheet.height > 0, `${row.layout} phone sheet has a box: ${JSON.stringify(phone.sheet)}`);
+        assert.ok(phone.stage, `${row.layout} stage overlay mounts`);
+        assert.ok(phone.stage.left >= -1 && phone.stage.top >= -1, `${row.layout} stage overlay stays in-viewport: ${JSON.stringify(phone.stage)}`);
+        assert.ok(phone.stage.right <= 320 + 1 && phone.stage.bottom <= 640 + 1, `${row.layout} stage overlay stays in-viewport: ${JSON.stringify(phone.stage)}`);
+        assert.ok(phone.bar && phone.bar.width > 0 && phone.bar.height > 0, `${row.layout} stage step bar is present`);
+        assert.ok(phone.bar.left >= -1 && phone.bar.top >= -1, `${row.layout} step bar stays in-viewport: ${JSON.stringify(phone.bar)}`);
+        assert.ok(phone.bar.right <= 320 + 1 && phone.bar.bottom <= 640 + 1, `${row.layout} step bar stays in-viewport: ${JSON.stringify(phone.bar)}`);
       }
 
       assert.equal(geometry.collisions.length, 0, `${row.layout} chrome collided with toolbar/legend/camera controls: ${JSON.stringify(geometry.collisions)}`);

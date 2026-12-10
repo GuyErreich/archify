@@ -48,8 +48,7 @@ test('archify-explain conceptual walkthrough steps, explains, and closes without
 
   await load(file, { width: 1440, height: 900 });
   const boot = await run('ArchifyStory.state()');
-  // main Viewer does not know layout "stage" yet; it remaps unknown layouts to stepper.
-  assert.equal(boot.layout, 'stepper');
+  assert.equal(boot.layout, 'stage');
   assert.equal(boot.step, 0);
   assert.ok(boot.stepCount >= 4);
   assert.equal(boot.panel, null);
