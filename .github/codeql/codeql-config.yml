@@ -1,0 +1,8 @@
+# Exclude generated HTML that inlines Viewer JS. CodeQL extracts those
+# copies as duplicate JavaScript. Handwritten viewer/*.js, archify/scripts/**,
+# scripts/**, test/**, and .github/workflows/** stay in the scan.
+paths-ignore:
+  - archify/assets/template.html
+  - 'examples/**/*.html'
+  - docs/gallery.html
+  - 'docs/gallery/**'
