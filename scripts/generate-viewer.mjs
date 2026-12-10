@@ -43,6 +43,8 @@ const fragments = [
   ['/* ARCHIFY:FOCUS */', 'focus.js'],
   ['/* ARCHIFY:FOCUS_HANDOFF */', 'focus-handoff.js', undefined, { optional: true }],
   ['/* ARCHIFY:STORY_INFO */', 'story-info-renderer.js', undefined, { optional: true }],
+  ['/* ARCHIFY:STORY_OVERLAYS */', 'story-overlays.js', undefined, { optional: true }],
+  ['/* ARCHIFY:STORY_STAGE */', 'story-stage.js', undefined, { optional: true }],
   ['/* ARCHIFY:STORY_LAYOUT_STEPPER */', 'story-layout-stepper.js', undefined, { optional: true }],
   ['/* ARCHIFY:STORY_LAYOUT_POPOVER */', 'story-layout-popover.js', undefined, { optional: true }],
   ['/* ARCHIFY:STORY_LAYOUT_RAIL */', 'story-layout-rail.js', undefined, { optional: true }],

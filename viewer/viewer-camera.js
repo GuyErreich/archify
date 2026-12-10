@@ -22,6 +22,7 @@
       var originalFlowAlignment = container.style.getPropertyValue('align-items');
       var originalFlowAlignmentPriority = container.style.getPropertyPriority('align-items');
       var compactPageFlow = false;
+      var frameListeners = [];
 
       var viewBox = svg.viewBox && svg.viewBox.baseVal;
 
@@ -196,6 +197,22 @@
         }
         sample();
       }
+      function notifyFrame(camera) {
+        var i;
+        for (i = 0; i < frameListeners.length; i += 1) {
+          try { frameListeners[i](camera); } catch (_) {}
+        }
+      }
+      function onFrame(listener) {
+        if (typeof listener !== 'function') return function () {};
+        frameListeners.push(listener);
+        return function () {
+          frameListeners = frameListeners.filter(function (entry) { return entry !== listener; });
+        };
+      }
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
       function apply() {
         clamp();
         svg.style.transform = 'translate(' + state.x + 'px,' + state.y + 'px) scale(' + state.scale + ')';
@@ -209,6 +226,7 @@
         if (Archify.viewerChromeLayout && typeof Archify.viewerChromeLayout.schedule === 'function') {
           Archify.viewerChromeLayout.schedule();
         }
+        notifyFrame(state);
       }
       function sampleRenderedState() {
         var transform = '';
@@ -495,6 +513,64 @@
         cameraFrame = transaction.frame;
         return transaction;
       }
+      function frameTo(target, options) {
+        options = options || {};
+        if (!target) return false;
+        var next = {
+          scale: Math.max(minimumZoom, Math.min(maximumZoom, Number(target.scale) || 1)),
+          x: Number(target.x) || 0,
+          y: Number(target.y) || 0,
+          mode: target.mode || 'semantic'
+        };
+        var start = sampleRenderedState();
+        stopCameraMotion('replaced', false);
+        var transaction = cameraReceipt(next, options);
+        cameraTransaction = transaction;
+        var instant = options.instant === true || reducedMotion() || document.hidden;
+        if (instant) {
+          state = next;
+          apply();
+          finishCameraTransaction(transaction, reducedMotion() ? 'reduced-motion' : (document.hidden ? 'hidden' : 'complete'));
+          return transaction;
+        }
+        var duration = Math.max(0, Number(options.duration) || 420);
+        if (duration === 0) {
+          state = next;
+          apply();
+          finishCameraTransaction(transaction, 'complete');
+          return transaction;
+        }
+        var startedAt = 0;
+        state = { scale: start.scale, x: start.x, y: start.y, mode: next.mode };
+        apply();
+        container.classList.add('is-camera-moving');
+        container.classList.add('is-camera-transaction');
+        container.setAttribute('data-camera-transaction', String(transaction.id));
+        var step = function (timestamp) {
+          if (cameraTransaction !== transaction || transaction.settled) return;
+          if (!startedAt) startedAt = timestamp;
+          var fraction = Math.max(0, Math.min(1, (timestamp - startedAt) / duration));
+          var eased = easeInOutCubic(fraction);
+          state = {
+            scale: start.scale + (next.scale - start.scale) * eased,
+            x: start.x + (next.x - start.x) * eased,
+            y: start.y + (next.y - start.y) * eased,
+            mode: next.mode
+          };
+          apply();
+          if (fraction < 1) {
+            transaction.frame = requestAnimationFrame(step);
+            cameraFrame = transaction.frame;
+          } else {
+            state = next;
+            apply();
+            finishCameraTransaction(transaction, 'complete');
+          }
+        };
+        transaction.frame = requestAnimationFrame(step);
+        cameraFrame = transaction.frame;
+        return transaction;
+      }
       function reveal(ids, options) {
         options = options || {};
         if (window.innerWidth > 720) return frameDesktop(ids, options);
@@ -580,6 +656,9 @@
       });
       container.addEventListener('pointerup', onPointerEnd);
       container.addEventListener('pointercancel', onPointerEnd);
+      container.addEventListener('wheel', function () {
+        if (cameraTransaction && !cameraTransaction.settled) interruptCamera('wheel');
+      }, { passive: true });
       container.addEventListener('scroll', onScroll, { passive: true });
       window.addEventListener('resize', function () {
         if (resizeFrame) cancelAnimationFrame(resizeFrame);
@@ -613,6 +692,12 @@
         zoomOut: function () { zoom(state.scale - 0.25); },
         reset: reset,
         reveal: reveal,
+        frameTo: frameTo,
+        interrupt: interruptCamera,
+        onFrame: onFrame,
+        sample: sampleRenderedState,
+        settled: function () { return cameraSettled(sampleRenderedState()); },
+        contentMetrics: contentMetrics,
         centerAt: centerAt,
         logicalViewport: logicalViewport,
         sync: syncSemantic,
