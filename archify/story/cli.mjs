@@ -1036,7 +1036,7 @@ async function runStoryInteractiveCommand(args) {
 
   const { document, warnings } = compileInteractiveStory(compileInput, compileOptions);
   for (const warning of warnings) {
-    console.error(`warn [MISSING_EXPLANATION] step "${warning.stepId}" highlights "${warning.elementId}" with no explanation or storyNote`);
+    console.error(warning.message || `warn [${warning.code}]`);
   }
 
   const html = buildInteractiveStoryHtml(nativeHtml, document);

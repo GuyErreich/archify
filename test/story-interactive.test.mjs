@@ -27,8 +27,8 @@ function scratch() {
 const run = runCli;
 
 test('compileInteractiveStory compiles choreography steps and ElementInfo', () => {
-  const { document, warnings } = compileInteractiveStory(choreography(), { layout: 'stepper' });
-  assert.equal(document.layout, 'stepper');
+  const { document, warnings } = compileInteractiveStory(choreography());
+  assert.equal(document.layout, 'stage');
   assert.equal(document.schema_version, 1);
   assert.equal(document.kind, 'story-document');
   assert.equal(document.steps.length, 2);
@@ -154,14 +154,20 @@ test('MISSING_EXPLANATION warns only when a highlighted node has neither explana
   assert.equal(noted.warnings.some((warning) => warning.elementId === 'gateway'), false);
 });
 
-test('layout option defaults to stepper, uses authored layout, overrides input, and rejects invalid values', () => {
-  const input = choreography();
+test('layout option defaults to stage, normalizes deprecated aliases, overrides input, and rejects invalid values', () => {
+  const input = choreography({ layout: 'rail' });
   assert.equal(input.layout, 'rail');
-  assert.equal(compileInteractiveStory(input).document.layout, 'rail');
+  const aliased = compileInteractiveStory(input);
+  assert.equal(aliased.document.layout, 'stage');
+  assert.equal(aliased.warnings.some((warning) => warning.code === 'DEPRECATED_LAYOUT'), true);
   const untitled = structuredClone(input);
   delete untitled.layout;
-  assert.equal(compileInteractiveStory(untitled).document.layout, 'stepper');
-  assert.equal(compileInteractiveStory(input, { layout: 'popover' }).document.layout, 'popover');
+  const omitted = compileInteractiveStory(untitled);
+  assert.equal(omitted.document.layout, 'stage');
+  assert.equal(omitted.warnings.some((warning) => warning.code === 'DEPRECATED_LAYOUT'), false);
+  const override = compileInteractiveStory(input, { layout: 'popover' });
+  assert.equal(override.document.layout, 'stage');
+  assert.match(override.warnings.find((warning) => warning.code === 'DEPRECATED_LAYOUT').message, /"popover"/);
   assert.throws(() => compileInteractiveStory(input, { layout: 'carousel' }), /Unknown layout "carousel"/);
   const invalidAuthored = structuredClone(input);
   invalidAuthored.layout = 'carousel';
@@ -172,17 +178,26 @@ test('layout option defaults to stepper, uses authored layout, overrides input, 
     facts: factsFromHtml(),
     diagramType: 'architecture',
   };
-  assert.equal(compileInteractiveStory(briefInput).document.layout, 'popover');
+  const briefCompiled = compileInteractiveStory(briefInput);
+  assert.equal(briefCompiled.document.layout, 'stage');
+  assert.equal(briefCompiled.warnings.some((warning) => warning.code === 'DEPRECATED_LAYOUT'), true);
+  const canonical = compileInteractiveStory(choreography({ layout: 'stage' }));
+  assert.equal(canonical.document.layout, 'stage');
+  assert.equal(canonical.warnings.some((warning) => warning.code === 'DEPRECATED_LAYOUT'), false);
 });
 
 test('compiled documents validate against story-document.schema.json', () => {
   const { document } = compileInteractiveStory(choreography(), { layout: 'rail' });
+  assert.equal(document.layout, 'stage');
   assert.equal(validateStoryDocument(document), true, JSON.stringify(validateStoryDocument.errors));
   const invalid = { ...document, steps: [] };
   assert.equal(validateStoryDocument(invalid), false);
   assert.equal(validateStoryDocument.errors.some((error) => error.keyword === 'minItems'), true);
   const badLayout = { ...document, layout: 'carousel' };
   assert.equal(validateStoryDocument(badLayout), false);
+  for (const alias of ['stepper', 'popover', 'rail']) {
+    assert.equal(validateStoryDocument({ ...document, layout: alias }), true, alias);
+  }
 });
 
 test('story interactive CLI uses authored layout, overrides with --layout, and rejects invalid values', () => {
@@ -192,7 +207,7 @@ test('story interactive CLI uses authored layout, overrides with --layout, and r
   const choreoPath = path.join(dir, 'choreography.json');
   fs.writeFileSync(htmlPath, nativeHtml());
   fs.writeFileSync(briefPath, JSON.stringify(brief(), null, 2));
-  const spec = choreography();
+  const spec = choreography({ layout: 'rail' });
   spec.views = [{ id: 'arch', type: 'architecture', input: 'native.html' }];
   fs.writeFileSync(choreoPath, JSON.stringify(spec, null, 2));
 
@@ -200,21 +215,23 @@ test('story interactive CLI uses authored layout, overrides with --layout, and r
   const authoredRun = run(['story', 'interactive', choreoPath, authoredOut, '--json'], dir);
   assert.equal(authoredRun.status, 0, authoredRun.stderr + authoredRun.stdout);
   const authoredReceipt = JSON.parse(authoredRun.stdout);
-  assert.equal(authoredReceipt.layout, 'rail');
-  assert.match(fs.readFileSync(authoredOut, 'utf8'), /data-story-layout="rail"/);
+  assert.equal(authoredReceipt.layout, 'stage');
+  assert.match(authoredRun.stderr, /warn \[DEPRECATED_LAYOUT] layout "rail" is deprecated; compiled as "stage"/);
+  assert.match(fs.readFileSync(authoredOut, 'utf8'), /data-story-layout="stage"/);
   assert.match(authoredRun.stderr, /warn \[MISSING_EXPLANATION] step "clientStep" highlights "client" with no explanation or storyNote/);
 
   const overrideOut = path.join(dir, 'popover.html');
   const overrideRun = run(['story', 'interactive', choreoPath, overrideOut, '--layout', 'popover', '--json'], dir);
   assert.equal(overrideRun.status, 0, overrideRun.stderr + overrideRun.stdout);
-  assert.equal(JSON.parse(overrideRun.stdout).layout, 'popover');
-  assert.match(fs.readFileSync(overrideOut, 'utf8'), /data-story-layout="popover"/);
+  assert.equal(JSON.parse(overrideRun.stdout).layout, 'stage');
+  assert.match(overrideRun.stderr, /warn \[DEPRECATED_LAYOUT] layout "popover" is deprecated; compiled as "stage"/);
+  assert.match(fs.readFileSync(overrideOut, 'utf8'), /data-story-layout="stage"/);
 
   const briefOut = path.join(dir, 'brief.html');
   const briefRun = run(['story', 'interactive', htmlPath, briefPath, briefOut, '--json'], dir);
   assert.equal(briefRun.status, 0, briefRun.stderr + briefRun.stdout);
-  assert.equal(JSON.parse(briefRun.stdout).layout, 'stepper');
-  assert.match(fs.readFileSync(briefOut, 'utf8'), /data-story-layout="stepper"/);
+  assert.equal(JSON.parse(briefRun.stdout).layout, 'stage');
+  assert.match(fs.readFileSync(briefOut, 'utf8'), /data-story-layout="stage"/);
 
   const invalidFlag = run(['story', 'interactive', choreoPath, path.join(dir, 'bad.html'), '--layout', 'carousel'], dir);
   assert.notEqual(invalidFlag.status, 0);
@@ -279,7 +296,7 @@ test('compileInteractiveStory accepts a one-step story', () => {
       storyNotes: { gateway: 'Only this note.' },
     }],
   });
-  const { document, warnings } = compileInteractiveStory(spec, { layout: 'stepper' });
+  const { document, warnings } = compileInteractiveStory(spec);
   assert.equal(document.steps.length, 1);
   assert.equal(document.steps[0].id, 'only');
   assert.deepEqual(document.steps[0].highlight, ['gateway']);
@@ -325,10 +342,11 @@ test('revisits keep per-step storyNotes isolated on the same node', () => {
 });
 
 const layoutPrecedence = [
-  { name: 'options.layout wins over authored layout', inputLayout: 'rail', options: { layout: 'popover' }, expected: 'popover' },
-  { name: 'authored layout wins when options omit layout', inputLayout: 'rail', options: {}, expected: 'rail' },
-  { name: 'default stepper when neither options nor input set layout', inputLayout: undefined, options: {}, expected: 'stepper' },
-  { name: 'options.layout wins over missing authored layout', inputLayout: undefined, options: { layout: 'rail' }, expected: 'rail' },
+  { name: 'options.layout alias wins over authored layout and compiles as stage', inputLayout: 'rail', options: { layout: 'popover' }, expected: 'stage', deprecated: 'popover' },
+  { name: 'authored alias compiles as stage when options omit layout', inputLayout: 'rail', options: {}, expected: 'stage', deprecated: 'rail' },
+  { name: 'default stage when neither options nor input set layout', inputLayout: undefined, options: {}, expected: 'stage' },
+  { name: 'options.layout alias compiles as stage over missing authored layout', inputLayout: undefined, options: { layout: 'rail' }, expected: 'stage', deprecated: 'rail' },
+  { name: 'canonical stage has no deprecation warning', inputLayout: 'stage', options: {}, expected: 'stage' },
 ];
 
 for (const row of layoutPrecedence) {
@@ -336,7 +354,15 @@ for (const row of layoutPrecedence) {
     const input = choreography();
     if (row.inputLayout === undefined) delete input.layout;
     else input.layout = row.inputLayout;
-    assert.equal(compileInteractiveStory(input, row.options).document.layout, row.expected);
+    const { document, warnings } = compileInteractiveStory(input, row.options);
+    assert.equal(document.layout, row.expected);
+    const deprecation = warnings.find((warning) => warning.code === 'DEPRECATED_LAYOUT');
+    if (row.deprecated) {
+      assert.equal(deprecation.layout, row.deprecated);
+      assert.match(deprecation.message, new RegExp(`"${row.deprecated}"`));
+    } else {
+      assert.equal(deprecation, undefined);
+    }
   });
 }
 
@@ -424,4 +450,248 @@ test('MISSING_EXPLANATION warnings include code, stepId, elementId, and the CLI 
   assert.equal(result.status, 0, result.stderr + result.stdout);
   assert.match(result.stderr, /warn \[MISSING_EXPLANATION] step "intro" highlights "gateway" with no explanation or storyNote/);
   assert.match(result.stderr, /warn \[MISSING_EXPLANATION] step "clientStep" highlights "client" with no explanation or storyNote/);
+});
+
+function v2Spec(stepFields) {
+  const spec = choreography({
+    steps: [{
+      id: 'intro',
+      view: 'arch',
+      title: 'Meet the gateway',
+      body: 'Traffic enters through the gateway.',
+      focus: ['gateway'],
+      storyNotes: { gateway: 'Story note for this step.' },
+      ...stepFields,
+    }],
+  });
+  return spec;
+}
+
+const panelFixtures = {
+  'code-diff': {
+    type: 'code-diff',
+    title: 'dispatch.ts',
+    file: 'src/dispatch.ts',
+    badge: 'PR',
+    lines: [
+      { num: 10, kind: 'ctx', text: 'function dispatch(job) {' },
+      { num: 11, kind: 'del', text: '  queue.push(job);' },
+      { num: 11, kind: 'add', text: '  queue.enqueue(job);' },
+    ],
+  },
+  precedence: {
+    type: 'precedence',
+    title: 'Who decides',
+    subtitle: 'Highest rank wins',
+    items: [
+      { rank: 1, label: 'Explicit override', detail: 'CLI flag', badge: 'win', tone: 'accent' },
+      { rank: 2, label: 'Authored spec' },
+      { rank: 3, label: 'Default stage' },
+    ],
+  },
+  data: {
+    type: 'data',
+    title: 'Request',
+    subtitle: 'Inbound job',
+    rows: [
+      { key: 'method', value: 'POST', badge: 'http', tone: 'accent' },
+      { key: 'path', value: '/jobs' },
+    ],
+  },
+};
+
+for (const [type, panel] of Object.entries(panelFixtures)) {
+  test(`compileInteractiveStory preserves panel type ${type}`, () => {
+    const { document, warnings } = compileInteractiveStory(v2Spec({ panel }));
+    assert.equal(document.layout, 'stage');
+    assert.deepEqual(document.steps[0].panel, panel);
+    assert.equal(warnings.some((warning) => warning.code === 'MISSING_EXPLANATION'), false);
+    assert.equal(validateStoryDocument(document), true, JSON.stringify(validateStoryDocument.errors));
+  });
+}
+
+const floatingCallouts = [
+  {
+    name: 'edge',
+    floatingCallout: {
+      targetType: 'edge',
+      targetId: 'c_req',
+      heading: 'Request path',
+      summary: 'The browser posts a job through this edge.',
+      routeLabel: 'POST /jobs',
+      chips: ['sync', 'edge'],
+      side: 'right',
+    },
+  },
+  {
+    name: 'node',
+    floatingCallout: {
+      targetType: 'node',
+      targetId: 'gateway',
+      heading: 'Front door',
+      summary: 'TLS terminates here before routing.',
+      side: 'auto',
+    },
+  },
+];
+
+for (const row of floatingCallouts) {
+  test(`compileInteractiveStory preserves floatingCallout on ${row.name === 'edge' ? 'an edge' : 'a node'}`, () => {
+    const { document } = compileInteractiveStory(v2Spec({ floatingCallout: row.floatingCallout }));
+    assert.deepEqual(document.steps[0].floatingCallout, row.floatingCallout);
+    assert.equal(validateStoryDocument(document), true, JSON.stringify(validateStoryDocument.errors));
+  });
+}
+
+const cameraCases = [
+  { name: 'auto', camera: { mode: 'auto' } },
+  { name: 'overview', camera: { mode: 'overview', padding: 24, durationMs: 400 } },
+  { name: 'focus', camera: { mode: 'focus', targets: ['gateway', 'c_req'], zoom: 1.2 } },
+];
+
+for (const row of cameraCases) {
+  test(`compileInteractiveStory preserves camera mode ${row.name}`, () => {
+    const { document, warnings } = compileInteractiveStory(v2Spec({ camera: row.camera }));
+    assert.deepEqual(document.steps[0].camera, row.camera);
+    assert.equal(warnings.some((warning) => warning.code === 'CAMERA_ZOOM_CLAMPED'), false);
+    assert.equal(validateStoryDocument(document), true, JSON.stringify(validateStoryDocument.errors));
+  });
+}
+
+test('compileInteractiveStory clamps camera.zoom to [0.6, 2.2] and warns', () => {
+  const high = compileInteractiveStory(v2Spec({ camera: { zoom: 3 } }));
+  assert.equal(high.document.steps[0].camera.zoom, 2.2);
+  assert.equal(high.warnings.some((warning) => warning.code === 'CAMERA_ZOOM_CLAMPED'), true);
+  assert.match(high.warnings.find((warning) => warning.code === 'CAMERA_ZOOM_CLAMPED').message, /clamped to 2\.2/);
+  assert.equal(validateStoryDocument(high.document), true, JSON.stringify(validateStoryDocument.errors));
+
+  const low = compileInteractiveStory(v2Spec({ camera: { zoom: 0.2 } }));
+  assert.equal(low.document.steps[0].camera.zoom, 0.6);
+  assert.equal(low.warnings.some((warning) => warning.code === 'CAMERA_ZOOM_CLAMPED'), true);
+});
+
+test('compileInteractiveStory preserves card.anchor', () => {
+  const { document } = compileInteractiveStory(v2Spec({ card: { anchor: 'top-left' } }));
+  assert.deepEqual(document.steps[0].card, { anchor: 'top-left' });
+  assert.equal(validateStoryDocument(document), true, JSON.stringify(validateStoryDocument.errors));
+});
+
+test('compileInteractiveStory defaults trace.pulse to true when edges are present', () => {
+  const implicit = compileInteractiveStory(v2Spec({ trace: { edges: ['c_req'] } }));
+  assert.equal(implicit.document.steps[0].trace.pulse, true);
+  assert.deepEqual(implicit.document.steps[0].trace.edges, ['c_req']);
+
+  const explicitFalse = compileInteractiveStory(v2Spec({ trace: { edges: ['c_req'], pulse: false } }));
+  assert.equal(explicitFalse.document.steps[0].trace.pulse, false);
+
+  const noTrace = compileInteractiveStory(v2Spec({}));
+  assert.equal(noTrace.document.steps[0].trace, undefined);
+});
+
+const compileV2Rejections = [
+  {
+    name: 'panel and floatingCallout on the same step',
+    fields: {
+      panel: panelFixtures.data,
+      floatingCallout: floatingCallouts[1].floatingCallout,
+    },
+    pattern: /cannot combine panel and floatingCallout/,
+  },
+  {
+    name: 'dangling camera target',
+    fields: { camera: { targets: ['missing-node'] } },
+    pattern: /camera\.targets cites unknown id "missing-node"/,
+  },
+  {
+    name: 'dangling floatingCallout node',
+    fields: {
+      floatingCallout: {
+        targetType: 'node',
+        targetId: 'missing-node',
+        heading: 'Gone',
+        summary: 'This node is not in the view.',
+      },
+    },
+    pattern: /floatingCallout targetId "missing-node" is not a node/,
+  },
+  {
+    name: 'dangling floatingCallout edge',
+    fields: {
+      floatingCallout: {
+        targetType: 'edge',
+        targetId: 'missing-edge',
+        heading: 'Gone',
+        summary: 'This edge is not in the view.',
+      },
+    },
+    pattern: /floatingCallout targetId "missing-edge" is not a edge/,
+  },
+  {
+    name: 'code-diff over the line cap',
+    fields: {
+      panel: {
+        type: 'code-diff',
+        title: 'too many',
+        lines: Array.from({ length: 13 }, (_, index) => ({ kind: 'ctx', text: `line ${index}` })),
+      },
+    },
+    pattern: /code-diff needs 1 to 12 lines/,
+  },
+  {
+    name: 'precedence under the item cap',
+    fields: {
+      panel: {
+        type: 'precedence',
+        title: 'too few',
+        items: [{ rank: 1, label: 'only one' }],
+      },
+    },
+    pattern: /precedence needs 2 to 5 items/,
+  },
+  {
+    name: 'data over the row cap',
+    fields: {
+      panel: {
+        type: 'data',
+        title: 'too many',
+        rows: Array.from({ length: 7 }, (_, index) => ({ key: `k${index}`, value: `v${index}` })),
+      },
+    },
+    pattern: /data needs 1 to 6 rows/,
+  },
+  {
+    name: 'floatingCallout over the chip cap',
+    fields: {
+      floatingCallout: {
+        targetType: 'node',
+        targetId: 'gateway',
+        heading: 'Chips',
+        summary: 'Too many chips.',
+        chips: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'],
+      },
+    },
+    pattern: /at most 8 chips/,
+  },
+];
+
+for (const row of compileV2Rejections) {
+  test(`compileInteractiveStory rejects ${row.name}`, () => {
+    assert.throws(() => compileInteractiveStory(v2Spec(row.fields)), row.pattern);
+  });
+}
+
+test('v1 choreography without v2 fields still compiles', () => {
+  const spec = choreography();
+  assert.equal(spec.layout, undefined);
+  assert.equal(spec.steps[0].panel, undefined);
+  assert.equal(spec.steps[0].floatingCallout, undefined);
+  assert.equal(spec.steps[0].camera, undefined);
+  const { document, warnings } = compileInteractiveStory(spec);
+  assert.equal(document.layout, 'stage');
+  assert.equal(document.steps[0].panel, undefined);
+  assert.equal(document.steps[0].floatingCallout, undefined);
+  assert.equal(document.steps[0].camera, undefined);
+  assert.equal(document.steps[1].trace.pulse, true);
+  assert.equal(warnings.some((warning) => warning.code === 'DEPRECATED_LAYOUT'), false);
+  assert.equal(validateStoryDocument(document), true, JSON.stringify(validateStoryDocument.errors));
 });

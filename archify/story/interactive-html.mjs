@@ -33,7 +33,7 @@ export function buildInteractiveStoryHtml(nativeHtml, document) {
   if (!document || typeof document !== 'object') {
     throw new Error('buildInteractiveStoryHtml needs a compiled StoryDocument.');
   }
-  const layout = LAYOUTS.has(document.layout) ? document.layout : 'stepper';
+  const layout = LAYOUTS.has(document.layout) ? document.layout : 'stage';
   const script = storyDataScript(document);
   let html = setRootLayout(nativeHtml, layout);
   if (STORY_DATA_SCRIPT.test(html)) {

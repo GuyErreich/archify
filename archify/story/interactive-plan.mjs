@@ -2,8 +2,22 @@ import { NODE_COLLECTIONS } from '../renderers/shared/node-collections.mjs';
 import { validateSchema } from '../renderers/shared/validator.mjs';
 import { failChoreography, fromStoryBriefToChoreography } from './choreography-plan.mjs';
 
-export const STORY_LAYOUTS = ['stepper', 'popover', 'rail'];
+export const CANONICAL_STORY_LAYOUT = 'stage';
+export const DEPRECATED_STORY_LAYOUTS = ['stepper', 'popover', 'rail'];
+export const STORY_LAYOUTS = [CANONICAL_STORY_LAYOUT, ...DEPRECATED_STORY_LAYOUTS];
 const LAYOUTS = new Set(STORY_LAYOUTS);
+const DEPRECATED_LAYOUTS = new Set(DEPRECATED_STORY_LAYOUTS);
+const CAMERA_ZOOM_MIN = 0.6;
+const CAMERA_ZOOM_MAX = 2.2;
+const PANEL_CODE_DIFF_LINE_CAP = { min: 1, max: 12 };
+const PANEL_PRECEDENCE_ITEM_CAP = { min: 2, max: 5 };
+const PANEL_DATA_ROW_CAP = { min: 1, max: 6 };
+const FLOATING_CALLOUT_CHIP_CAP = 8;
+const CARD_ANCHORS = new Set(['auto', 'top-right', 'bottom-left', 'top-left', 'bottom-right']);
+const CAMERA_MODES = new Set(['auto', 'overview', 'focus']);
+const CALLOUT_SIDES = new Set(['auto', 'right', 'left', 'top', 'bottom']);
+const PANEL_TYPES = new Set(['code-diff', 'precedence', 'data']);
+const DIFF_LINE_KINDS = new Set(['ctx', 'add', 'del']);
 const RELATIONSHIP_COLLECTIONS = {
   architecture: 'connections',
   workflow: 'edges',
@@ -44,7 +58,9 @@ function authoredLayout(input) {
 }
 
 function resolveLayout(input, options = {}) {
-  const raw = options.layout ?? authoredLayout(input) ?? 'stepper';
+  const warnings = [];
+  const raw = options.layout ?? authoredLayout(input);
+  if (raw === undefined) return { layout: CANONICAL_STORY_LAYOUT, warnings };
   if (!LAYOUTS.has(raw)) {
     fail('story/invalid-layout', `Unknown layout "${raw}". Expected one of: ${STORY_LAYOUTS.join(', ')}.`, {
       stage: 'arguments',
@@ -52,7 +68,15 @@ function resolveLayout(input, options = {}) {
       supportedFixes: [`pass layout as ${STORY_LAYOUTS.join('|')}`],
     });
   }
-  return raw;
+  if (DEPRECATED_LAYOUTS.has(raw)) {
+    warnings.push({
+      code: 'DEPRECATED_LAYOUT',
+      layout: raw,
+      message: `warn [DEPRECATED_LAYOUT] layout "${raw}" is deprecated; compiled as "${CANONICAL_STORY_LAYOUT}"`,
+    });
+    return { layout: CANONICAL_STORY_LAYOUT, warnings };
+  }
+  return { layout: raw, warnings };
 }
 
 function isBrief(value) {
@@ -173,7 +197,243 @@ function normalizeTrace(trace) {
   if (!Array.isArray(trace) && trace.id) resolved.id = trace.id;
   if (!Array.isArray(trace) && (trace.action === 'trace' || trace.action === 'parallel')) resolved.action = trace.action;
   if (!Array.isArray(trace) && Number.isFinite(trace.travel)) resolved.travel = trace.travel;
+  if (!Array.isArray(trace) && typeof trace.pulse === 'boolean') resolved.pulse = trace.pulse;
+  else resolved.pulse = true;
   return resolved;
+}
+
+function clipOptional(value, limit) {
+  const text = clip(value, limit);
+  return text || undefined;
+}
+
+function normalizeCamera(camera, stepId, warnings) {
+  const obj = asObject(camera);
+  if (!obj) return undefined;
+  const resolved = {};
+  if (CAMERA_MODES.has(obj.mode)) resolved.mode = obj.mode;
+  else if (obj.mode !== undefined) {
+    fail('story/invalid-camera', `Step "${stepId}" camera.mode must be auto, overview, or focus.`, {
+      subject: { step: stepId, option: 'camera.mode', value: obj.mode },
+      supportedFixes: ['pass camera.mode as auto|overview|focus'],
+    });
+  }
+  if (obj.targets !== undefined) {
+    if (!Array.isArray(obj.targets)) {
+      fail('story/invalid-camera', `Step "${stepId}" camera.targets must be an array of node or edge ids.`, {
+        subject: { step: stepId, option: 'camera.targets' },
+        supportedFixes: ['pass camera.targets as an array of ids from the step view'],
+      });
+    }
+    resolved.targets = obj.targets.map(String);
+  }
+  if (obj.zoom !== undefined) {
+    if (!Number.isFinite(obj.zoom)) {
+      fail('story/invalid-camera', `Step "${stepId}" camera.zoom must be a number.`, {
+        subject: { step: stepId, option: 'camera.zoom', value: obj.zoom },
+        supportedFixes: [`pass camera.zoom between ${CAMERA_ZOOM_MIN} and ${CAMERA_ZOOM_MAX}`],
+      });
+    }
+    const clamped = Math.min(CAMERA_ZOOM_MAX, Math.max(CAMERA_ZOOM_MIN, obj.zoom));
+    if (clamped !== obj.zoom) {
+      warnings.push({
+        code: 'CAMERA_ZOOM_CLAMPED',
+        stepId,
+        message: `warn [CAMERA_ZOOM_CLAMPED] step "${stepId}" camera.zoom ${obj.zoom} clamped to ${clamped}`,
+      });
+    }
+    resolved.zoom = clamped;
+  }
+  if (obj.padding !== undefined) {
+    if (!Number.isFinite(obj.padding) || obj.padding < 0) {
+      fail('story/invalid-camera', `Step "${stepId}" camera.padding must be a number ≥ 0.`, {
+        subject: { step: stepId, option: 'camera.padding', value: obj.padding },
+        supportedFixes: ['pass a non-negative camera.padding'],
+      });
+    }
+    resolved.padding = obj.padding;
+  }
+  if (obj.durationMs !== undefined) {
+    if (!Number.isFinite(obj.durationMs) || obj.durationMs < 0) {
+      fail('story/invalid-camera', `Step "${stepId}" camera.durationMs must be a number ≥ 0.`, {
+        subject: { step: stepId, option: 'camera.durationMs', value: obj.durationMs },
+        supportedFixes: ['pass a non-negative camera.durationMs'],
+      });
+    }
+    resolved.durationMs = obj.durationMs;
+  }
+  return Object.keys(resolved).length ? resolved : undefined;
+}
+
+function normalizeCard(card, stepId) {
+  const obj = asObject(card);
+  if (!obj) return undefined;
+  if (obj.anchor !== undefined && !CARD_ANCHORS.has(obj.anchor)) {
+    fail('story/invalid-card', `Step "${stepId}" card.anchor must be auto, top-right, bottom-left, top-left, or bottom-right.`, {
+      subject: { step: stepId, option: 'card.anchor', value: obj.anchor },
+      supportedFixes: ['pass card.anchor as auto|top-right|bottom-left|top-left|bottom-right'],
+    });
+  }
+  return obj.anchor ? { anchor: obj.anchor } : undefined;
+}
+
+function optionalBadge(value) {
+  return clipOptional(value, 24);
+}
+
+function optionalTone(value) {
+  return clipOptional(value, 32);
+}
+
+function normalizePanel(panel, stepId) {
+  const obj = asObject(panel);
+  if (!obj) return undefined;
+  if (!PANEL_TYPES.has(obj.type)) {
+    fail('story/invalid-panel', `Step "${stepId}" panel.type must be code-diff, precedence, or data.`, {
+      subject: { step: stepId, option: 'panel.type', value: obj.type },
+      supportedFixes: ['pass panel.type as code-diff|precedence|data'],
+    });
+  }
+  const title = clip(obj.title, 120);
+  if (!title) {
+    fail('story/invalid-panel', `Step "${stepId}" panel needs a title.`, {
+      subject: { step: stepId, option: 'panel.title' },
+      supportedFixes: ['set a non-empty panel.title'],
+    });
+  }
+  if (obj.type === 'code-diff') {
+    if (!Array.isArray(obj.lines) || obj.lines.length < PANEL_CODE_DIFF_LINE_CAP.min || obj.lines.length > PANEL_CODE_DIFF_LINE_CAP.max) {
+      fail('story/invalid-panel', `Step "${stepId}" panel.code-diff needs ${PANEL_CODE_DIFF_LINE_CAP.min} to ${PANEL_CODE_DIFF_LINE_CAP.max} lines.`, {
+        subject: { step: stepId, option: 'panel.lines' },
+        supportedFixes: [`keep code-diff lines between ${PANEL_CODE_DIFF_LINE_CAP.min} and ${PANEL_CODE_DIFF_LINE_CAP.max}`],
+      });
+    }
+    const lines = obj.lines.map((line, index) => {
+      const entry = asObject(line) || {};
+      if (!DIFF_LINE_KINDS.has(entry.kind)) {
+        fail('story/invalid-panel', `Step "${stepId}" panel.code-diff line ${index + 1} kind must be ctx, add, or del.`, {
+          subject: { step: stepId, option: 'panel.lines', index },
+          supportedFixes: ['pass line.kind as ctx|add|del'],
+        });
+      }
+      const resolved = { kind: entry.kind, text: String(entry.text ?? '').slice(0, 240) };
+      if (Number.isInteger(entry.num) && entry.num >= 1) resolved.num = entry.num;
+      return resolved;
+    });
+    return {
+      type: 'code-diff',
+      title,
+      ...(clipOptional(obj.file, 240) ? { file: clip(obj.file, 240) } : {}),
+      ...(optionalBadge(obj.badge) ? { badge: optionalBadge(obj.badge) } : {}),
+      lines,
+    };
+  }
+  if (obj.type === 'precedence') {
+    if (!Array.isArray(obj.items) || obj.items.length < PANEL_PRECEDENCE_ITEM_CAP.min || obj.items.length > PANEL_PRECEDENCE_ITEM_CAP.max) {
+      fail('story/invalid-panel', `Step "${stepId}" panel.precedence needs ${PANEL_PRECEDENCE_ITEM_CAP.min} to ${PANEL_PRECEDENCE_ITEM_CAP.max} items.`, {
+        subject: { step: stepId, option: 'panel.items' },
+        supportedFixes: [`keep precedence items between ${PANEL_PRECEDENCE_ITEM_CAP.min} and ${PANEL_PRECEDENCE_ITEM_CAP.max}`],
+      });
+    }
+    const items = obj.items.map((item, index) => {
+      const entry = asObject(item) || {};
+      const label = clip(entry.label, 80);
+      if (!Number.isFinite(entry.rank) || !label) {
+        fail('story/invalid-panel', `Step "${stepId}" panel.precedence item ${index + 1} needs rank and label.`, {
+          subject: { step: stepId, option: 'panel.items', index },
+          supportedFixes: ['set rank and a non-empty label on each precedence item'],
+        });
+      }
+      return {
+        rank: entry.rank,
+        label,
+        ...(clipOptional(entry.detail, 160) ? { detail: clip(entry.detail, 160) } : {}),
+        ...(optionalBadge(entry.badge) ? { badge: optionalBadge(entry.badge) } : {}),
+        ...(optionalTone(entry.tone) ? { tone: optionalTone(entry.tone) } : {}),
+      };
+    });
+    return {
+      type: 'precedence',
+      title,
+      ...(clipOptional(obj.subtitle, 160) ? { subtitle: clip(obj.subtitle, 160) } : {}),
+      items,
+    };
+  }
+  if (!Array.isArray(obj.rows) || obj.rows.length < PANEL_DATA_ROW_CAP.min || obj.rows.length > PANEL_DATA_ROW_CAP.max) {
+    fail('story/invalid-panel', `Step "${stepId}" panel.data needs ${PANEL_DATA_ROW_CAP.min} to ${PANEL_DATA_ROW_CAP.max} rows.`, {
+      subject: { step: stepId, option: 'panel.rows' },
+      supportedFixes: [`keep data rows between ${PANEL_DATA_ROW_CAP.min} and ${PANEL_DATA_ROW_CAP.max}`],
+    });
+  }
+  const rows = obj.rows.map((row, index) => {
+    const entry = asObject(row) || {};
+    const key = clip(entry.key, 80);
+    const value = clip(entry.value, 160);
+    if (!key || !value) {
+      fail('story/invalid-panel', `Step "${stepId}" panel.data row ${index + 1} needs key and value.`, {
+        subject: { step: stepId, option: 'panel.rows', index },
+        supportedFixes: ['set key and value on each data row'],
+      });
+    }
+    return {
+      key,
+      value,
+      ...(optionalBadge(entry.badge) ? { badge: optionalBadge(entry.badge) } : {}),
+      ...(optionalTone(entry.tone) ? { tone: optionalTone(entry.tone) } : {}),
+    };
+  });
+  return {
+    type: 'data',
+    title,
+    ...(clipOptional(obj.subtitle, 160) ? { subtitle: clip(obj.subtitle, 160) } : {}),
+    rows,
+  };
+}
+
+function normalizeFloatingCallout(callout, stepId) {
+  const obj = asObject(callout);
+  if (!obj) return undefined;
+  if (obj.targetType !== 'edge' && obj.targetType !== 'node') {
+    fail('story/invalid-callout', `Step "${stepId}" floatingCallout.targetType must be edge or node.`, {
+      subject: { step: stepId, option: 'floatingCallout.targetType', value: obj.targetType },
+      supportedFixes: ['pass floatingCallout.targetType as edge|node'],
+    });
+  }
+  const targetId = String(obj.targetId || '').trim();
+  const heading = clip(obj.heading, 80);
+  const summary = clip(obj.summary, 240);
+  if (!targetId || !heading || !summary) {
+    fail('story/invalid-callout', `Step "${stepId}" floatingCallout needs targetId, heading, and summary.`, {
+      subject: { step: stepId, option: 'floatingCallout' },
+      supportedFixes: ['set targetId, heading, and summary on floatingCallout'],
+    });
+  }
+  if (obj.chips !== undefined) {
+    if (!Array.isArray(obj.chips) || obj.chips.length > FLOATING_CALLOUT_CHIP_CAP) {
+      fail('story/invalid-callout', `Step "${stepId}" floatingCallout supports at most ${FLOATING_CALLOUT_CHIP_CAP} chips.`, {
+        subject: { step: stepId, option: 'floatingCallout.chips' },
+        supportedFixes: [`keep floatingCallout.chips to ${FLOATING_CALLOUT_CHIP_CAP} or fewer`],
+      });
+    }
+  }
+  if (obj.side !== undefined && !CALLOUT_SIDES.has(obj.side)) {
+    fail('story/invalid-callout', `Step "${stepId}" floatingCallout.side must be auto, right, left, top, or bottom.`, {
+      subject: { step: stepId, option: 'floatingCallout.side', value: obj.side },
+      supportedFixes: ['pass floatingCallout.side as auto|right|left|top|bottom'],
+    });
+  }
+  const chips = Array.isArray(obj.chips)
+    ? obj.chips.map((chip) => clip(chip, 32)).filter(Boolean)
+    : undefined;
+  return {
+    targetType: obj.targetType,
+    targetId,
+    heading,
+    summary,
+    ...(clipOptional(obj.routeLabel, 80) ? { routeLabel: clip(obj.routeLabel, 80) } : {}),
+    ...(chips && chips.length ? { chips } : {}),
+    ...(obj.side ? { side: obj.side } : {}),
+  };
 }
 
 function stepId(step, index) {
@@ -198,7 +458,7 @@ function collectCallouts(spec, viewId, nodeIds) {
   return Object.keys(selected).length ? selected : undefined;
 }
 
-function compileSteps(spec, { storyNotesFromBrief = new Map() } = {}) {
+function compileSteps(spec, { storyNotesFromBrief = new Map(), warnings = [] } = {}) {
   if (!Array.isArray(spec?.steps) || !spec.steps.length) {
     fail('story/empty-steps', 'An interactive story needs at least one step.', {
       supportedFixes: ['add one or more steps with title and body'],
@@ -224,10 +484,20 @@ function compileSteps(spec, { storyNotesFromBrief = new Map() } = {}) {
         supportedFixes: ['set non-empty title and body on the step'],
       });
     }
+    const panel = normalizePanel(step.panel, id);
+    const floatingCallout = normalizeFloatingCallout(step.floatingCallout, id);
+    if (panel && floatingCallout) {
+      fail('story/overlay-conflict', `Step "${id}" cannot combine panel and floatingCallout; use at most one secondary overlay.`, {
+        subject: { step: id },
+        supportedFixes: ['keep either panel or floatingCallout on the step, not both'],
+      });
+    }
     const detail = step.detail ? { ...step.detail } : undefined;
     const focusIds = focusNodes(step.focus);
     const highlight = unique(step.highlight || focusIds);
     const trace = normalizeTrace(step.trace);
+    const camera = normalizeCamera(step.camera, id, warnings);
+    const card = normalizeCard(step.card, id);
     const visible = unique(step.visible || [
       ...highlight,
       ...focusIds,
@@ -247,6 +517,10 @@ function compileSteps(spec, { storyNotesFromBrief = new Map() } = {}) {
       ...(highlight.length ? { highlight } : {}),
       ...(trace ? { trace } : {}),
       ...(callouts ? { callouts } : {}),
+      ...(camera ? { camera } : {}),
+      ...(card ? { card } : {}),
+      ...(panel ? { panel } : {}),
+      ...(floatingCallout ? { floatingCallout } : {}),
       ...(detail ? { detail } : {}),
       ...(inspect ? { inspect } : {}),
     };
@@ -474,24 +748,51 @@ function referencedEdges(step) {
   return unique(step.trace?.edges || []);
 }
 
+function addEdgeIds(ids, edge) {
+  if (!edge) return;
+  if (edge.id) ids.add(String(edge.id));
+  if (edge.key) ids.add(String(edge.key));
+  if (edge.from && edge.to) {
+    ids.add(`${edge.from}~${edge.to}`);
+    ids.add(`edge:${edge.from}~${edge.to}`);
+  }
+}
+
 function knownEdgeIds(indexes, factsByView = {}) {
   const ids = new Set();
-  const addEdge = (edge) => {
-    if (!edge) return;
-    if (edge.id) ids.add(String(edge.id));
-    if (edge.key) ids.add(String(edge.key));
-    if (edge.from && edge.to) {
-      ids.add(`${edge.from}~${edge.to}`);
-      ids.add(`edge:${edge.from}~${edge.to}`);
-    }
-  };
   for (const index of indexes) {
-    for (const edge of index.edges) addEdge(edge);
+    for (const edge of index.edges) addEdgeIds(ids, edge);
   }
   for (const facts of Object.values(factsByView || {})) {
-    for (const edge of facts?.edges || []) addEdge(edge);
+    for (const edge of facts?.edges || []) addEdgeIds(ids, edge);
   }
   return ids;
+}
+
+function catalogForView(viewId, diagrams, factsByView, elements, allEdgeIds) {
+  const nodes = new Set();
+  const edges = new Set();
+  const diagram = diagrams?.[viewId];
+  const facts = factsByView?.[viewId];
+  if (diagram) {
+    const index = indexFromDiagram(diagram, viewId);
+    for (const id of index.nodes.keys()) nodes.add(id);
+    for (const edge of index.edges) addEdgeIds(edges, edge);
+  }
+  if (facts) {
+    for (const node of facts.nodes || []) {
+      if (node?.id) nodes.add(String(node.id));
+    }
+    for (const edge of facts.edges || []) addEdgeIds(edges, edge);
+  }
+  if (diagram || facts) return { nodes, edges };
+  for (const [id, element] of Object.entries(elements || {})) {
+    if (!viewId || element.view === viewId) nodes.add(id);
+  }
+  if (allEdgeIds) {
+    for (const id of allEdgeIds) edges.add(id);
+  }
+  return { nodes, edges };
 }
 
 function validateRefs(steps, elements, diagrams, viewIdsFromSpec = [], factsByView = {}) {
@@ -524,6 +825,29 @@ function validateRefs(steps, elements, diagrams, viewIdsFromSpec = [], factsByVi
           subject: { step: step.id, edge: edgeId },
           supportedFixes: ['cite an authored edge id or from~to key present in that view'],
         });
+      }
+    }
+    const catalog = catalogForView(step.view, diagrams, factsByView, elements, edgeIds);
+    for (const target of step.camera?.targets || []) {
+      if (!catalog.nodes.has(target) && !catalog.edges.has(String(target))) {
+        fail('story/broken-ref', `Step "${step.id}" camera.targets cites unknown id "${target}".`, {
+          subject: { step: step.id, target },
+          supportedFixes: ['cite a node or edge id present in that step view'],
+        });
+      }
+    }
+    if (step.floatingCallout) {
+      const { targetType, targetId } = step.floatingCallout;
+      const pool = targetType === 'edge' ? catalog.edges : catalog.nodes;
+      if (!pool.has(String(targetId))) {
+        fail(
+          'story/broken-ref',
+          `Step "${step.id}" floatingCallout targetId "${targetId}" is not a ${targetType} in view "${step.view}".`,
+          {
+            subject: { step: step.id, targetId, targetType },
+            supportedFixes: [`cite a ${targetType} id present in that step view`],
+          },
+        );
       }
     }
   }
@@ -589,7 +913,7 @@ function normalizeInput(input, options = {}) {
 }
 
 export function compileInteractiveStory(input, options = {}) {
-  const layout = resolveLayout(input, options);
+  const { layout, warnings: layoutWarnings } = resolveLayout(input, options);
   const normalized = normalizeInput(input, options);
   const diagrams = loadDiagramsFromSpec(normalized.spec, options);
   const factsByView = { ...(options.factsByView || {}) };
@@ -597,7 +921,8 @@ export function compileInteractiveStory(input, options = {}) {
   if (normalized.facts) factsByView[normalized.viewId] = normalized.facts;
   if (normalized.html) htmlByView[normalized.viewId] = normalized.html;
 
-  const steps = compileSteps(normalized.spec);
+  const warnings = [...layoutWarnings];
+  const steps = compileSteps(normalized.spec, { warnings });
   const notesFromBrief = briefStoryNotes(normalized.brief, steps);
   for (const [stepId, notes] of notesFromBrief) {
     const step = steps.find((entry) => entry.id === stepId);
@@ -627,7 +952,7 @@ export function compileInteractiveStory(input, options = {}) {
     (normalized.spec.views || []).map((view) => view.id).filter(Boolean),
     factsByView,
   );
-  const warnings = missingExplanationWarnings(steps, elements);
+  warnings.push(...missingExplanationWarnings(steps, elements));
   const document = {
     schema_version: 1,
     kind: 'story-document',

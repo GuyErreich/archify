@@ -12,8 +12,8 @@
     "id": { "$ref": "common.schema.json#/$defs/id" },
     "title": { "type": "string", "minLength": 1, "maxLength": 160 },
     "layout": {
-      "enum": ["stepper", "popover", "rail"],
-      "default": "stepper"
+      "enum": ["stage", "stepper", "popover", "rail"],
+      "default": "stage"
     },
     "steps": {
       "type": "array",
@@ -53,6 +53,10 @@
         "highlight": { "$ref": "#/$defs/idList" },
         "trace": { "$ref": "#/$defs/stepTrace" },
         "callouts": { "$ref": "#/$defs/calloutMap" },
+        "camera": { "$ref": "#/$defs/stepCamera" },
+        "card": { "$ref": "#/$defs/stepCard" },
+        "panel": { "$ref": "#/$defs/stepPanel" },
+        "floatingCallout": { "$ref": "#/$defs/floatingCallout" },
         "detail": { "$ref": "#/$defs/stepDetail" },
         "inspect": { "$ref": "#/$defs/stepInspect" }
       }
@@ -82,7 +86,142 @@
           "items": { "type": "string", "minLength": 1 }
         },
         "action": { "enum": ["trace", "parallel"] },
-        "travel": { "type": "number", "minimum": 0.3, "maximum": 5 }
+        "travel": { "type": "number", "minimum": 0.3, "maximum": 5 },
+        "pulse": { "type": "boolean" }
+      }
+    },
+    "diagramRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "stepCamera": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["auto", "overview", "focus"] },
+        "targets": {
+          "type": "array",
+          "maxItems": 24,
+          "items": { "$ref": "#/$defs/diagramRef" }
+        },
+        "zoom": { "type": "number", "minimum": 0.6, "maximum": 2.2 },
+        "padding": { "type": "number", "minimum": 0 },
+        "durationMs": { "type": "number", "minimum": 0 }
+      }
+    },
+    "stepCard": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "anchor": { "enum": ["auto", "top-right", "bottom-left", "top-left", "bottom-right"] }
+      }
+    },
+    "panelCodeDiffLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "text"],
+      "properties": {
+        "num": { "type": "integer", "minimum": 1 },
+        "kind": { "enum": ["ctx", "add", "del"] },
+        "text": { "type": "string", "maxLength": 240 }
+      }
+    },
+    "panelCodeDiff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "title", "lines"],
+      "properties": {
+        "type": { "const": "code-diff" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "file": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "badge": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "$ref": "#/$defs/panelCodeDiffLine" }
+        }
+      }
+    },
+    "panelPrecedenceItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rank", "label"],
+      "properties": {
+        "rank": { "type": "number" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "detail": { "type": "string", "maxLength": 160 },
+        "badge": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "tone": { "type": "string", "minLength": 1, "maxLength": 32 }
+      }
+    },
+    "panelPrecedence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "title", "items"],
+      "properties": {
+        "type": { "const": "precedence" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 160 },
+        "items": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/panelPrecedenceItem" }
+        }
+      }
+    },
+    "panelDataRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "value"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "value": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "badge": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "tone": { "type": "string", "minLength": 1, "maxLength": 32 }
+      }
+    },
+    "panelData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "title", "rows"],
+      "properties": {
+        "type": { "const": "data" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 160 },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/panelDataRow" }
+        }
+      }
+    },
+    "stepPanel": {
+      "oneOf": [
+        { "$ref": "#/$defs/panelCodeDiff" },
+        { "$ref": "#/$defs/panelPrecedence" },
+        { "$ref": "#/$defs/panelData" }
+      ]
+    },
+    "floatingCallout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["targetType", "targetId", "heading", "summary"],
+      "properties": {
+        "targetType": { "enum": ["edge", "node"] },
+        "targetId": { "$ref": "#/$defs/diagramRef" },
+        "heading": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "routeLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "chips": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+        },
+        "side": { "enum": ["auto", "right", "left", "top", "bottom"] }
       }
     },
     "callout": {

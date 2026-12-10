@@ -72,7 +72,7 @@ export function choreography({
   extraStep = null,
   highlightUnknown = false,
   steps,
-  layout = 'rail',
+  layout,
   views,
 } = {}) {
   const resolvedSteps = steps || [
@@ -108,7 +108,7 @@ export function choreography({
     kind: 'story-choreography',
     id: 'walkthrough',
     title: 'Gateway walkthrough',
-    layout,
+    ...(layout ? { layout } : {}),
     views: views || [{ id: 'arch', type: 'architecture', diagram: architectureDiagram({ explanation }) }],
     steps: resolvedSteps,
   };
@@ -297,7 +297,10 @@ export function compileInteractiveFixtures(dir, layouts = STORY_LAYOUTS) {
   for (const layout of layouts) {
     const spec = browserChoreography({ layout });
     const { document } = compileInteractiveStory(spec, { layout });
-    const html = buildInteractiveStoryHtml(nativeHtmlText, document);
+    // Deprecated Viewer adapters still need chrome coverage until PR 2
+    // replaces stage. Stamp the requested layout onto the compiled document
+    // so stepper/popover/rail fixtures keep exercising those adapters.
+    const html = buildInteractiveStoryHtml(nativeHtmlText, { ...document, layout });
     const output = path.join(dir, `${layout}.html`);
     fs.writeFileSync(output, html);
     files[layout] = output;
