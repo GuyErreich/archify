@@ -1,0 +1,10 @@
+# Extend Gitleaks default rules. Add a narrow allowlist only when a
+# committed fixture is a documented false positive, not a real secret.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Published IndexNow site-ownership key (public by protocol, hosted at /{key}.txt)"
+regexes = [
+  '''^0e4ac4a253b420619eb3de08ba664736$''',
+]
