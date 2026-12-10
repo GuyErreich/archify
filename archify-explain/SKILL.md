@@ -49,7 +49,7 @@ Read [`references/explain-workflow.md`](references/explain-workflow.md) for CLI 
    ```
 
 3. **Structure 3–7 steps (max 9)** — reveal progressively. Each step highlights 1–3 nodes and traces the active edges. End on a full-topology overview.
-4. **Set per-step camera focus & card anchor** — set `camera` (`mode`: `auto` | `focus` | `overview`, optional `targets`, `zoom` 0.6–2.2, `padding`, `durationMs`) and `card.anchor` (`auto` | `top-right` | `bottom-left` | `top-left` | `bottom-right`) so the active flow stays in the clear safe zone.
+4. **Set per-step camera focus & card anchor** — set `camera` (`mode`: `auto` | `focus` | `overview`, optional `targets`, `zoom` 0.6–2.2, `padding`, `durationMs`) and `card.anchor` (`auto` | `top-right` | `bottom-left` | `top-left` | `bottom-right`) so the active flow stays in the clear safe zone. An explicit `card.anchor` is a preference; the unified stage can still flip it if it collides with highlighted nodes or overlays.
 5. **Attach at most one secondary overlay** — pick from the overlay decision table: `code-diff`, `precedence`, `data`, `floatingCallout`, or none. `panel` XOR `floatingCallout`. Keep the final overview step clean with the explanation card only.
 6. **Compile & pass the v2 gate** — compile with default unified `'stage'` layout (no `--layout` choice). Require exit 0, zero `MISSING_EXPLANATION` warnings, copy within limits (`body` 1–2 sentences, ≤180 chars recommended / ≤240 schema max), and zero overlap with active nodes.
 

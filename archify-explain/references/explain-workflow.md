@@ -84,7 +84,7 @@ Each recipe below is valid against `archify/schemas/story-choreography.schema.js
 
 ### `card`
 
-`card.anchor` parks the explanation card in a corner so the active flow stays in the clear safe zone.
+`card.anchor` parks the explanation card in a corner so the active flow stays in the clear safe zone. An explicit `card.anchor` is a preference; the unified stage can still flip it if it collides with highlighted nodes or overlays.
 
 ```json
 {
@@ -308,7 +308,7 @@ One complete `schema_version: 1` document. Step 2 uses `floatingCallout`; step 3
         "summary": "The browser posts a job through this edge.",
         "routeLabel": "POST /jobs",
         "chips": ["sync", "edge"],
-        "side": "right"
+        "side": "auto"
       },
       "storyNotes": {
         "client": "The browser sends the job on this hop. That outbound post is the only way work enters the system.",
@@ -323,7 +323,7 @@ One complete `schema_version: 1` document. Step 2 uses `floatingCallout`; step 3
       "visible": ["client", "gateway", "queue"],
       "highlight": ["gateway", "queue"],
       "camera": { "mode": "focus", "targets": ["gateway", "queue"], "zoom": 1.15, "durationMs": 400 },
-      "card": { "anchor": "bottom-left" },
+      "card": { "anchor": "top-right" },
       "trace": { "edges": ["c_enq"], "pulse": true },
       "panel": {
         "type": "code-diff",
