@@ -66,6 +66,7 @@ export const browserTestFiles = [
   'story-interactive-browser.test.mjs',
   'archify-explain-browser.test.mjs',
   'story-layout-browser.test.mjs',
+  'story-v2-stage-browser.test.mjs',
   'export-svg-delivery.test.mjs',
   // Benchmark observers and real export integration require this explicit Chrome lane.
   'diagram-quality-e2e-browser.test.mjs',
