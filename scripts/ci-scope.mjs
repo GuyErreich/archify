@@ -181,6 +181,9 @@ export function classifyPaths(paths, onFullPath) {
     if (name.startsWith('archify-pr/')) {
       own('pr'); own('authoring'); plan.generated = true; continue;
     }
+    if (name.startsWith('archify-explain/')) {
+      own('authoring'); plan.generated = true; continue;
+    }
     if (/^archify\/(SKILL\.md$|references\/|recipes\/|examples\/)/.test(name)) {
       own('authoring'); plan.generated = plan.package = true;
       if (name.startsWith('archify/recipes/')) plan.website = true;
