@@ -1,0 +1,36 @@
+# PR-Clearance@v0: generated_globs replaces DEFAULT_GENERATED_GLOBS entirely
+# (see GuyErreich/PR-Clearance src/pr_clearance/config.py). Keep the tool
+# defaults, then add Archify linguist-generated paths plus committed
+# generated extras (archify.zip, gallery manifest, example receipts).
+generated_globs:
+  # PR-Clearance@v0 DEFAULT_GENERATED_GLOBS
+  - "*.lock"
+  - "package-lock.json"
+  - "uv.lock"
+  - "dist/**"
+  - "**/dist/**"
+  - "*.min.*"
+  - "*.snap"
+  - "*.snapshot"
+  - "__snapshots__/**"
+  - "**/__snapshots__/**"
+  - "snapshots/**"
+  - "**/snapshots/**"
+  # .gitattributes linguist-generated=true
+  - "examples/*.html"
+  - "docs/cases/*.html"
+  - "docs/cases/life/*.html"
+  - "docs/gallery.html"
+  - "docs/gallery/artifacts/*.html"
+  - "docs/guide.html"
+  - "docs/start.html"
+  - "experiments/**/*.html"
+  - "archify/assets/template.html"
+  - "archify/renderers/shared/generated-brand-marks.mjs"
+  - "archify/renderers/shared/generated-validators.mjs"
+  - "archify/modules/code-analysis/extract/py/analyze.mjs"
+  - "archify/modules/code-analysis/vendor/*.cjs"
+  # Committed generated extras not marked linguist-generated
+  - "archify.zip"
+  - "docs/gallery/manifest.json"
+  - "examples/*.receipt.json"
