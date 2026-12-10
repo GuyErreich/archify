@@ -10,7 +10,7 @@ import { resolvePackageArchive } from '../scripts/package-archive.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const skillRoot = path.resolve(__dirname, '..', 'archify');
 const repoRoot = path.resolve(skillRoot, '..');
-const cursorCommand = 'npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent cursor --global --copy --yes';
+const cursorCommand = 'npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify --skill archify-pr --skill archify-explain --agent cursor --global --copy --yes';
 
 test('Cursor onboarding stays explicit, bilingual, and backed by the same Skill', () => {
   const english = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');

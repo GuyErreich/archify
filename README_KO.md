@@ -8,6 +8,10 @@
 
 <p align="center"><img src="docs/assets/archify-readme-hero.png" alt="Archify — 인터랙티브 다이어그램" width="960" /></p>
 
+<blockquote>
+<p><strong>포크 안내.</strong> 이 저장소는 <a href="https://github.com/tt-a1i/archify">tt-a1i/archify</a>의 수정된 포크로, Interactive Story와 <code>archify-explain</code>을 추가합니다. 업스트림: <a href="https://archify.si">archify.si</a> 및 <a href="https://github.com/tt-a1i/archify">tt-a1i/archify</a>. 공식 Archify 프로젝트가 아니며 <code>tt-a1i</code> 또는 Archify 상표를 나타내지 않습니다.</p>
+</blockquote>
+
 <p align="center">아이디어, 질문, 계획을 AI 에이전트에게 설명하면 Archify가 탐색하고 수정하고 공유할 수 있는 인터랙티브 HTML을 만듭니다. 여행 일정과 학습 지도부터 복잡한 시스템까지 원하는 형태로 발전시킬 수 있습니다.</p>
 
 <p align="center"><strong>10가지 다이어그램 · 4가지 스타일의 한 페이지 답변 · 아키텍처 진단 · 1080p 영상 Story · PR/MR 변경 설명</strong></p>
@@ -46,7 +50,7 @@ Cursor, Claude Code, Codex CLI, OpenCode에서 사용할 수 있습니다.
 **AI 에이전트에게 맡기기.** 다음 문장을 그대로 붙여 넣으세요.
 
 ```text
-Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archify/main/llms.txt
+Install Archify for me by reading https://raw.githubusercontent.com/GuyErreich/archify/main/llms.txt
 ```
 
 에이전트에게 다음과 같이 요청하세요.
@@ -135,7 +139,7 @@ Use archify to add a guided story to this diagram and export it as a video.
 다음 문장을 그대로 붙여 넣으세요.
 
 ```text
-Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archify/main/llms.txt
+Install Archify for me by reading https://raw.githubusercontent.com/GuyErreich/archify/main/llms.txt
 ```
 
 확인 없이 설치할 수도 있습니다. `--agent`는 하나, 또는 전환 대상마다 반복합니다 (`cursor`, `codex`, `claude-code`, `opencode`, `github-copilot`, `devin`). `--copy`는 심볼릭 링크 대신 파일을 복사합니다.
@@ -143,16 +147,16 @@ Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archi
 Cursor에만 설치:
 
 ```bash
-npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent cursor --global --copy --yes
+npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify --skill archify-pr --skill archify-explain --agent cursor --global --copy --yes
 ```
 
 또는 다섯 에이전트가 모두 필요한 경우에만:
 
 ```bash
-npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent cursor --agent codex --agent claude-code --agent opencode --agent github-copilot --agent devin --global --copy --yes
+npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify --skill archify-pr --skill archify-explain --agent cursor --agent codex --agent claude-code --agent opencode --agent github-copilot --agent devin --global --copy --yes
 ```
 
-기본 설치에는 `archify-pr` 컴패니언이 포함됩니다. 문서, 잠금 파일, 포맷팅 같은 작은 변경에는 조용히 있고, PR을 준비할 때 실질적인 diff가 있을 때만 다이어그램을 제안합니다. 에이전트 전역 규칙 파일에 `[archify pr: on-demand]`를 추가하면 제안을 끌 수 있습니다. `/archify`만 남기려면 `npx -y skills@latest remove archify-pr --agent cursor --global --yes`로 컴패니언을 제거하세요(프로젝트 전용 설치에서는 `--global`을 생략합니다). 이미 `/archify`만 설치되어 있다면 `npx -y skills@latest add https://archify.si --skill archify-pr --agent cursor --global --copy --yes`로 컴패니언을 추가하세요.
+기본 설치에는 `archify-pr`과 `archify-explain` 컴패니언이 포함됩니다. `archify-pr`은 문서, 잠금 파일, 포맷팅 같은 작은 변경에는 조용히 있고, PR을 준비할 때 실질적인 diff가 있을 때만 다이어그램을 제안합니다. `archify-explain`은 아이디어와 개념의 Interactive Story를 추가합니다. 에이전트 전역 규칙 파일에 `[archify pr: on-demand]`를 추가하면 PR 제안을 끌 수 있습니다. `/archify`만 남기려면 `npx -y skills@latest remove archify-pr --agent cursor --global --yes` 또는 `npx -y skills@latest remove archify-explain --agent cursor --global --yes`로 제거하세요(프로젝트 전용 설치에서는 `--global`을 생략합니다). 이미 `/archify`만 설치되어 있다면 `npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify-pr --agent cursor --global --copy --yes` 또는 `--skill archify-explain`으로 컴패니언을 추가하세요.
 
 <details>
 <summary>다른 설치 방법과 업데이트 확인 동작</summary>
@@ -160,7 +164,7 @@ npx -y skills@latest add https://archify.si --skill archify --skill archify-pr -
 설치하지 않고 사용해 보기:
 
 ```bash
-npx skills use tt-a1i/archify@archify --agent codex
+npx skills use GuyErreich/archify@archify --agent codex
 ```
 
 Archify는 선택적 업데이트 알림을 위해 고정된 stable manifest를 GET할 수 있지만, 업데이트를 다운로드하거나 설치하지는 않습니다. `ARCHIFY_UPDATE_CHECK_DISABLED=1`을 설정하면 네트워크 요청과 알림 상태 저장을 모두 끌 수 있습니다. 느린 확인은 백그라운드에서 완료되어 다음 전달 시 알림을 표시할 수 있습니다. 업데이트가 확인되면 공간이 충분한 넓은 다이어그램의 상단 바에 닫을 수 있는 알림을 표시하고, 그 외에는 푸터에 표시합니다. 알림은 오프라인으로 작동하며 네트워크 요청을 보내지 않습니다. Agent용 업데이트 프롬프트를 한 번에 복사하는 버튼과 릴리스 노트 링크가 있습니다. `--no-update-notice`를 전달하거나 `ARCHIFY_UPDATE_NOTICE_DISABLED=1`을 설정하면 페이지가 바뀌지 않습니다.
