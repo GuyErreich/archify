@@ -23,18 +23,38 @@ const canonicalZipTest = (name, fn) => test(name, {
   skip: canonicalZipSkip,
 }, fn);
 
-function unzipCommand() {
-  if (process.platform !== 'win32') return 'unzip';
-  const candidates = [
-    process.env.UNZIP,
-    'C:\\Program Files\\Git\\usr\\bin\\unzip.exe',
-    'unzip',
-  ].filter(Boolean);
-  return candidates.find(candidate => candidate === 'unzip' || fs.existsSync(candidate)) || 'unzip';
+function spawnUnzip(args, options = {}) {
+  const spawn = (command, mapped, extra = {}) => spawnSync(command, mapped, {
+    encoding: 'utf8',
+    ...options,
+    ...extra,
+  });
+  if (process.platform !== 'win32') return spawn('unzip', args);
+
+  // windows-latest does not ship unzip on PATH. bsdtar reads zip archives; use
+  // basename + cwd so a drive-letter colon is not parsed as a remote host.
+  if (args[0] === '-q' && args[2] === '-d' && args.length === 4) {
+    const archiveDir = path.dirname(args[1]);
+    return spawn('tar', ['-xf', path.basename(args[1]), '-C', path.relative(archiveDir, args[3]) || '.'], {
+      cwd: archiveDir,
+    });
+  }
+  if (args[0] === '-Z1' && args.length === 2) {
+    const listing = spawn('tar', ['-tf', path.basename(args[1])], { cwd: path.dirname(args[1]) });
+    return { ...listing, stdout: normalizeZipListing(listing.stdout) };
+  }
+  return spawn('tar', args);
 }
 
-function spawnUnzip(args, options = {}) {
-  return spawnSync(unzipCommand(), args, { encoding: 'utf8', ...options });
+function normalizeZipListing(stdout) {
+  // unzip -Z1 prints POSIX paths with LF; Windows tar lists with CRLF and may use '\'.
+  return String(stdout || '')
+    .replaceAll('\r\n', '\n')
+    .replaceAll('\r', '\n')
+    .replaceAll('\\', '/')
+    .split('\n')
+    .map((line) => line.replace(/^\.\//, ''))
+    .join('\n');
 }
 
 function spawnFailure(result) {
@@ -777,7 +797,7 @@ canonicalZipTest('built archives contain the embedded notifier runtime', () => {
 
     const listing = spawnUnzip(['-Z1', archive]);
     assert.equal(listing.status, 0, spawnFailure(listing));
-    const entries = new Set(listing.stdout.trim().split('\n'));
+    const entries = new Set(listing.stdout.trim().split(/\r?\n/).filter(Boolean));
     assert.ok(entries.has('archify/skill-release.json'));
     assert.ok(entries.has('archify/scripts/check-update.mjs'));
     assert.ok(entries.has('archify/scripts/delivery-update-child.mjs'));

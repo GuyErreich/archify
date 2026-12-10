@@ -8,44 +8,62 @@ import { containedBy } from '../archify/renderers/shared/path-semantics.mjs';
 import { validatePortablePathSet } from '../archify/renderers/shared/portable-path.mjs';
 
 const scriptRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const COMPANION_PREFIX = 'archify-pr/';
-const REQUIRED_FILES = Object.freeze([
-  'archify-pr/SKILL.md',
-  'archify-pr/LICENSE',
-  'archify-pr/bin/archify-pr.mjs',
-  'archify-pr/references/pr-workflow.md',
-]);
+const COMPANION_SKILLS = Object.freeze({
+  'archify-pr': Object.freeze({
+    requiredFiles: Object.freeze([
+      'archify-pr/SKILL.md',
+      'archify-pr/LICENSE',
+      'archify-pr/bin/archify-pr.mjs',
+      'archify-pr/references/pr-workflow.md',
+    ]),
+  }),
+  'archify-explain': Object.freeze({
+    requiredFiles: Object.freeze([
+      'archify-explain/SKILL.md',
+      'archify-explain/LICENSE',
+      'archify-explain/bin/archify-explain.mjs',
+      'archify-explain/references/explain-workflow.md',
+    ]),
+  }),
+});
 
+function resolveCompanion(skillName) {
+  const spec = COMPANION_SKILLS[skillName];
+  if (!spec) {
+    throw new Error(`unknown companion Skill "${skillName}"`);
+  }
+  return { skillName, prefix: `${skillName}/`, requiredFiles: spec.requiredFiles };
+}
 
-function decodeGitOutput(value) {
+function decodeGitOutput(value, skillName) {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(value);
   } catch {
-    throw new Error('tracked archify-pr paths must be valid UTF-8');
+    throw new Error(`tracked ${skillName} paths must be valid UTF-8`);
   }
 }
 
-function gitFailureDetail(result) {
-  if (result.stderr?.length) return decodeGitOutput(result.stderr).trim();
+function gitFailureDetail(result, skillName) {
+  if (result.stderr?.length) return decodeGitOutput(result.stderr, skillName).trim();
   if (result.error?.message) return result.error.message;
   return `exit status ${result.status ?? 'unknown'}`;
 }
 
-function trackedEntries(repoRoot) {
-  const result = spawnSync('git', ['ls-files', '--stage', '-z', '--', 'archify-pr'], {
+function trackedEntries(repoRoot, { skillName, prefix }) {
+  const result = spawnSync('git', ['ls-files', '--stage', '-z', '--', skillName], {
     cwd: repoRoot,
     encoding: 'buffer',
   });
   if (result.status !== 0) {
-    throw new Error(`unable to enumerate tracked archify-pr files: ${gitFailureDetail(result)}`);
+    throw new Error(`unable to enumerate tracked ${skillName} files: ${gitFailureDetail(result, skillName)}`);
   }
-  return decodeGitOutput(result.stdout).split('\0').filter(Boolean).map((record) => {
+  return decodeGitOutput(result.stdout, skillName).split('\0').filter(Boolean).map((record) => {
     const separator = record.indexOf('\t');
     const metadata = separator === -1 ? [] : record.slice(0, separator).split(' ');
     const relative = separator === -1 ? '' : record.slice(separator + 1);
     // path-contract-allow: git-path -- git ls-files emits repository-relative POSIX paths.
-    if (metadata.length !== 3 || !relative.startsWith(COMPANION_PREFIX)) {
-      throw new Error(`unexpected git ls-files record for archify-pr: ${record}`);
+    if (metadata.length !== 3 || !relative.startsWith(prefix)) {
+      throw new Error(`unexpected git ls-files record for ${skillName}: ${record}`);
     }
     const [mode, , stage] = metadata;
     return { mode, stage, relative };
@@ -77,8 +95,14 @@ function preflightSourceEntry(repoRoot, entry) {
   return { ...entry, source };
 }
 
-export function stageCleanCompanionSkill({ repoRoot = scriptRoot, destination, modeManifest = null }) {
+export function stageCleanCompanionSkill({
+  repoRoot = scriptRoot,
+  destination,
+  modeManifest = null,
+  skillName = 'archify-pr',
+}) {
   if (!destination) throw new Error('clean companion Skill staging requires a destination');
+  const companion = resolveCompanion(skillName);
   const resolvedRoot = fs.realpathSync(path.resolve(repoRoot));
   const resolvedDestination = path.resolve(destination);
   const resolvedModeManifest = modeManifest === null ? null : path.resolve(modeManifest);
@@ -95,20 +119,20 @@ export function stageCleanCompanionSkill({ repoRoot = scriptRoot, destination, m
     }
   }
 
-  const entries = trackedEntries(resolvedRoot);
+  const entries = trackedEntries(resolvedRoot, companion);
   for (const entry of entries) {
     if (entry.stage !== '0') {
       throw new Error(`refusing to package unmerged index entry (stage ${entry.stage}): ${entry.relative}`);
     }
   }
   const tracked = new Set(entries.map((entry) => entry.relative));
-  for (const required of REQUIRED_FILES) {
+  for (const required of companion.requiredFiles) {
     if (!tracked.has(required)) {
       throw new Error(`required companion package input is not tracked by Git: ${required}`);
     }
   }
 
-  const relativeInside = entries.map((entry) => entry.relative.slice(COMPANION_PREFIX.length));
+  const relativeInside = entries.map((entry) => entry.relative.slice(companion.prefix.length));
   validatePortablePathSet(relativeInside, { profile: 'archive' });
   const sourceEntries = entries.map((entry) => preflightSourceEntry(resolvedRoot, entry));
 
@@ -116,7 +140,7 @@ export function stageCleanCompanionSkill({ repoRoot = scriptRoot, destination, m
   const modes = {};
   let fileCount = 0;
   for (const entry of sourceEntries) {
-    const inside = entry.relative.slice(COMPANION_PREFIX.length);
+    const inside = entry.relative.slice(companion.prefix.length);
     const target = path.join(resolvedDestination, ...inside.split('/'));
     fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o755 });
     fs.copyFileSync(entry.source, target);
