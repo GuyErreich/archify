@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "kind": "story-choreography",
+  "id": "thermostatFeedback",
+  "title": "How a thermostat holds a room",
+  "layout": "stepper",
+  "views": [
+    {
+      "id": "loop",
+      "type": "architecture",
+      "diagram": {
+        "schema_version": 1,
+        "diagram_type": "architecture",
+        "meta": {
+          "title": "Thermostat feedback loop",
+          "output": "thermostat-loop.html",
+          "quality_profile": "standard"
+        },
+        "components": [
+          {
+            "id": "setpoint",
+            "type": "external",
+            "label": "Setpoint",
+            "sublabel": "desired °C",
+            "explanation": "The setpoint is the temperature the occupant chose. It is a reference, not a sensor reading. The loop exists to drive the room toward this value, so changing it immediately changes the error the comparator will try to close.",
+            "pos": [40, 48],
+            "size": [150, 64]
+          },
+          {
+            "id": "sensor",
+            "type": "backend",
+            "label": "Sensor",
+            "sublabel": "measures air",
+            "explanation": "The sensor reports the current room temperature. It does not decide whether to heat. Its only job is to turn physical air into a reading the comparator can subtract from the setpoint.",
+            "pos": [260, 48],
+            "size": [150, 64]
+          },
+          {
+            "id": "comparator",
+            "type": "backend",
+            "label": "Comparator",
+            "sublabel": "error = target − reading",
+            "explanation": "The comparator subtracts the sensor reading from the setpoint and treats the remainder as error. A positive error means the room is too cold, so the comparator should command heat until the gap closes.",
+            "pos": [480, 48],
+            "size": [170, 64]
+          },
+          {
+            "id": "heater",
+            "type": "cloud",
+            "label": "Heater",
+            "sublabel": "actuator",
+            "explanation": "The heater is the only actuator in this loop. It does not know the setpoint. It applies energy when the comparator commands heat, and that energy is the only way the loop can change the room.",
+            "pos": [720, 48],
+            "size": [150, 64]
+          },
+          {
+            "id": "room",
+            "type": "frontend",
+            "label": "Room",
+            "sublabel": "the plant",
+            "explanation": "The room is the plant the loop is trying to hold. Heat from the actuator raises its temperature, losses pull it down, and the sensor reads the result so the next comparison can correct the error.",
+            "pos": [480, 200],
+            "size": [170, 64]
+          }
+        ],
+        "connections": [
+          {
+            "id": "eTarget",
+            "from": "setpoint",
+            "to": "comparator",
+            "label": "sets target"
+          },
+          {
+            "id": "eMeasure",
+            "from": "room",
+            "to": "sensor",
+            "label": "measures air"
+          },
+          {
+            "id": "eReport",
+            "from": "sensor",
+            "to": "comparator",
+            "label": "reports reading"
+          },
+          {
+            "id": "eCommand",
+            "from": "comparator",
+            "to": "heater",
+            "label": "commands heat"
+          },
+          {
+            "id": "eWarm",
+            "from": "heater",
+            "to": "room",
+            "label": "warms air"
+          }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "nameSetpoint",
+      "view": "loop",
+      "title": "Name the setpoint",
+      "body": "Name the desired temperature so later steps have a reference to chase.",
+      "visible": ["setpoint"],
+      "highlight": ["setpoint"],
+      "focus": ["setpoint"],
+      "storyNotes": {
+        "setpoint": "The occupant sets the target here. Nothing yet measures the room, so this step only names the reference the later comparison will chase."
+      }
+    },
+    {
+      "id": "senseRoom",
+      "view": "loop",
+      "title": "Sense the room",
+      "body": "The room sends its current temperature to the sensor so the loop can see the plant.",
+      "visible": ["setpoint", "sensor", "room"],
+      "highlight": ["room", "sensor"],
+      "focus": ["sensor"],
+      "trace": { "edges": ["eMeasure"] },
+      "storyNotes": {
+        "room": "The room hands a temperature to the sensor. That measurement is the inbound reading the comparator will soon subtract from the setpoint.",
+        "sensor": "Air temperature arrives from the room. The sensor turns that inbound measurement into a reading it will report onward."
+      }
+    },
+    {
+      "id": "computeError",
+      "view": "loop",
+      "title": "Compute the error",
+      "body": "The sensor reports the reading and the setpoint states the target so the comparator can subtract.",
+      "visible": ["setpoint", "sensor", "comparator", "room"],
+      "highlight": ["setpoint", "sensor", "comparator"],
+      "focus": ["comparator"],
+      "trace": { "edges": ["eTarget", "eReport"] },
+      "storyNotes": {
+        "setpoint": "The target flows into the comparator on this step. The setpoint still does not read the room; it only states what the error should close toward.",
+        "sensor": "The sensor reports the reading into the comparator. That outbound handoff is the measured input of the subtraction.",
+        "comparator": "The sensor reports the reading while the setpoint states the target. The comparator now has both inputs it needs to compute error."
+      }
+    },
+    {
+      "id": "commandHeat",
+      "view": "loop",
+      "title": "Command the heater",
+      "body": "The comparator sends a heat command to the heater so the actuator can close the error.",
+      "visible": ["setpoint", "sensor", "comparator", "heater", "room"],
+      "highlight": ["comparator", "heater"],
+      "focus": ["heater"],
+      "trace": { "edges": ["eCommand"] },
+      "storyNotes": {
+        "comparator": "Error flows out as a heat command. The heater has no setpoint of its own; it only fires because the comparator sent this handoff.",
+        "heater": "The heat command arrives from the comparator. The heater still does not know the target; it only applies energy because this link fired."
+      }
+    },
+    {
+      "id": "warmRoom",
+      "view": "loop",
+      "title": "Warm the room",
+      "body": "The heater warms the room so the next measurement can show whether the error shrank.",
+      "visible": ["setpoint", "sensor", "comparator", "heater", "room"],
+      "highlight": ["heater", "room"],
+      "focus": ["room"],
+      "trace": { "edges": ["eWarm"] },
+      "storyNotes": {
+        "heater": "Heat leaves the actuator toward the room. This is the only outbound action that can change the plant the sensor will read next.",
+        "room": "Heat enters the room and the air changes. The next loop will measure that new temperature, which is why the connection back to the sensor matters."
+      }
+    }
+  ]
+}

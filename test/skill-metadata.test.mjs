@@ -17,6 +17,11 @@ const frontmatter = skill.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
 const companionRoot = path.join(repositoryRoot, 'archify-pr');
 const companionSkill = readFileSync(path.join(companionRoot, 'SKILL.md'), 'utf8');
 const companionFrontmatter = companionSkill.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+const explainRoot = path.join(repositoryRoot, 'archify-explain');
+const explainSkill = readFileSync(path.join(explainRoot, 'SKILL.md'), 'utf8');
+const explainFrontmatter = explainSkill.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+const explainWorkflow = readFileSync(path.join(explainRoot, 'references', 'explain-workflow.md'), 'utf8');
+const explainDocumentation = `${explainSkill}\n${explainWorkflow}`;
 
 test('skill description is portable across 1024-character runtimes and remains searchable', () => {
   assert.ok(frontmatter, 'SKILL.md must start with YAML frontmatter');
@@ -131,6 +136,62 @@ test('companion PR skill stays bounded and resolves its packaged references', ()
     assert.equal(existsSync(path.join(companionRoot, reference)), true,
       `archify-pr/SKILL.md references missing packaged path ${reference}`);
   }
+});
+
+test('companion explain skill frontmatter stays portable and owns interactive explanation triggers', () => {
+  assert.ok(explainFrontmatter, 'archify-explain/SKILL.md must start with YAML frontmatter');
+  const metadata = parse(explainFrontmatter[1]);
+  const main = parse(frontmatter[1]);
+  const pr = parse(companionFrontmatter[1]);
+  assert.equal(metadata.name, 'archify-explain');
+  assert.equal(metadata.license, 'Apache-2.0');
+  assert.equal(metadata.metadata?.version, main.metadata?.version);
+  const description = metadata.description;
+  assert.equal(typeof description, 'string');
+  assert.ok(description.trim());
+  assert.ok(description.length <= 1024, `explain description is ${description.length} characters; maximum is 1024`);
+  assert.ok(Buffer.byteLength(description, 'utf8') <= 1024, 'explain description must also fit a 1024-byte runtime limit');
+  for (const trigger of ['step by step', 'interactive', 'walkthrough', 'mental models', 'story interactive']) {
+    assert.match(description, new RegExp(trigger, 'i'), `explain description must retain the ${trigger} trigger`);
+  }
+  assert.match(description, /ideas|concepts/i);
+  assert.match(description, /Not for PR diffs \(use archify-pr\)/);
+  assert.match(description, /static reference maps[\s\S]*\(use archify\)/);
+  assert.doesNotMatch(main.description, /archify-explain|mental models|step by step/i);
+  assert.doesNotMatch(pr.description, /archify-explain|mental models|step by step/i);
+});
+
+test('companion explain skill stays bounded and resolves its packaged references', () => {
+  const lines = explainSkill.trimEnd().split('\n');
+  assert.ok(lines.length <= 160, `archify-explain/SKILL.md is ${lines.length} lines; keep it at 160 or fewer`);
+  const references = [...explainSkill.matchAll(/`((?:bin|references)\/[^`\s]+)`/g)]
+    .map((match) => match[1])
+    .filter((reference) => !/[<>{}*\[\]]/.test(reference));
+  assert.ok(references.length > 0, 'expected literal explain-skill references');
+  for (const reference of new Set(references)) {
+    assert.equal(existsSync(path.join(explainRoot, reference)), true,
+      `archify-explain/SKILL.md references missing packaged path ${reference}`);
+  }
+});
+
+test('companion explain skill keeps the core prerequisite, layouts, grounding and flow contracts', () => {
+  const firstScreen = explainSkill.split('\n').slice(0, 20).join('\n');
+  assert.match(firstScreen, /Prerequisite:[^\n]*core `archify` Skill/);
+  assert.match(explainSkill, /archify-explain\/core-skill-missing/);
+  assert.match(explainSkill, /bin\/archify-explain\.mjs/);
+  assert.match(explainDocumentation, /story interactive/);
+  for (const layout of ['stepper', 'popover', 'rail']) {
+    assert.match(explainDocumentation, new RegExp(`\\b${layout}\\b`), `missing layout ${layout}`);
+  }
+  for (const subject of ['ideas', 'concepts', 'mental models', 'logic', 'architecture', 'workflows', 'codebases']) {
+    assert.match(explainDocumentation, new RegExp(subject, 'i'), `missing subject ${subject}`);
+  }
+  assert.match(explainDocumentation, /cite source files[\s\S]*when docs or code exist|cite source files and lines when/i);
+  assert.match(explainDocumentation, /Do not fabricate (?:code references|file paths)/i);
+  assert.match(explainDocumentation, /`trace` edges|trace\.edges|Pair `trace` edges/);
+  assert.match(explainDocumentation, /Edge labels carry the verb/);
+  assert.match(explainDocumentation, /storyNotes\[stepId\]/);
+  assert.match(explainSkill, /Never run `npx skills add`[\s\S]*unless the user explicitly asks/);
 });
 
 test('companion PR skill keeps ask-first filtering, install boundaries and the rules switch', () => {

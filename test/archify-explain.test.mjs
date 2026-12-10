@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import {
+  architecture,
+  storyChoreography,
+  storyDocument,
+} from '../archify/renderers/shared/generated-validators.mjs';
+import { compileInteractiveStory } from '../archify/story/interactive-plan.mjs';
+import { stageCleanCompanionSkill } from '../scripts/stage-clean-companion-skill.mjs';
+import { createScratchDirectory } from './helpers/scratch-directory.mjs';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const wrapper = path.join(repoRoot, 'archify-explain', 'bin', 'archify-explain.mjs');
+const coreCli = path.join(repoRoot, 'archify', 'bin', 'archify.mjs');
+const fixtureDir = path.join(repoRoot, 'test', 'fixtures', 'archify-explain');
+const layouts = ['stepper', 'popover', 'rail'];
+const explainFiles = [
+  'LICENSE',
+  'SKILL.md',
+  'bin/archify-explain.mjs',
+  'references/explain-workflow.md',
+];
+const fixtureCases = [
+  {
+    name: 'conceptual-walkthrough',
+    file: 'conceptual-walkthrough.json',
+    cited: false,
+  },
+  {
+    name: 'codebase-walkthrough',
+    file: 'codebase-walkthrough.json',
+    cited: true,
+  },
+];
+
+function loadFixture(file) {
+  return JSON.parse(fs.readFileSync(path.join(fixtureDir, file), 'utf8'));
+}
+
+function isolatedHome() {
+  const root = createScratchDirectory(path.join(os.tmpdir(), 'archify-explain-home-'));
+  fs.mkdirSync(path.join(root, '.agents', 'skills'), { recursive: true });
+  return root;
+}
+
+function copyExplainSkill(destination) {
+  const skillRoot = path.join(destination, 'archify-explain');
+  fs.cpSync(path.join(repoRoot, 'archify-explain'), skillRoot, { recursive: true });
+  return path.join(skillRoot, 'bin', 'archify-explain.mjs');
+}
+
+function runWrapper(args, {
+  cwd = repoRoot,
+  bin = wrapper,
+  env: extraEnv = {},
+  unset = [],
+} = {}) {
+  const env = { ...process.env, ARCHIFY_UPDATE_CHECK_DISABLED: '1', ...extraEnv };
+  for (const name of unset) delete env[name];
+  return spawnSync(process.execPath, [bin, ...args], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 60000,
+    maxBuffer: 16 * 1024 * 1024,
+    env,
+  });
+}
+
+function inventory(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (
+    entry.isDirectory()
+      ? inventory(path.join(dir, entry.name)).map((name) => `${entry.name}/${name}`)
+      : [entry.name]
+  )).sort();
+}
+
+function schemaCompatibleChoreography(spec) {
+  return {
+    schema_version: spec.schema_version,
+    kind: spec.kind,
+    id: spec.id,
+    title: spec.title,
+    views: spec.views,
+    steps: spec.steps.map((step) => ({
+      title: step.title,
+      body: step.body,
+      view: step.view,
+      focus: step.focus,
+      ...(step.trace ? { trace: step.trace } : {}),
+    })),
+  };
+}
+
+function verbLabel(label) {
+  return /\b[a-z]+(?:s|ed|ing)\b/i.test(label);
+}
+
+test('explain wrapper resolves a sibling core Skill and forwards argv', () => {
+  const result = runWrapper(['--help']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Usage:/);
+  assert.doesNotMatch(result.stderr, /archify-explain\/core-skill-missing/);
+});
+
+test('explain wrapper honors ARCHIFY_BIN when no sibling core is present', () => {
+  const isolated = createScratchDirectory(path.join(os.tmpdir(), 'archify-explain-bin-'));
+  const bin = copyExplainSkill(isolated);
+  const result = runWrapper(['--help'], {
+    cwd: isolated,
+    bin,
+    env: {
+      HOME: isolatedHome(),
+      ARCHIFY_BIN: coreCli,
+    },
+    unset: ['USERPROFILE'],
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Usage:/);
+});
+
+test('explain wrapper fails closed with archify-explain/core-skill-missing', () => {
+  const isolated = createScratchDirectory(path.join(os.tmpdir(), 'archify-explain-missing-'));
+  const bin = copyExplainSkill(isolated);
+  const home = isolatedHome();
+  const json = runWrapper(['--json'], {
+    cwd: isolated,
+    bin,
+    env: { HOME: home },
+    unset: ['ARCHIFY_BIN', 'USERPROFILE'],
+  });
+  assert.notEqual(json.status, 0, json.stdout + json.stderr);
+  const receipt = JSON.parse(json.stdout);
+  assert.equal(receipt.schemaVersion, 1);
+  assert.equal(receipt.ok, false);
+  assert.equal(receipt.command, 'archify-explain');
+  assert.equal(receipt.diagnostics[0].code, 'archify-explain/core-skill-missing');
+  assert.match(receipt.diagnostics[0].supportedFixes.join('\n'), /npx -y skills add tt-a1i\/archify --skill archify/);
+
+  const text = runWrapper(['doctor'], {
+    cwd: isolated,
+    bin,
+    env: { HOME: home },
+    unset: ['ARCHIFY_BIN', 'USERPROFILE'],
+  });
+  assert.notEqual(text.status, 0);
+  assert.match(text.stderr, /archify-explain: The archify core Skill was not found/);
+  assert.match(text.stderr, /npx -y skills add tt-a1i\/archify --skill archify --global --copy --yes/);
+});
+
+test('companion staging packages archify-explain and keeps archify-pr working', () => {
+  const scratch = createScratchDirectory(path.join(os.tmpdir(), 'archify-explain-stage-'));
+  const explainDest = path.join(scratch, 'explain');
+  const prDest = path.join(scratch, 'pr');
+
+  const explain = stageCleanCompanionSkill({
+    repoRoot,
+    destination: explainDest,
+    skillName: 'archify-explain',
+  });
+  assert.equal(explain.fileCount, 4);
+  assert.deepEqual(Object.keys(explain.modes).sort(), explainFiles);
+  assert.deepEqual(inventory(explainDest), explainFiles);
+  assert.equal(fs.existsSync(path.join(explainDest, 'bin', 'archify-explain.mjs')), true);
+  assert.equal(fs.existsSync(path.join(explainDest, 'references', 'explain-workflow.md')), true);
+
+  const pr = stageCleanCompanionSkill({
+    repoRoot,
+    destination: prDest,
+    skillName: 'archify-pr',
+  });
+  assert.equal(pr.fileCount, 4);
+  assert.deepEqual(Object.keys(pr.modes).sort(), [
+    'LICENSE',
+    'SKILL.md',
+    'bin/archify-pr.mjs',
+    'references/pr-workflow.md',
+  ]);
+  assert.equal(fs.existsSync(path.join(prDest, 'bin', 'archify-pr.mjs')), true);
+});
+
+test('core skill staging enumerates only archify/ and never packages archify-explain', () => {
+  const stager = fs.readFileSync(path.join(repoRoot, 'scripts/stage-clean-skill.mjs'), 'utf8');
+  assert.match(stager, /\['ls-files', '--stage', '-z', '--', 'archify'\]/);
+  assert.equal(stager.includes('archify-explain'), false);
+
+  const listed = spawnSync('git', ['ls-files', '-z', '--', 'archify'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  assert.equal(listed.status, 0, listed.stderr);
+  const paths = listed.stdout.split('\0').filter(Boolean);
+  assert.ok(paths.some((name) => name.startsWith('archify/')));
+  assert.equal(paths.some((name) => name.startsWith('archify-explain/')), false);
+});
+
+const compileCases = fixtureCases.flatMap((fixture) => layouts.map((layout) => ({ ...fixture, layout })));
+
+for (const row of compileCases) {
+  test(`explain fixture ${row.name} compiles as ${row.layout} with explanations`, () => {
+    const spec = loadFixture(row.file);
+    const diagram = spec.views[0].diagram;
+    assert.equal(architecture(diagram), true, JSON.stringify(architecture.errors));
+    assert.equal(
+      storyChoreography(schemaCompatibleChoreography(spec)),
+      true,
+      JSON.stringify(storyChoreography.errors),
+    );
+
+    const components = diagram.components;
+    assert.equal(components.some((node) => Array.isArray(node.sources) && node.sources.length > 0), row.cited);
+    if (!row.cited) {
+      for (const node of components) {
+        assert.equal(node.sources, undefined, `${node.id} must not fabricate code sources`);
+      }
+    } else {
+      assert.ok(components.every((node) => node.sources?.length), 'cited walkthrough nodes need source files');
+    }
+    for (const edge of diagram.connections) {
+      assert.ok(verbLabel(edge.label), `edge ${edge.id} needs a verb-bearing label`);
+    }
+    assert.ok(spec.steps.length >= 4 && spec.steps.length <= 5);
+    for (const step of spec.steps.slice(1)) {
+      assert.ok(step.trace?.edges?.length, `${step.id} must trace a connection`);
+      assert.ok(step.storyNotes && Object.keys(step.storyNotes).length > 0, `${step.id} needs storyNotes`);
+    }
+
+    const { document, warnings } = compileInteractiveStory(spec, { layout: row.layout });
+    assert.equal(warnings.filter((warning) => warning.code === 'MISSING_EXPLANATION').length, 0);
+    assert.equal(document.layout, row.layout);
+    assert.equal(storyDocument(document), true, JSON.stringify(storyDocument.errors));
+
+    const dir = createScratchDirectory(path.join(os.tmpdir(), `archify-explain-${row.name}-${row.layout}-`));
+    const out = path.join(dir, `${row.layout}.html`);
+    const compiled = runWrapper([
+      'story', 'interactive', path.join(fixtureDir, row.file), out, '--layout', row.layout, '--json',
+      ...(row.cited ? ['--repo-root', repoRoot] : []),
+    ]);
+    assert.equal(compiled.status, 0, compiled.stderr + compiled.stdout);
+    assert.doesNotMatch(compiled.stderr, /MISSING_EXPLANATION/);
+    const receipt = JSON.parse(compiled.stdout);
+    assert.equal(receipt.ok, true);
+    assert.equal(receipt.layout, row.layout);
+    const html = fs.readFileSync(out, 'utf8');
+    assert.match(html, /<script type="application\/json" id="archify-story-data">/);
+    assert.match(html, new RegExp(`data-story-layout="${row.layout}"`));
+  });
+}
