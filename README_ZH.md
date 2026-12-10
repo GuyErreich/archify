@@ -8,7 +8,11 @@
 
 <p align="center"><img src="docs/assets/archify-readme-hero.png" alt="Archify — interactive diagrams" width="960" /></p>
 
-<p align="center"><strong>官方入口：</strong> <a href="https://archify.si">archify.si</a> · <a href="https://github.com/tt-a1i/archify">GitHub</a><br/>Archify 开源免费。第三方提供的在线服务、收费套餐由其运营方负责，不代表 Archify 官方。 <a href="#official-services">查看详细说明 →</a></p>
+<blockquote>
+<p><strong>Fork 说明。</strong> 本仓库是 <a href="https://github.com/tt-a1i/archify">tt-a1i/archify</a> 的修改版 fork，新增 Interactive Story 与 <code>archify-explain</code>。上游项目：<a href="https://archify.si">archify.si</a> 与 <a href="https://github.com/tt-a1i/archify">tt-a1i/archify</a>。本仓库不是官方 Archify 项目，也不代表 <code>tt-a1i</code> 或 Archify 商标。</p>
+</blockquote>
+
+<p align="center"><strong>上游官方入口：</strong> <a href="https://archify.si">archify.si</a> · <a href="https://github.com/tt-a1i/archify">GitHub</a><br/>Archify 开源免费。第三方提供的在线服务、收费套餐由其运营方负责，不代表 Archify 官方。 <a href="#official-services">查看详细说明 →</a></p>
 
 <p align="center">从一个想法、一个问题或一份计划开始。把它描述给 AI Agent，Archify 就能生成可以探索、修改和分享的交互式 HTML。从旅行行程、知识地图到复杂系统，你都可以继续扩展，做成自己需要的样子。</p>
 
@@ -66,7 +70,7 @@ https://github.com/user-attachments/assets/88ec3f95-102b-417a-a392-0100b9daaca1
 **让 AI Agent 安装。** 把下面这句原样发给 Agent：
 
 ```text
-Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archify/main/llms.txt
+Install Archify for me by reading https://raw.githubusercontent.com/GuyErreich/archify/main/llms.txt
 ```
 
 把这句话发给你的 Agent：
@@ -254,7 +258,7 @@ Export 菜单支持复制 PNG，并下载静态或动态格式：
 把下面这句原样发给 Agent：
 
 ```text
-Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archify/main/llms.txt
+Install Archify for me by reading https://raw.githubusercontent.com/GuyErreich/archify/main/llms.txt
 ```
 
 也可以直接非交互安装。`--agent` 写一个，或为每个切换器目标各写一次（`cursor`、`codex`、`claude-code`、`opencode`、`github-copilot`、`devin`）。`--copy` 会复制 Skill，而不是创建符号链接：
@@ -262,16 +266,16 @@ Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archi
 只安装到 Cursor：
 
 ```bash
-npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent cursor --global --copy --yes
+npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify --skill archify-pr --skill archify-explain --agent cursor --global --copy --yes
 ```
 
 或者，仅在需要全部五个 Agent 时运行：
 
 ```bash
-npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent cursor --agent codex --agent claude-code --agent opencode --agent github-copilot --agent devin --global --copy --yes
+npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify --skill archify-pr --skill archify-explain --agent cursor --agent codex --agent claude-code --agent opencode --agent github-copilot --agent devin --global --copy --yes
 ```
 
-默认安装已包含 `archify-pr` 同伴 Skill。它对文档、锁文件、格式化等小改动保持静默，只在你准备 PR 且存在实质性 diff 时询问是否加图。在 Agent 全局规则文件写入 `[archify pr: on-demand]` 可关闭这些主动询问。若只想保留 `/archify`，可运行 `npx -y skills@latest remove archify-pr --agent cursor --global --yes` 移除同伴 Skill（项目级安装去掉 `--global`）。如果目前只安装了 `/archify`，可执行 `npx -y skills@latest add https://archify.si --skill archify-pr --agent cursor --global --copy --yes` 补上同伴 Skill。
+默认安装已包含 `archify-pr` 与 `archify-explain` 同伴 Skill。`archify-pr` 对文档、锁文件、格式化等小改动保持静默，只在你准备 PR 且存在实质性 diff 时询问是否加图。`archify-explain` 提供 Interactive Story 概念讲解。在 Agent 全局规则文件写入 `[archify pr: on-demand]` 可关闭 PR 主动询问。若只想保留 `/archify`，可运行 `npx -y skills@latest remove archify-pr --agent cursor --global --yes` 或 `npx -y skills@latest remove archify-explain --agent cursor --global --yes`（项目级安装去掉 `--global`）。如果目前只安装了 `/archify`，可执行 `npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify-pr --agent cursor --global --copy --yes` 或 `--skill archify-explain` 补上同伴 Skill。
 
 <details>
 <summary>更多安装方式与更新检查说明</summary>
@@ -279,7 +283,7 @@ npx -y skills@latest add https://archify.si --skill archify --skill archify-pr -
 如果只想临时体验：
 
 ```bash
-npx skills use tt-a1i/archify@archify --agent codex
+npx skills use GuyErreich/archify@archify --agent codex
 ```
 
 DeepSeek Harness（社区集成、显式启用）：运行 `dsh plugin --profile web add @tt-a1i/archify-dsh@1.2.0`；参见[兼容范围、限制与安全说明](integrations/deepseek-harness/README.md)。[Agent 切换器](https://archify.si/zh/start?agent=cursor&type=architecture)为 `cursor`、`codex`、`claude-code`、`opencode`、`github-copilot` 和 `devin` 生成命令。

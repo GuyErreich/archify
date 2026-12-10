@@ -5,9 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const paste = 'Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archify/main/llms.txt';
-const cursorCommand = 'npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent cursor --global --copy --yes';
-const discovery = 'npx -y skills@latest add https://archify.si --list --full-depth';
+const paste = 'Install Archify for me by reading https://raw.githubusercontent.com/GuyErreich/archify/main/llms.txt';
+const forkSource = 'https://github.com/GuyErreich/archify';
+const cursorCommand = `npx -y skills@latest add ${forkSource} --skill archify --skill archify-pr --skill archify-explain --agent cursor --global --copy --yes`;
+const discovery = `npx -y skills@latest add ${forkSource} --list --full-depth`;
 const doctor = 'node <installed-path>/bin/archify.mjs doctor';
 
 const readmes = [
@@ -39,12 +40,16 @@ test('llms.txt states the package version and the bounded install', () => {
   const site = read('docs/llms.txt');
   assert.equal(site, root);
   assert.match(root, new RegExp(`^Version: ${version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
+  assert.match(root, /modified fork of \[tt-a1i\/archify\]/);
+  assert.match(root, /Interactive Story/);
+  assert.match(root, /archify-explain/);
+  assert.match(root, new RegExp(`^Repository: ${forkSource.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
   assert.match(root, /https:\/\/github\.com\/tt-a1i\/archify/);
   assert.match(root, /https:\/\/archify\.si/);
   assert.match(root, /confirm the scope before you install/i);
-  assert.match(root, /exactly two skills, named `archify` and `archify-pr`/);
+  assert.match(root, /exactly three skills, named `archify`, `archify-pr`, and `archify-explain`/);
   assert.match(root, new RegExp(discovery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.match(root, /--skill archify --skill archify-pr --agent <agent> --global --copy --yes/);
+  assert.match(root, /--skill archify --skill archify-pr --skill archify-explain --agent <agent> --global --copy --yes/);
   assert.match(root, /unmanaged files/);
   assert.match(root, /Before either install command, inspect every selected agent destination/);
   assert.match(root, /stop and report the conflict before running the installer/);
@@ -52,12 +57,12 @@ test('llms.txt states the package version and the bounded install', () => {
   assert.match(root, /ten diagram types/i);
   assert.match(root, /one-page explainer/i);
   for (const agent of switcherAgents()) assert.match(root, new RegExp(`\\b${agent}\\b`));
-  assert.ok(root.length < 4000, 'llms.txt should stay a bounded agent brief');
+  assert.ok(root.length < 5000, 'llms.txt should stay a bounded agent brief');
 });
 
 test('localized quick starts show the agent prompt and non-interactive flags', () => {
   const agents = switcherAgents();
-  const multi = `npx -y skills@latest add https://archify.si --skill archify --skill archify-pr ${agents.map((agent) => `--agent ${agent}`).join(' ')} --global --copy --yes`;
+  const multi = `npx -y skills@latest add ${forkSource} --skill archify --skill archify-pr --skill archify-explain ${agents.map((agent) => `--agent ${agent}`).join(' ')} --global --copy --yes`;
   const wall = 'https://raw.githubusercontent.com/tt-a1i/archify/contributors/contributors.svg';
   const graph = 'https://github.com/tt-a1i/archify/graphs/contributors';
 
@@ -82,4 +87,19 @@ test('localized quick starts show the agent prompt and non-interactive flags', (
     assert.ok(readme.includes(graph), `${filename}: contributors graph link is missing`);
     assert.ok(readme.includes(thanks), `${filename}: thank-you line is missing`);
   }
+});
+
+test('README and llms.txt keep a prominent Apache-2.0 fork notice', () => {
+  const english = read('README.md');
+  assert.equal(english, read('README_EN.md'));
+  for (const source of [english, read('llms.txt')]) {
+    assert.match(source, /modified fork/i);
+    assert.match(source, /tt-a1i\/archify/);
+    assert.match(source, /Interactive Story/);
+    assert.match(source, /archify-explain/);
+    assert.match(source, /GuyErreich\/archify/);
+  }
+  const owners = read('.github/CODEOWNERS');
+  assert.match(owners, /@GuyErreich/);
+  assert.doesNotMatch(owners, /@tt-a1i/);
 });

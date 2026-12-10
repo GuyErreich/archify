@@ -8,7 +8,11 @@
 
 <p align="center"><img src="docs/assets/archify-readme-hero.png" alt="Archify — インタラクティブな図" width="960" /></p>
 
-<p align="center"><strong>公式リンク：</strong> <a href="https://archify.si">archify.si</a> · <a href="https://github.com/tt-a1i/archify">GitHub</a><br/>Archify は無料のオープンソースプロジェクトです。第三者のオンラインサービスや有料プランは各運営者が提供するもので、Archify の公式サービスではありません。 <a href="#official-services">詳細 →</a></p>
+<blockquote>
+<p><strong>フォーク注記。</strong> このリポジトリは <a href="https://github.com/tt-a1i/archify">tt-a1i/archify</a> の改変フォークで、Interactive Story と <code>archify-explain</code> を追加しています。上流プロジェクト：<a href="https://archify.si">archify.si</a> と <a href="https://github.com/tt-a1i/archify">tt-a1i/archify</a>。公式 Archify プロジェクトではなく、<code>tt-a1i</code> および Archify の商標を表しません。</p>
+</blockquote>
+
+<p align="center"><strong>上流の公式リンク：</strong> <a href="https://archify.si">archify.si</a> · <a href="https://github.com/tt-a1i/archify">GitHub</a><br/>Archify は無料のオープンソースプロジェクトです。第三者のオンラインサービスや有料プランは各運営者が提供するもので、Archify の公式サービスではありません。 <a href="#official-services">詳細 →</a></p>
 
 <p align="center">アイデア、疑問、計画のどれから始めても構いません。AI エージェントに説明すれば、Archify が探索・カスタマイズ・共有できるインタラクティブな HTML を生成します。旅行の行程や学習マップから複雑なシステムまで、あなた自身のものに作り込めます。</p>
 
@@ -66,7 +70,7 @@ Cursor、Claude Code、Codex CLI、OpenCode で利用できます。その他の
 **AI エージェントに任せる。** 次の文をそのまま貼り付けてください:
 
 ```text
-Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archify/main/llms.txt
+Install Archify for me by reading https://raw.githubusercontent.com/GuyErreich/archify/main/llms.txt
 ```
 
 エージェントにこう送ってください:
@@ -246,7 +250,7 @@ Export メニューから PNG をクリップボードにコピーしたり、�
 次の文をそのまま貼り付けてください:
 
 ```text
-Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archify/main/llms.txt
+Install Archify for me by reading https://raw.githubusercontent.com/GuyErreich/archify/main/llms.txt
 ```
 
 確認なしでインストールすることもできます。`--agent` は 1 つ、または切り替え対象ごとに繰り返します（`cursor`、`codex`、`claude-code`、`opencode`、`github-copilot`、`devin`）。`--copy` はシンボリックリンクではなくファイルをコピーします:
@@ -254,16 +258,16 @@ Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archi
 Cursor のみにインストールする場合:
 
 ```bash
-npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent cursor --global --copy --yes
+npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify --skill archify-pr --skill archify-explain --agent cursor --global --copy --yes
 ```
 
 または、5 つすべてのエージェントが必要な場合のみ:
 
 ```bash
-npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent cursor --agent codex --agent claude-code --agent opencode --agent github-copilot --agent devin --global --copy --yes
+npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify --skill archify-pr --skill archify-explain --agent cursor --agent codex --agent claude-code --agent opencode --agent github-copilot --agent devin --global --copy --yes
 ```
 
-既定のインストールには `archify-pr` コンパニオンが含まれます。ドキュメント、ロックファイル、整形などの小さな変更では静かに待機し、PR の準備中で実質的な diff があるときだけ図を提案します。エージェントのグローバルルールファイルに `[archify pr: on-demand]` を書くと提案を止められます。`/archify` だけを残す場合は `npx -y skills@latest remove archify-pr --agent cursor --global --yes` でコンパニオンを削除できます（プロジェクトのみのインストールでは `--global` を省きます）。すでに `/archify` だけを入れている場合は、`npx -y skills@latest add https://archify.si --skill archify-pr --agent cursor --global --copy --yes` でコンパニオンを追加できます。
+既定のインストールには `archify-pr` と `archify-explain` コンパニオンが含まれます。`archify-pr` はドキュメント、ロックファイル、整形などの小さな変更では静かに待機し、PR の準備中で実質的な diff があるときだけ図を提案します。`archify-explain` はアイデアと概念の Interactive Story を追加します。エージェントのグローバルルールファイルに `[archify pr: on-demand]` を書くと PR 提案を止められます。`/archify` だけを残す場合は `npx -y skills@latest remove archify-pr --agent cursor --global --yes` または `npx -y skills@latest remove archify-explain --agent cursor --global --yes` で削除できます（プロジェクトのみのインストールでは `--global` を省きます）。すでに `/archify` だけを入れている場合は、`npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify-pr --agent cursor --global --copy --yes` または `--skill archify-explain` で追加できます。
 
 <details>
 <summary>その他のインストール方法と更新チェックの詳細</summary>
@@ -271,7 +275,7 @@ npx -y skills@latest add https://archify.si --skill archify --skill archify-pr -
 インストールせずに試す場合:
 
 ```bash
-npx skills use tt-a1i/archify@archify --agent codex
+npx skills use GuyErreich/archify@archify --agent codex
 ```
 
 [DSH コミュニティ版（任意）](integrations/deepseek-harness/README.md): `dsh plugin --profile web add @tt-a1i/archify-dsh@1.2.0`

@@ -1,9 +1,11 @@
 # Archify
 
+> **Fork notice.** This repository is a modified fork of [tt-a1i/archify](https://github.com/tt-a1i/archify) with Interactive Story and `archify-explain` additions. Official upstream: https://archify.si. This fork is not the official Archify project.
+
 > Turn any idea, everyday plan, concept, workflow, Mermaid draft, or codebase into a polished interactive HTML diagram (ten diagram types: architecture, workflow, sequence, dataflow, lifecycle, ERD, class, tree, timeline, waterfall) or a 4-style one-page explainer, plus built-in Architecture Diagnosis for codebases and 1080p Story video export — zero diagram syntax, layout-checked, offline HTML. Free and open source (Apache-2.0).
 
 Version: 3.3.5
-Repository: https://github.com/tt-a1i/archify
+Repository: https://github.com/GuyErreich/archify
 Website: https://archify.si
 
 ## Install for the user
@@ -17,29 +19,29 @@ Confirm this scope first:
 
 1. Discover the skills. This only lists the package; it does not install it.
 
-   `npx -y skills@latest add https://archify.si --list --full-depth`
+   `npx -y skills@latest add https://github.com/GuyErreich/archify --list --full-depth`
 
-   Stop unless the listing contains exactly two skills, named `archify` and `archify-pr`.
+   Stop unless the listing contains exactly three skills, named `archify`, `archify-pr`, and `archify-explain`.
 
-2. Before either install command, inspect every selected agent destination. If an existing `archify` or `archify-pr` destination contains unmanaged files, stop and report the conflict before running the installer; preserve those files.
+2. Before either install command, inspect every selected agent destination. If an existing `archify`, `archify-pr`, or `archify-explain` destination contains unmanaged files, stop and report the conflict before running the installer; preserve those files.
 
    Install those skills for the confirmed agent. `--copy` copies files instead of symlinking. Leave unmanaged files in place. If the installer reports a conflict with existing unmanaged files, stop and tell the user; do not delete them. `--yes` only skips prompts for the scope they already confirmed.
 
    One agent:
 
-   `npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent <agent> --global --copy --yes`
+   `npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify --skill archify-pr --skill archify-explain --agent <agent> --global --copy --yes`
 
    Several agents:
 
-   `npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent cursor --agent codex --agent claude-code --agent opencode --agent github-copilot --agent devin --global --copy --yes`
+   `npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify --skill archify-pr --skill archify-explain --agent cursor --agent codex --agent claude-code --agent opencode --agent github-copilot --agent devin --global --copy --yes`
 
    Omit `--global` for a project-only install. Do not add other skills, agents, sources, or force flags. On native Windows, install Devin in its own command without `--global`.
 
-3. Verify with the installed package. `<installed-path>` is the directory the installer reported for `archify` (a global copy is often under a `skills/archify` directory the agent already scans; a project copy is often `.agents/skills/archify`). The companion is installed beside it as `archify-pr`.
+3. Verify with the installed package. `<installed-path>` is the directory the installer reported for `archify` (a global copy is often under a `skills/archify` directory the agent already scans; a project copy is often `.agents/skills/archify`). Companions install beside it as `archify-pr` and `archify-explain`.
 
    `node <installed-path>/bin/archify.mjs doctor`
 
-   Report each selected target and its verification result. Say Archify is ready only for targets whose installation and doctor check succeeded; report skipped or failed targets separately. They can ask for any of the ten diagram types, or a one-page explainer. `/archify-pr` offers a diagram while they prepare a material pull request.
+   Report each selected target and its verification result. Say Archify is ready only for targets whose installation and doctor check succeeded; report skipped or failed targets separately. They can ask for any of the ten diagram types, a one-page explainer, or an Interactive Story. `/archify-pr` offers a diagram while they prepare a material pull request. `/archify-explain` walks through a concept as an interactive story.
 
 If you were only asked to install Archify, stop here and do not fetch the reference links below.
 

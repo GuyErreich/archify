@@ -8,7 +8,11 @@
 
 <p align="center"><img src="docs/assets/archify-readme-hero.png" alt="Archify — interactive diagrams" width="960" /></p>
 
-<p align="center"><strong>Official channels：</strong> <a href="https://archify.si">archify.si</a> · <a href="https://github.com/tt-a1i/archify">GitHub</a><br/>Archify is free and open source. Third-party online services and paid plans are operated by their respective providers and do not represent Archify. <a href="#official-services">Service details →</a></p>
+<blockquote>
+<p><strong>Fork notice.</strong> This repository is a modified fork of <a href="https://github.com/tt-a1i/archify">tt-a1i/archify</a> with Interactive Story and <code>archify-explain</code> additions. Official upstream: <a href="https://archify.si">archify.si</a> and <a href="https://github.com/tt-a1i/archify">tt-a1i/archify</a>. This fork is not the official Archify project and does not represent <code>tt-a1i</code> or Archify trademarks.</p>
+</blockquote>
+
+<p align="center"><strong>Upstream official channels：</strong> <a href="https://archify.si">archify.si</a> · <a href="https://github.com/tt-a1i/archify">GitHub</a><br/>Archify is free and open source. Third-party online services and paid plans are operated by their respective providers and do not represent Archify. <a href="#official-services">Service details →</a></p>
 
 <p align="center">Start with an idea, a question, or a plan. Describe it to your AI agent, and Archify turns it into an interactive HTML you can explore, customize, and share. From travel itineraries and learning maps to complex systems—make it your own.</p>
 
@@ -66,7 +70,7 @@ Works with Cursor, Claude Code, Codex CLI, and OpenCode. See installation option
 **With an AI agent.** Paste this:
 
 ```text
-Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archify/main/llms.txt
+Install Archify for me by reading https://raw.githubusercontent.com/GuyErreich/archify/main/llms.txt
 ```
 
 Send this to your agent:
@@ -256,7 +260,7 @@ Open [`examples/web-app.html`](examples/web-app.html) locally to try the complet
 Paste this to your agent:
 
 ```text
-Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archify/main/llms.txt
+Install Archify for me by reading https://raw.githubusercontent.com/GuyErreich/archify/main/llms.txt
 ```
 
 Or install without prompts. Pass one agent, or repeat `--agent` for every switcher target (`cursor`, `codex`, `claude-code`, `opencode`, `github-copilot`, `devin`). `--copy` copies the skill instead of symlinking:
@@ -264,16 +268,16 @@ Or install without prompts. Pass one agent, or repeat `--agent` for every switch
 Cursor only:
 
 ```bash
-npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent cursor --global --copy --yes
+npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify --skill archify-pr --skill archify-explain --agent cursor --global --copy --yes
 ```
 
 Or, only if you want all five agents:
 
 ```bash
-npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent cursor --agent codex --agent claude-code --agent opencode --agent github-copilot --agent devin --global --copy --yes
+npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify --skill archify-pr --skill archify-explain --agent cursor --agent codex --agent claude-code --agent opencode --agent github-copilot --agent devin --global --copy --yes
 ```
 
-The default install includes the `archify-pr` companion. It stays silent for docs, lockfiles, formatting and other small changes and offers a diagram only for material diffs while you prepare a PR. Add `[archify pr: on-demand]` to your agent's global rules file to disable those offers. To keep only `/archify`, remove the companion with `npx -y skills@latest remove archify-pr --agent cursor --global --yes` (omit `--global` for a project-only install). If you already have only `/archify`, add the companion with `npx -y skills@latest add https://archify.si --skill archify-pr --agent cursor --global --copy --yes`.
+The default install includes the `archify-pr` and `archify-explain` companions. `archify-pr` stays silent for docs, lockfiles, formatting and other small changes and offers a diagram only for material diffs while you prepare a PR. `archify-explain` adds Interactive Story walkthroughs of ideas and concepts. Add `[archify pr: on-demand]` to your agent's global rules file to disable PR offers. To keep only `/archify`, remove a companion with `npx -y skills@latest remove archify-pr --agent cursor --global --yes` or `npx -y skills@latest remove archify-explain --agent cursor --global --yes` (omit `--global` for a project-only install). If you already have only `/archify`, add a companion with `npx -y skills@latest add https://github.com/GuyErreich/archify --skill archify-pr --agent cursor --global --copy --yes` or `--skill archify-explain`.
 
 <details>
 <summary>More installation options and update-check details</summary>
@@ -281,7 +285,7 @@ The default install includes the `archify-pr` companion. It stays silent for doc
 To try without installing:
 
 ```bash
-npx skills use tt-a1i/archify@archify --agent codex
+npx skills use GuyErreich/archify@archify --agent codex
 ```
 
 [DSH community opt-in](integrations/deepseek-harness/README.md): `dsh plugin --profile web add @tt-a1i/archify-dsh@1.2.0`
