@@ -211,9 +211,12 @@ test('companion explain skill keeps the core prerequisite, v2 stage workflow, gr
   assert.match(explainSkill, /panel: code-diff/);
   assert.match(explainSkill, /panel: precedence/);
   assert.match(explainSkill, /panel: data/);
-  const zip = spawnSync('unzip', ['-l', path.join(repositoryRoot, 'archify.zip')], { encoding: 'utf8' });
-  assert.equal(zip.status, 0, zip.stderr);
-  assert.doesNotMatch(zip.stdout, /archify-explain/);
+  const zipPath = path.join(repositoryRoot, 'archify.zip');
+  const zip = process.platform === 'win32'
+    ? spawnSync('tar', ['-tf', path.basename(zipPath)], { cwd: path.dirname(zipPath), encoding: 'utf8' })
+    : spawnSync('unzip', ['-l', zipPath], { encoding: 'utf8' });
+  assert.equal(zip.status, 0, zip.error?.message || zip.stderr);
+  assert.doesNotMatch(String(zip.stdout || '').replaceAll('\\', '/'), /archify-explain/);
   for (const subject of ['ideas', 'concepts', 'mental models', 'logic', 'architecture', 'workflows', 'codebases']) {
     assert.match(explainDocumentation, new RegExp(subject, 'i'), `missing subject ${subject}`);
   }

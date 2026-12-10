@@ -265,12 +265,12 @@ test('core skill staging enumerates only archify/ and never packages archify-exp
   assert.ok(paths.some((name) => name.startsWith('archify/')));
   assert.equal(paths.some((name) => name.startsWith('archify-explain/')), false);
 
-  const archive = spawnSync('unzip', ['-l', path.join(repoRoot, 'archify.zip')], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-  });
-  assert.equal(archive.status, 0, archive.stderr);
-  assert.doesNotMatch(archive.stdout, /archify-explain/);
+  const zipPath = path.join(repoRoot, 'archify.zip');
+  const archive = process.platform === 'win32'
+    ? spawnSync('tar', ['-tf', path.basename(zipPath)], { cwd: path.dirname(zipPath), encoding: 'utf8' })
+    : spawnSync('unzip', ['-l', zipPath], { encoding: 'utf8' });
+  assert.equal(archive.status, 0, archive.error?.message || archive.stderr);
+  assert.doesNotMatch(String(archive.stdout || '').replaceAll('\\', '/'), /archify-explain/);
 });
 
 const compileCases = fixtureCases.flatMap((fixture) => layouts.map((layout) => ({ ...fixture, layout })));
