@@ -29,6 +29,17 @@
       function clamp() {
         var width = svg.clientWidth || 1;
         var height = svg.clientHeight || 1;
+        if (state.overscan) {
+          var slackX = Math.max(width * 0.5, 280);
+          var slackY = Math.max(height * 0.5, 280);
+          var minX = width - width * Math.max(state.scale, 1) - slackX;
+          var maxX = slackX;
+          var minY = height - height * Math.max(state.scale, 1) - slackY;
+          var maxY = slackY;
+          state.x = Math.min(maxX, Math.max(minX, state.x));
+          state.y = Math.min(maxY, Math.max(minY, state.y));
+          return;
+        }
         if (state.scale < 1) {
           var visibleWidth = Math.min(width, container.clientWidth);
           var availableX = visibleWidth - width * state.scale;
@@ -143,7 +154,11 @@
           return Math.round(value * 1000) / 1000 + 'px';
         }).join(' ') + ')';
       }
+      function cameraBusy() {
+        return Boolean(cameraTransaction && !cameraTransaction.settled);
+      }
       function cameraSettled(rendered) {
+        if (cameraBusy()) return false;
         return Math.abs(rendered.scale - state.scale) < 0.001 &&
           Math.abs(rendered.x - state.x) < 0.05 &&
           Math.abs(rendered.y - state.y) < 0.05;
@@ -306,6 +321,7 @@
         stopCameraMotion(reason || 'manual', false);
         state = rendered;
         state.mode = 'manual';
+        state.overscan = false;
         apply();
         renderControls();
         if (Archify.routeProbe && Archify.routeProbe.isJourneyPlaying && Archify.routeProbe.isJourneyPlaying()) {
@@ -520,7 +536,8 @@
           scale: Math.max(minimumZoom, Math.min(maximumZoom, Number(target.scale) || 1)),
           x: Number(target.x) || 0,
           y: Number(target.y) || 0,
-          mode: target.mode || 'semantic'
+          mode: target.mode || 'semantic',
+          overscan: options.overscan === true || target.overscan === true
         };
         var start = sampleRenderedState();
         stopCameraMotion('replaced', false);
@@ -533,7 +550,9 @@
           finishCameraTransaction(transaction, reducedMotion() ? 'reduced-motion' : (document.hidden ? 'hidden' : 'complete'));
           return transaction;
         }
-        var duration = Math.max(0, Number(options.duration) || 420);
+        var duration = Number(options.duration);
+        if (!Number.isFinite(duration)) duration = 420;
+        duration = Math.max(0, duration);
         if (duration === 0) {
           state = next;
           apply();
@@ -541,7 +560,7 @@
           return transaction;
         }
         var startedAt = 0;
-        state = { scale: start.scale, x: start.x, y: start.y, mode: next.mode };
+        state = { scale: start.scale, x: start.x, y: start.y, mode: next.mode, overscan: next.overscan };
         apply();
         container.classList.add('is-camera-moving');
         container.classList.add('is-camera-transaction');
@@ -555,7 +574,8 @@
             scale: start.scale + (next.scale - start.scale) * eased,
             x: start.x + (next.x - start.x) * eased,
             y: start.y + (next.y - start.y) * eased,
-            mode: next.mode
+            mode: next.mode,
+            overscan: next.overscan
           };
           apply();
           if (fraction < 1) {

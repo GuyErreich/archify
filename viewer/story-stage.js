@@ -37,8 +37,13 @@
       var currentCalloutSide = 'right';
       var pulseRaf = 0;
       var pulseEdges = [];
+      var pulseOwnerToken = 0;
       var unsubCamera = null;
+      var motionObserver = null;
       var cameraSettled = true;
+      var frameGeneration = 0;
+      var calloutRaf = 0;
+      var resizeRaf = 0;
       var lastPose = { x: 0, y: 0, scale: 1, mode: 'overview' };
       var sheetModeFlag = false;
 
@@ -136,7 +141,8 @@
         function add(list) {
           (list || []).forEach(function (id) { if (id && ids.indexOf(id) === -1) ids.push(id); });
         }
-        add(step && step.focus && step.focus.nodes);
+        if (Array.isArray(step && step.focus)) add(step.focus);
+        else add(step && step.focus && step.focus.nodes);
         add(step && step.highlight);
         add(step && step.trace && step.trace.edges);
         if (!ids.length) add(idsOf(step));
@@ -289,7 +295,33 @@
         return { anchor: best, score: bestScore };
       }
 
-      function usableInsets(anchor, hasPanel) {
+      function sheetChromeTop() {
+        var top = window.innerHeight;
+        [cardEl, panelEl, calloutEl, bar, drawer].forEach(function (el) {
+          if (!el || el.hidden) return;
+          var rect = el.getBoundingClientRect();
+          if (rect.width < 8 || rect.height < 8) return;
+          try {
+            if (getComputedStyle(el).display === 'none') return;
+          } catch (_) { return; }
+          top = Math.min(top, rect.top);
+        });
+        if (top >= window.innerHeight - 48) {
+          return window.innerHeight - Math.round(window.innerHeight * 0.42);
+        }
+        return top;
+      }
+
+      function sheetBottomInset() {
+        var chrome = window.innerHeight - sheetChromeTop() + 12;
+        var maxBottom = Math.max(160, window.innerHeight - 220);
+        return Math.max(STEP_BAR_INSET, Math.min(maxBottom, Math.round(chrome)));
+      }
+
+      function usableInsets(anchor, options) {
+        options = options || {};
+        var hasPanel = options.hasPanel;
+        var hasCallout = options.hasCallout;
         var card = measuredCard();
         var panel = hasPanel ? (measuredPanel() || { width: PANEL_W, height: PANEL_H }) : null;
         var insets = {
@@ -300,7 +332,7 @@
         };
         if (sheetMode()) {
           insets.top = 24;
-          insets.bottom = Math.max(STEP_BAR_INSET, Math.round(window.innerHeight * 0.42));
+          insets.bottom = sheetBottomInset();
           return insets;
         }
         if (anchor === 'top-right') insets.right += card.width + 20;
@@ -308,6 +340,11 @@
         if (anchor === 'bottom-right') insets.right += card.width + 20;
         if (anchor === 'bottom-left' && !panel) insets.left += card.width + 20;
         if (panel) insets.left += panel.width + 20;
+        if (hasCallout) {
+          var callout = calloutSize();
+          insets.top = Math.max(insets.top, HEADER_INSET + 16);
+          insets.bottom = Math.max(insets.bottom, STEP_BAR_INSET + Math.round(callout.height * 0.45));
+        }
         return insets;
       }
 
@@ -327,8 +364,10 @@
           right = m.width - 16;
         }
         if (bottom - top < 160) {
-          top = 16;
-          bottom = m.height - 16;
+          top = Math.max(16, bottom - 220);
+          if (bottom - top < 160) {
+            bottom = Math.min(m.height - 16, top + 220);
+          }
         }
         var fit = Math.min((right - left) / (content.width + padding * 2), (bottom - top) / (content.height + padding * 2));
         var scale = zoom != null ? zoom : fit;
@@ -341,18 +380,38 @@
         };
       }
 
-      function biasPose(pose, anchor, nodeBoxes, cardRect, m, origin, vb) {
-        var shifted = { x: pose.x, y: pose.y, scale: pose.scale, mode: pose.mode };
-        var i;
-        for (i = 0; i < 8; i += 1) {
-          var hit = 0;
+      function overlayHit(pose, nodeBoxes, overlayRects, m, origin, vb) {
+        var hit = 0;
+        (overlayRects || []).forEach(function (rect) {
+          if (!rect) return;
           nodeBoxes.forEach(function (box) {
-            hit += overlapArea(cardRect, projectBox(box, shifted, m, origin, vb));
+            hit += overlapArea(rect, projectBox(box, pose, m, origin, vb));
           });
-          if (hit <= 1) return shifted;
-          if (anchor === 'top-right' || anchor === 'bottom-right') shifted.x -= 28;
+        });
+        return hit;
+      }
+
+      function biasPose(pose, overlayRects, nodeBoxes, m, origin, vb) {
+        var shifted = { x: pose.x, y: pose.y, scale: pose.scale, mode: pose.mode, overscan: true };
+        var leftWeight = 0;
+        var rightWeight = 0;
+        var topWeight = 0;
+        var bottomWeight = 0;
+        var midX = window.innerWidth / 2;
+        var midY = window.innerHeight / 2;
+        (overlayRects || []).forEach(function (rect) {
+          if (!rect) return;
+          if (rect.left + rect.width / 2 < midX) leftWeight += rect.width;
+          else rightWeight += rect.width;
+          if (rect.top + rect.height / 2 < midY) topWeight += rect.height;
+          else bottomWeight += rect.height;
+        });
+        var i;
+        for (i = 0; i < 12; i += 1) {
+          if (overlayHit(shifted, nodeBoxes, overlayRects, m, origin, vb) <= 1) return shifted;
+          if (rightWeight >= leftWeight) shifted.x -= 28;
           else shifted.x += 28;
-          if (anchor === 'top-right' || anchor === 'top-left') shifted.y += 20;
+          if (topWeight >= bottomWeight) shifted.y += 20;
           else shifted.y -= 20;
         }
         return shifted;
@@ -376,17 +435,6 @@
           cameraSettled = true;
           return;
         }
-        if (sheetMode()) {
-          var mobileIds = cameraTargets(step).ids.filter(function (id) { return findNode(id); });
-          if (mobileIds.length && typeof Archify.view.reveal === 'function') {
-            cameraSettled = false;
-            var mobile = Archify.view.reveal(mobileIds, { instant: reducedMotion() || options.instant === true, padding: 32 });
-            if (mobile && mobile.finished) {
-              mobile.finished.then(function () { cameraSettled = true; });
-            } else cameraSettled = true;
-          } else cameraSettled = true;
-          return;
-        }
         var target = cameraTargets(step);
         var union = unionBoxes(target.boxes);
         if (!union) {
@@ -395,6 +443,8 @@
           return;
         }
         var hasPanel = Boolean(step && step.panel);
+        var hasCallout = Boolean(step && step.floatingCallout);
+        var insetOptions = { hasPanel: hasPanel, hasCallout: hasCallout };
         var m = metrics();
         var vb = viewBox();
         var origin = containerRect();
@@ -402,29 +452,48 @@
           ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Number(step.camera.zoom)))
           : null;
         var padding = step && step.camera && step.camera.padding != null ? Number(step.camera.padding) : 36;
-        var firstInsets = usableInsets(preferredAnchor(step), hasPanel);
+        var firstInsets = usableInsets(preferredAnchor(step), insetOptions);
         firstInsets.padding = padding;
         var pose = poseForBox(union, firstInsets, zoom);
-        var panelRect = hasPanel ? panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H }) : null;
-        var choice = chooseAnchor(step, pose, target.boxes, panelRect, m, origin, vb);
-        var insets = usableInsets(choice.anchor, hasPanel);
+        var panelRect = hasPanel && !sheetMode()
+          ? panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H })
+          : null;
+        var choice = sheetMode()
+          ? { anchor: preferredAnchor(step), score: 0 }
+          : chooseAnchor(step, pose, target.boxes, panelRect, m, origin, vb);
+        var insets = usableInsets(choice.anchor, insetOptions);
         insets.padding = padding;
         pose = poseForBox(union, insets, zoom);
-        var slot = cardSlot(choice.anchor, measuredCard());
-        if (choice.score > 1) pose = biasPose(pose, choice.anchor, target.boxes, slot, m, origin, vb);
+        pose.overscan = true;
+        var overlayRects = [];
+        if (!sheetMode()) {
+          overlayRects.push(cardSlot(choice.anchor, measuredCard()));
+          if (panelRect) overlayRects.push(panelRect);
+        }
+        if (overlayHit(pose, target.boxes, overlayRects, m, origin, vb) > 1) {
+          pose = biasPose(pose, overlayRects, target.boxes, m, origin, vb);
+        }
         applyAnchor(choice.anchor);
         var duration = step && step.camera && step.camera.durationMs != null
           ? Number(step.camera.durationMs)
           : 520;
+        var generation = ++frameGeneration;
         cameraSettled = false;
         var transaction = Archify.view.frameTo(pose, {
           duration: duration,
           easing: 'easeInOutCubic',
           instant: options.instant === true || reducedMotion(),
-          padding: padding
+          padding: padding,
+          overscan: true
         });
         if (transaction && transaction.finished) {
-          transaction.finished.then(function () { cameraSettled = true; });
+          if (transaction.settled) cameraSettled = true;
+          else {
+            transaction.finished.then(function () {
+              if (generation !== frameGeneration) return;
+              cameraSettled = !Archify.view || typeof Archify.view.settled !== 'function' || Archify.view.settled();
+            });
+          }
         } else cameraSettled = true;
       }
 
@@ -435,10 +504,28 @@
         return 0;
       }
 
-      function stopPulses() {
+      function motionLive() {
+        if (document.hidden || reducedMotion()) return false;
+        if (document.documentElement.getAttribute('data-motion') === 'still') return false;
+        if (Archify.motionGovernor && Archify.motionGovernor.capable &&
+            document.documentElement.getAttribute('data-motion') !== 'live') return false;
+        return !(Archify.motionGovernor && Archify.motionGovernor.isPaused());
+      }
+
+      function releasePulseOwner(options) {
+        options = options || {};
+        if (pulseOwnerToken && options.release !== false && Archify.motionGovernor) {
+          var token = pulseOwnerToken;
+          pulseOwnerToken = 0;
+          Archify.motionGovernor.release(token);
+        } else if (options.release === false) pulseOwnerToken = 0;
+      }
+
+      function stopPulses(options) {
         if (pulseRaf) cancelAnimationFrame(pulseRaf);
         pulseRaf = 0;
         pulseEdges = [];
+        releasePulseOwner(options);
         if (!svg) return;
         Array.prototype.forEach.call(svg.querySelectorAll('[data-story-pulse-overlay]'), function (node) {
           if (node.parentNode) node.parentNode.removeChild(node);
@@ -448,7 +535,7 @@
       function startPulses(step) {
         stopPulses();
         if (!svg || !step || !step.trace || step.trace.pulse === false) return;
-        if (reducedMotion()) return;
+        if (!motionLive()) return;
         var ids = Array.isArray(step.trace.edges) ? step.trace.edges : [];
         if (!ids.length) return;
         var overlay = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -496,9 +583,15 @@
           });
         });
         if (!pulseEdges.length) return;
+        if (Archify.motionGovernor && Archify.motionGovernor.capable) {
+          pulseOwnerToken = Archify.motionGovernor.claim('story', function () {
+            stopPulses({ release: false });
+          });
+        }
         var tick = function (now) {
-          if (document.hidden || reducedMotion() || !pulseEdges.length) {
+          if (!motionLive() || !pulseEdges.length) {
             pulseRaf = 0;
+            stopPulses();
             return;
           }
           var t = now / 1000;
@@ -556,6 +649,37 @@
         };
       }
 
+      function activeNodeRects(step) {
+        var ids = [];
+        function add(list) {
+          (list || []).forEach(function (id) {
+            if (id && ids.indexOf(id) === -1) ids.push(id);
+          });
+        }
+        if (Array.isArray(step && step.focus)) add(step.focus);
+        else add(step && step.focus && step.focus.nodes);
+        add(step && step.highlight);
+        add(step && step.camera && step.camera.targets);
+        add(step && step.visible);
+        var rects = [];
+        ids.forEach(function (id) {
+          var node = findNode(id);
+          if (!node) return;
+          var rect = node.getBoundingClientRect();
+          if (rect.width >= 4 && rect.height >= 4) {
+            rects.push({
+              left: rect.left,
+              top: rect.top,
+              right: rect.right,
+              bottom: rect.bottom,
+              width: rect.width,
+              height: rect.height
+            });
+          }
+        });
+        return rects;
+      }
+
       function placeCallout(step) {
         if (!calloutEl || calloutEl.hidden || sheetMode()) return;
         var callout = step && step.floatingCallout;
@@ -569,10 +693,16 @@
         var order = [preferred, 'right', 'left', 'top', 'bottom'].filter(function (side, index, list) {
           return list.indexOf(side) === index;
         });
-        var obstacles = [cardSlot(currentAnchor, measuredCard()), barSlot()];
+        var chromeObstacles = [cardSlot(currentAnchor, measuredCard()), barSlot()];
         var panelRect = measuredPanel() ? panelSlot(measuredPanel()) : null;
-        if (panelRect) obstacles.push(panelRect);
-        if (anchor.rect) obstacles.push(anchor.rect);
+        if (panelRect) chromeObstacles.push(panelRect);
+        if (anchor.rect) chromeObstacles.push(anchor.rect);
+        var nodeObstacles = activeNodeRects(step);
+        function clampRect(left, top, side) {
+          left = Math.max(16, Math.min(vw - size.width - 16, left));
+          top = Math.max(HEADER_INSET, Math.min(vh - STEP_BAR_INSET - size.height, top));
+          return { left: left, top: top, right: left + size.width, bottom: top + size.height, width: size.width, height: size.height, side: side };
+        }
         function rectFor(side) {
           var left = anchor.x - size.width / 2;
           var top = anchor.y - size.height / 2;
@@ -580,16 +710,49 @@
           if (side === 'left') { left = anchor.x - gap - size.width; top = anchor.y - size.height / 2; }
           if (side === 'top') { left = anchor.x - size.width / 2; top = anchor.y - gap - size.height; }
           if (side === 'bottom') { left = anchor.x - size.width / 2; top = anchor.y + gap; }
-          left = Math.max(16, Math.min(vw - size.width - 16, left));
-          top = Math.max(HEADER_INSET, Math.min(vh - STEP_BAR_INSET - size.height, top));
-          return { left: left, top: top, right: left + size.width, bottom: top + size.height, width: size.width, height: size.height, side: side };
+          return clampRect(left, top, side);
         }
-        var best = rectFor(preferred);
+        function nudgeClear(rect) {
+          var shifted = {
+            left: rect.left,
+            top: rect.top,
+            right: rect.right,
+            bottom: rect.bottom,
+            width: rect.width,
+            height: rect.height,
+            side: rect.side
+          };
+          var i;
+          for (i = 0; i < 16; i += 1) {
+            var pushX = 0;
+            var pushY = 0;
+            var hit = 0;
+            nodeObstacles.forEach(function (node) {
+              var a = overlapArea(shifted, node);
+              if (a <= 0) return;
+              hit += a;
+              if (rect.side === 'right') pushX = Math.max(pushX, node.right + gap - shifted.left);
+              else if (rect.side === 'left') pushX = Math.min(pushX, node.left - gap - shifted.right);
+              else if (rect.side === 'top') pushY = Math.min(pushY, node.top - gap - shifted.bottom);
+              else pushY = Math.max(pushY, node.bottom + gap - shifted.top);
+            });
+            if (hit <= 1) return shifted;
+            if (rect.side === 'top' || rect.side === 'bottom') {
+              shifted = clampRect(shifted.left, shifted.top + (pushY || (rect.side === 'top' ? -24 : 24)), rect.side);
+            } else {
+              shifted = clampRect(shifted.left + (pushX || (rect.side === 'right' ? 24 : -24)), shifted.top, rect.side);
+            }
+          }
+          return shifted;
+        }
+        var best = nudgeClear(rectFor(preferred));
         var bestHit = 1e12;
         order.forEach(function (side) {
-          var rect = rectFor(side);
+          var rect = nudgeClear(rectFor(side));
           var hit = 0;
-          obstacles.forEach(function (obstacle) { hit += overlapArea(rect, obstacle); });
+          chromeObstacles.forEach(function (obstacle) { hit += overlapArea(rect, obstacle); });
+          nodeObstacles.forEach(function (obstacle) { hit += overlapArea(rect, obstacle) * 8; });
+          if (side === preferred) hit -= 1;
           if (hit < bestHit) {
             bestHit = hit;
             best = rect;
@@ -599,6 +762,15 @@
         calloutEl.setAttribute('data-story-callout-side', currentCalloutSide);
         calloutEl.style.left = best.left + 'px';
         calloutEl.style.top = best.top + 'px';
+      }
+
+      function schedulePlaceCallout() {
+        if (calloutRaf) return;
+        calloutRaf = requestAnimationFrame(function () {
+          calloutRaf = 0;
+          var step = api && typeof api.step === 'function' ? api.step() : null;
+          placeCallout(step);
+        });
       }
 
       function placeSheet() {
@@ -632,9 +804,15 @@
         }
         if (cardEl) cardEl.hidden = sheetMode() && Boolean(state && state.nodeId);
         if (panelEl) panelEl.hidden = !step.panel || (sheetMode() && Boolean(state && state.nodeId));
-        if (calloutEl) calloutEl.hidden = !step.floatingCallout || sheetMode();
+        if (calloutEl) calloutEl.hidden = !step.floatingCallout || (sheetMode() && Boolean(state && state.nodeId));
         applyAnchor(currentAnchor);
-        placeCallout(step);
+        if (sheetMode()) {
+          if (calloutEl) {
+            calloutEl.style.left = '';
+            calloutEl.style.top = '';
+            calloutEl.removeAttribute('data-story-callout-side');
+          }
+        } else placeCallout(step);
         placeSheet();
       }
 
@@ -658,7 +836,15 @@
             el('span', { class: 'story-step-segment-title', text: entry.title || '' })
           ]);
           if (i < index) btn.setAttribute('data-story-done-step', '');
-          if (i === index) btn.setAttribute('data-story-active-step', '');
+          if (i === index) {
+            btn.setAttribute('data-story-active-step', '');
+            requestAnimationFrame(function () {
+              if (typeof btn.scrollIntoView === 'function') {
+                try { btn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }); }
+                catch (_) { btn.scrollIntoView(false); }
+              }
+            });
+          }
           btn.addEventListener('click', function () { api.goto(i); });
           segments.appendChild(btn);
         });
@@ -666,11 +852,7 @@
 
       function onCameraFrame(pose) {
         lastPose = pose || lastPose;
-        if (Archify.view && typeof Archify.view.settled === 'function') {
-          cameraSettled = Archify.view.settled();
-        }
-        var step = api && typeof api.step === 'function' ? api.step() : null;
-        placeCallout(step);
+        schedulePlaceCallout();
       }
 
       function mount(controller, root) {
@@ -748,35 +930,39 @@
         prevBtn.addEventListener('click', function () { api.prev(); });
         nextBtn.addEventListener('click', function () { api.next(); });
         window.addEventListener('resize', onResize);
-        if (container) {
-          container.addEventListener('wheel', onUserCamera, { passive: true });
-        }
         if (Archify.view && typeof Archify.view.onFrame === 'function') {
           unsubCamera = Archify.view.onFrame(onCameraFrame);
         }
         document.addEventListener('visibilitychange', onVisibility);
+        if (typeof MutationObserver !== 'undefined') {
+          motionObserver = new MutationObserver(onMotionChange);
+          motionObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] });
+        }
         placeSheet();
         return host;
       }
 
-      function onUserCamera() {
-        if (Archify.view && typeof Archify.view.interrupt === 'function') Archify.view.interrupt('manual');
-        cameraSettled = true;
+      function onMotionChange() {
+        var step = api && typeof api.step === 'function' ? api.step() : null;
+        if (motionLive() && step) startPulses(step);
+        else stopPulses();
       }
 
       function onVisibility() {
         var step = api && typeof api.step === 'function' ? api.step() : null;
-        if (document.hidden) {
-          if (pulseRaf) cancelAnimationFrame(pulseRaf);
-          pulseRaf = 0;
-        } else if (step) startPulses(step);
+        if (!motionLive()) stopPulses();
+        else if (step) startPulses(step);
       }
 
       function onResize() {
-        if (!api) return;
-        var state = snapshotState();
-        renderOverlays(state);
-        frameStep(api.step && api.step(), { instant: true });
+        if (resizeRaf) return;
+        resizeRaf = requestAnimationFrame(function () {
+          resizeRaf = 0;
+          if (!api) return;
+          var state = snapshotState();
+          renderOverlays(state);
+          frameStep(api.step && api.step(), { instant: true });
+        });
       }
 
       function snapshotState() {
@@ -790,10 +976,17 @@
       function unmount() {
         window.removeEventListener('resize', onResize);
         document.removeEventListener('visibilitychange', onVisibility);
-        if (container) {
-          container.removeEventListener('wheel', onUserCamera);
+        if (motionObserver) {
+          motionObserver.disconnect();
+          motionObserver = null;
         }
         if (typeof unsubCamera === 'function') unsubCamera();
+        if (calloutRaf) cancelAnimationFrame(calloutRaf);
+        if (resizeRaf) cancelAnimationFrame(resizeRaf);
+        calloutRaf = 0;
+        resizeRaf = 0;
+        frameGeneration += 1;
+        lastStepId = null;
         stopPulses();
         if (drawer && drawer.parentNode) drawer.parentNode.removeChild(drawer);
         if (host && host.parentNode) host.parentNode.removeChild(host);
