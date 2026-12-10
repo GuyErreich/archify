@@ -20825,6 +20825,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var pulseOwnerToken = 0;
       var unsubCamera = null;
       var motionObserver = null;
+      var lastMotionState = null;
       var cameraSettled = true;
       var frameGeneration = 0;
       var calloutRaf = 0;
@@ -21719,6 +21720,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           unsubCamera = Archify.view.onFrame(onCameraFrame);
         }
         document.addEventListener(&#39;visibilitychange&#39;, onVisibility);
+        lastMotionState = document.documentElement.getAttribute(&#39;data-motion&#39;);
         if (typeof MutationObserver !== &#39;undefined&#39;) {
           motionObserver = new MutationObserver(onMotionChange);
           motionObserver.observe(document.documentElement, { attributes: true, attributeFilter: [&#39;data-motion&#39;] });
@@ -21728,9 +21730,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
 
       function onMotionChange() {
+        var next = document.documentElement.getAttribute(&#39;data-motion&#39;);
+        if (next === lastMotionState) return;
+        lastMotionState = next;
         var step = api &amp;&amp; typeof api.step === &#39;function&#39; ? api.step() : null;
-        if (motionLive() &amp;&amp; step) startPulses(step);
-        else stopPulses();
+        if (motionLive() &amp;&amp; step &amp;&amp; !pulseRaf) startPulses(step);
+        else if (!motionLive()) stopPulses();
       }
 
       function onVisibility() {
@@ -21772,6 +21777,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         resizeRaf = 0;
         frameGeneration += 1;
         lastStepId = null;
+        lastMotionState = null;
         stopPulses();
         if (drawer &amp;&amp; drawer.parentNode) drawer.parentNode.removeChild(drawer);
         if (host &amp;&amp; host.parentNode) host.parentNode.removeChild(host);
@@ -42225,6 +42231,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var pulseOwnerToken = 0;
       var unsubCamera = null;
       var motionObserver = null;
+      var lastMotionState = null;
       var cameraSettled = true;
       var frameGeneration = 0;
       var calloutRaf = 0;
@@ -43119,6 +43126,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           unsubCamera = Archify.view.onFrame(onCameraFrame);
         }
         document.addEventListener(&#39;visibilitychange&#39;, onVisibility);
+        lastMotionState = document.documentElement.getAttribute(&#39;data-motion&#39;);
         if (typeof MutationObserver !== &#39;undefined&#39;) {
           motionObserver = new MutationObserver(onMotionChange);
           motionObserver.observe(document.documentElement, { attributes: true, attributeFilter: [&#39;data-motion&#39;] });
@@ -43128,9 +43136,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
 
       function onMotionChange() {
+        var next = document.documentElement.getAttribute(&#39;data-motion&#39;);
+        if (next === lastMotionState) return;
+        lastMotionState = next;
         var step = api &amp;&amp; typeof api.step === &#39;function&#39; ? api.step() : null;
-        if (motionLive() &amp;&amp; step) startPulses(step);
-        else stopPulses();
+        if (motionLive() &amp;&amp; step &amp;&amp; !pulseRaf) startPulses(step);
+        else if (!motionLive()) stopPulses();
       }
 
       function onVisibility() {
@@ -43172,6 +43183,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         resizeRaf = 0;
         frameGeneration += 1;
         lastStepId = null;
+        lastMotionState = null;
         stopPulses();
         if (drawer &amp;&amp; drawer.parentNode) drawer.parentNode.removeChild(drawer);
         if (host &amp;&amp; host.parentNode) host.parentNode.removeChild(host);
