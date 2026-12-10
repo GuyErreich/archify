@@ -1995,6 +1995,7 @@
 
       function syncFocusFromHash() {
         try {
+          if (html.getAttribute('data-story-layout') || html.getAttribute('data-story-active') === 'true') return;
           var params = new URLSearchParams(location.hash.replace(/^#/, ''));
           var relation = params.get('relation');
           var initial = params.get('focus');

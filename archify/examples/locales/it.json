@@ -488,5 +488,19 @@
   "viewer.feedback.star": "Lascia una Star",
   "viewer.feedback.starLabel": "Lascia una stella ad Archify su GitHub",
   "viewer.feedback.starTitle": "Supporta Archify su GitHub",
-  "viewer.feedback.starBody": "Ogni stella ci aiuta a continuare a migliorarlo in open source."
+  "viewer.feedback.starBody": "Ogni stella ci aiuta a continuare a migliorarlo in open source.",
+  "viewer.story.prev": "← Precedente",
+  "viewer.story.steps": "Passi della storia",
+  "viewer.story.stepsToggle": "Passi",
+  "viewer.story.info": "Spiegazione della storia",
+  "viewer.story.details": "Dettagli · fonti, relazioni →",
+  "viewer.story.esc": "Esc",
+  "viewer.story.captionIndex": "Passo {current} / {total}",
+  "viewer.story.stepBadge": "Passo {n}",
+  "viewer.story.hint": "← → passo · 1–9 salto · Home / End · Invio apre il nodo · Esc chiude",
+  "viewer.story.hintShort": "← → passo · 1–9 salto · Esc chiude",
+  "viewer.story.allSteps": "← Tutti i passi",
+  "viewer.story.notInStep": "Non in questo passo",
+  "viewer.story.nextStep": "Successivo →",
+  "viewer.story.backToExplanation": "← Spiega"
 }

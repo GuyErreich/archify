@@ -540,5 +540,19 @@
   "viewer.passport.back": "กลับไปยังไดอะแกรมหลัก",
   "viewer.passport.back.aria": "กลับไปยังไดอะแกรมหลัก",
   "viewer.nav.back": "กลับ",
-  "viewer.nav.back.title": "กลับไปยังไดอะแกรมหลัก"
+  "viewer.nav.back.title": "กลับไปยังไดอะแกรมหลัก",
+  "viewer.story.prev": "← ก่อนหน้า",
+  "viewer.story.steps": "ขั้นตอนเรื่องราว",
+  "viewer.story.stepsToggle": "ขั้นตอน",
+  "viewer.story.info": "คำอธิบายเรื่องราว",
+  "viewer.story.details": "รายละเอียด · แหล่งที่มา ความสัมพันธ์ →",
+  "viewer.story.esc": "Esc",
+  "viewer.story.captionIndex": "ขั้นตอน {current} / {total}",
+  "viewer.story.stepBadge": "ขั้นตอน {n}",
+  "viewer.story.hint": "← → ขั้นตอน · 1–9 กระโดด · Home / End · Enter เปิดโหนด · Esc ปิด",
+  "viewer.story.hintShort": "← → ขั้นตอน · 1–9 กระโดด · Esc ปิด",
+  "viewer.story.allSteps": "← ทุกขั้นตอน",
+  "viewer.story.notInStep": "ไม่อยู่ในขั้นตอนนี้",
+  "viewer.story.nextStep": "ถัดไป →",
+  "viewer.story.backToExplanation": "← อธิบาย"
 }

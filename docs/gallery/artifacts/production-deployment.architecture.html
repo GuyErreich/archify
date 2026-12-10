@@ -567,6 +567,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     html[data-embed="true"] .diagram-nav,
     html[data-embed="true"] .overview-map,
     html[data-embed="true"] .focus-chip,
+    html[data-embed="true"] .story-chrome,
+    html[data-embed="true"] .story-popover,
+    html[data-embed="true"] .story-drawer,
     html[data-embed="true"] .route-probe,
     html[data-embed="true"] .semantic-lens,
     html[data-embed="true"] .diagram-guide,
@@ -6138,6 +6141,534 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       .focus-chip[data-explaining="true"] { overflow: hidden; }
     }
+    /* Interactive story chrome. Tokens follow 01-theme.css; step-hidden
+       nodes stay invisible even while Passport selection is active. */
+    html[data-story-active] #guided-views,
+    html[data-embed="true"] .story-chrome,
+    html[data-embed="true"] .story-popover,
+    html[data-embed="true"] .story-drawer { display: none !important; }
+    html[data-story-layout="rail"] .focus-chip { display: none !important; }
+
+    .story-chrome,
+    .story-popover,
+    .story-drawer,
+    .story-dock,
+    .story-rail {
+      color: var(--toolbar-text);
+      font-size: 0.75rem;
+    }
+    .story-step-caption {
+      position: absolute;
+      left: 1rem;
+      top: 1rem;
+      z-index: 8;
+      min-width: 9rem;
+      padding: 0.55rem 0.75rem;
+      border: 1px solid color-mix(in srgb, var(--toolbar-border) 80%, transparent);
+      border-radius: 0.7rem;
+      background: color-mix(in srgb, var(--toolbar-menu-bg) 88%, transparent);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(14px);
+      pointer-events: none;
+    }
+    .story-step-caption-index {
+      display: block;
+      color: var(--frontend-stroke);
+      font-size: 0.5rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .story-step-caption-title {
+      display: block;
+      margin-top: 0.15rem;
+      color: var(--text);
+      font-size: 0.78rem;
+    }
+
+    .story-nav-btn,
+    .story-dock-btn,
+    .story-step-segment,
+    .story-rail-item,
+    .story-rail-back,
+    .story-info-details,
+    .story-info-back,
+    .story-dock-steps,
+    .story-dock-item {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      border: 1px solid color-mix(in srgb, var(--toolbar-border) 85%, transparent);
+      border-radius: 0.45rem;
+      background: color-mix(in srgb, var(--panel) 72%, transparent);
+    }
+    .story-nav-btn,
+    .story-dock-btn {
+      min-height: 1.8rem;
+      padding: 0.2rem 0.7rem;
+    }
+    .story-nav-btn:disabled,
+    .story-dock-btn:disabled { opacity: 0.38; cursor: default; }
+    .story-nav-next,
+    .story-dock-next {
+      border-color: color-mix(in srgb, var(--frontend-stroke) 55%, var(--toolbar-border));
+      background: color-mix(in srgb, var(--frontend-stroke) 86%, var(--panel));
+      color: var(--bg);
+      font-weight: 650;
+    }
+    .story-nav-btn:focus-visible,
+    .story-dock-btn:focus-visible,
+    .story-step-segment:focus-visible,
+    .story-rail-item:focus-visible,
+    .story-info-details:focus-visible,
+    .story-info-back:focus-visible,
+    .story-info-esc:focus-visible {
+      outline: 2px solid var(--frontend-stroke);
+      outline-offset: 1px;
+    }
+
+    /* Layout A keeps the stepper bar inside a 1440×900 fold: the page is a
+       100dvh flex column, the canvas shrinks, and the drawer opens above the
+       docked bar instead of pushing it off-screen. */
+    html[data-story-layout="stepper"]:not([data-embed="true"]) body {
+      height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .container {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      width: 100%;
+      height: calc(100dvh - var(--archify-page-top) - 2rem);
+      max-height: calc(100dvh - var(--archify-page-top) - 2rem);
+      min-height: 0;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .header {
+      flex: none;
+      margin-bottom: 0;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .diagram-container {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      overflow: hidden;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .diagram-container > svg {
+      flex: 1 1 auto;
+      height: 100%;
+      width: 100%;
+      min-height: 0;
+      min-width: 0;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .story-stepper-host {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      margin-top: 0;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .story-drawer:not([hidden]) {
+      flex: 0 1 auto;
+      max-height: min(28vh, 14rem);
+      overflow: auto;
+      margin-bottom: 0.5rem;
+    }
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .reader-rail,
+    html[data-story-layout="stepper"]:not([data-embed="true"]) .rail-reveal {
+      display: none;
+    }
+
+    .story-stepper-host { margin-top: 0.65rem; }
+    .story-stepper {
+      padding: 0.7rem 1rem 0.45rem;
+      border: 1px solid color-mix(in srgb, var(--toolbar-border) 80%, transparent);
+      border-radius: 0.75rem;
+      background: color-mix(in srgb, var(--toolbar-menu-bg) 82%, transparent);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+    }
+    .story-stepper-row {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+    .story-step-count {
+      min-width: 3.2rem;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      font-weight: 650;
+      text-align: center;
+    }
+    .story-step-segments {
+      display: flex;
+      flex: 1 1 auto;
+      min-width: 0;
+      gap: 0.35rem;
+      overflow: auto;
+    }
+    .story-step-segment {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-width: 0;
+      padding: 0.28rem 0.55rem;
+      white-space: nowrap;
+    }
+    .story-step-segment[data-story-active-step] {
+      border-color: color-mix(in srgb, var(--frontend-stroke) 70%, var(--toolbar-border));
+      background: color-mix(in srgb, var(--frontend-stroke) 14%, var(--panel));
+      color: var(--text);
+    }
+    .story-step-segment-n {
+      color: var(--frontend-stroke);
+      font-size: 0.62rem;
+      font-weight: 800;
+    }
+    .story-step-segment-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .story-stepper-hint {
+      margin-top: 0.35rem;
+      color: var(--text-faint);
+      font-size: 0.58rem;
+      letter-spacing: 0.02em;
+    }
+
+    .story-drawer,
+    .story-popover,
+    .story-rail {
+      border: 1px solid color-mix(in srgb, var(--frontend-stroke) 28%, var(--toolbar-border));
+      border-radius: 0.85rem;
+      background: color-mix(in srgb, var(--toolbar-menu-bg) 92%, transparent);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+      backdrop-filter: blur(16px);
+    }
+    .story-drawer {
+      margin-bottom: 0.65rem;
+      padding: 0.9rem 1rem;
+    }
+    .story-drawer[hidden],
+    .story-popover[hidden],
+    .story-rail-drill[hidden],
+    .story-rail-list[hidden],
+    .story-dock-menu[hidden] { display: none; }
+    .story-sheet-handle {
+      display: none;
+      width: 2.4rem;
+      height: 0.28rem;
+      margin: 0 auto 0.7rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--text) 28%, transparent);
+    }
+
+    .story-info-card { display: grid; gap: 0.45rem; min-width: 0; }
+    .story-info-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .story-info-eyebrow {
+      color: var(--frontend-stroke);
+      font-size: 0.5rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .story-info-esc {
+      border: 0;
+      background: none;
+      color: var(--text-faint);
+      font: inherit;
+      font-size: 0.62rem;
+      cursor: pointer;
+    }
+    .story-info-title { color: var(--text); font-size: 0.95rem; }
+    .story-info-out-of-step {
+      display: inline-flex;
+      width: max-content;
+      padding: 0.08rem 0.45rem;
+      border: 1px solid color-mix(in srgb, var(--text-faint) 55%, var(--toolbar-border));
+      border-radius: 999px;
+      color: var(--text-faint);
+      font-size: 0.52rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .story-info-body p,
+    .story-info-summary,
+    .story-info-note p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .story-info-note {
+      padding: 0.55rem 0.7rem;
+      border: 1px solid color-mix(in srgb, var(--frontend-stroke) 45%, var(--toolbar-border));
+      border-radius: 0.55rem;
+      background: color-mix(in srgb, var(--frontend-stroke) 10%, transparent);
+    }
+    .story-info-note-step {
+      display: inline-block;
+      margin-right: 0.4rem;
+      padding: 0.05rem 0.4rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--frontend-stroke) 82%, var(--panel));
+      color: var(--bg);
+      font-size: 0.55rem;
+      font-weight: 800;
+    }
+    .story-info-details,
+    .story-info-back {
+      width: 100%;
+      min-height: 2.2rem;
+      color: var(--frontend-stroke);
+      text-align: center;
+    }
+    .story-info-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.28rem;
+    }
+    .story-info-meta span {
+      padding: 0.12rem 0.4rem;
+      border: 1px solid var(--toolbar-border);
+      border-radius: 999px;
+      color: var(--text-faint);
+      font-size: 0.55rem;
+    }
+    .story-info-meta [data-story-meta="kind"] {
+      border-color: color-mix(in srgb, var(--frontend-stroke) 50%, var(--toolbar-border));
+      color: var(--frontend-stroke);
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .story-info-section-label {
+      display: block;
+      margin-bottom: 0.25rem;
+      color: var(--text-faint);
+      font-size: 0.55rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .story-info-relations,
+    .story-info-sources { margin: 0; padding-left: 1rem; color: var(--text-muted); }
+    .story-info-relations small { margin-left: 0.35rem; color: var(--text-faint); }
+
+    .story-popover {
+      position: absolute;
+      z-index: 18;
+      width: min(21.5rem, calc(100% - 1.5rem));
+      padding: 0.8rem 0.85rem;
+    }
+    .story-dock {
+      position: absolute;
+      left: 50%;
+      bottom: calc(0.85rem + var(--archify-nav-reserve, 0px));
+      z-index: 22;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.4rem 0.55rem;
+      border: 1px solid color-mix(in srgb, var(--toolbar-border) 80%, transparent);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--toolbar-menu-bg) 90%, transparent);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+      transform: translateX(-50%);
+    }
+    .story-dock-rule {
+      width: 1px;
+      height: 1.1rem;
+      background: var(--toolbar-border);
+    }
+    .story-dock-steps {
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+    }
+    .story-dock-menu {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 0.4rem);
+      min-width: 14rem;
+      padding: 0.35rem;
+      border: 1px solid var(--toolbar-border);
+      border-radius: 0.65rem;
+      background: var(--toolbar-menu-bg);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    }
+    .story-dock-item {
+      display: block;
+      width: 100%;
+      padding: 0.4rem 0.55rem;
+      text-align: left;
+    }
+
+    html[data-story-layout="rail"] .container {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) min(23rem, 34vw);
+      gap: 0.85rem 1rem;
+    }
+    html[data-story-layout="rail"] .header { grid-column: 1 / -1; }
+    html[data-story-layout="rail"] .diagram-container { min-width: 0; }
+    html[data-story-layout="rail"] .reader-rail { display: none; }
+    .story-rail {
+      display: flex;
+      flex-direction: column;
+      min-height: 22rem;
+      padding: 0.9rem 0.95rem 0.7rem;
+    }
+    .story-rail-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    .story-rail-back {
+      border: 0;
+      background: none;
+      color: var(--frontend-stroke);
+      padding: 0;
+    }
+    .story-rail-index { color: var(--text-faint); font-size: 0.62rem; }
+    .story-rail-list { display: grid; gap: 0.4rem; flex: 1 1 auto; align-content: start; }
+    .story-rail-list[hidden],
+    .story-rail[data-story-rail-mode="drill"] .story-rail-list { display: none; }
+    .story-rail-item {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.55rem;
+      padding: 0.55rem 0.6rem;
+      text-align: left;
+    }
+    .story-rail-item[data-story-active-step] {
+      border-color: color-mix(in srgb, var(--frontend-stroke) 70%, var(--toolbar-border));
+      background: color-mix(in srgb, var(--frontend-stroke) 12%, var(--panel));
+    }
+    .story-rail-item small {
+      display: block;
+      margin-top: 0.15rem;
+      color: var(--text-faint);
+      font-size: 0.62rem;
+    }
+    .story-rail-drill { flex: 1 1 auto; min-height: 0; overflow: auto; }
+    .story-rail-footer { margin-top: auto; padding-top: 0.7rem; }
+    .story-rail-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    svg [data-story-highlight] {
+      filter: drop-shadow(0 0 10px var(--frontend-stroke));
+    }
+    .story-step-badge { pointer-events: none; }
+    .story-step-badge rect {
+      fill: color-mix(in srgb, var(--frontend-stroke) 88%, #022c22);
+      stroke: none;
+    }
+    .story-step-badge text {
+      fill: var(--bg);
+      font-size: 8px;
+      font-weight: 800;
+    }
+    svg[data-focus-active] .story-step-badge,
+    svg[data-step-focus-active] .story-step-badge { opacity: 1; }
+    svg[data-story-trace] { filter: drop-shadow(0 0 4px var(--frontend-stroke)); }
+
+    html[data-story-active] svg[data-step-focus-active] [data-step-focus-hidden],
+    html[data-story-active] svg[data-step-focus-active][data-focus-active] [data-step-focus-hidden] {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (max-width: 1440px) {
+      html[data-story-layout="rail"] .container { grid-template-columns: minmax(0, 1fr) min(20rem, 30vw); }
+      .story-step-segment-title { max-width: 9.5rem; }
+    }
+
+    @media (max-width: 768px) {
+      .story-step-segment-title { display: none; }
+      html[data-story-layout="rail"] .container { grid-template-columns: 1fr; }
+      html[data-story-layout="rail"] .story-rail { min-height: 0; }
+    }
+
+    @media (max-width: 720px) {
+      html[data-story-layout="stepper"]:not([data-embed="true"]) .container {
+        padding-bottom: 4.4rem;
+      }
+      html[data-story-layout="stepper"]:not([data-embed="true"]) .story-stepper-host {
+        height: 0;
+        margin: 0;
+        overflow: visible;
+      }
+      .story-step-caption { left: 0.5rem; top: 0.5rem; }
+      .story-drawer[data-story-sheet],
+      .story-popover[data-story-sheet],
+      .story-rail[data-story-sheet] {
+        position: fixed;
+        left: 0.4rem;
+        right: 0.4rem;
+        bottom: 4.6rem;
+        z-index: 40;
+        max-height: min(52vh, 28rem);
+        overflow: auto;
+        padding-top: 0.7rem;
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+      }
+      .story-drawer[data-story-sheet] .story-sheet-handle,
+      .story-popover[data-story-sheet] .story-sheet-handle,
+      .story-rail[data-story-sheet] .story-sheet-handle { display: block; }
+      .story-stepper,
+      .story-dock {
+        position: fixed;
+        left: 0.4rem;
+        right: 0.4rem;
+        bottom: 0.4rem;
+        z-index: 41;
+        transform: none;
+        border-radius: 0.85rem;
+        /* --panel is translucent in dark; --toolbar-menu-bg is the opaque chrome fill. */
+        background: var(--toolbar-menu-bg);
+        backdrop-filter: none;
+      }
+      .story-dock { justify-content: center; }
+      .story-stepper-hint { display: none; }
+    }
+
+    @media (max-width: 390px) {
+      .story-nav-btn { padding-inline: 0.55rem; }
+      .story-info-title { font-size: 0.88rem; }
+    }
+
+    @media (max-width: 320px) {
+      .story-step-caption { min-width: 0; max-width: calc(100% - 1rem); }
+      .story-nav-btn { min-height: 1.7rem; padding-inline: 0.4rem; font-size: 0.68rem; }
+      .story-info-title { font-size: 0.82rem; }
+      .story-stepper-row { flex-wrap: wrap; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .story-drawer,
+      .story-popover,
+      .story-rail,
+      .story-dock,
+      .story-step-badge { transition: none; }
+    }
+
+    html[data-preset="blueprint"] .story-drawer,
+    html[data-preset="blueprint"] .story-popover,
+    html[data-preset="blueprint"] .story-rail,
+    html[data-preset="blueprint"] .story-stepper,
+    html[data-preset="blueprint"] .story-step-caption { border-radius: 0.2rem; }
   </style>
 <script type="application/json" id="archify-software-notices">"NOTICE\nArchify\nCopyright (c) 2026 tt-a1i (Archify)\nCopyright (c) 2025 Cocoon AI\n\nArchify is distributed under the Apache License, Version 2.0 (LICENSE),\nexcept where a file, package manifest, or third-party notice specifies otherwise.\nThe separately versioned DeepSeek Harness adapter remains MIT; its bundled\nSkill retains the license of the immutable source selected in release.json.\n\nCode and contributions received under the MIT License through pre-transition\ncommit 82c7e0f089a02a4d514714adf37dc2061682da5f remain available under their\noriginal terms. Previously published releases keep their existing licenses. The complete historical MIT\ncopyright and permission notice is preserved in LICENSE-MIT. This transition\ndoes not revoke existing MIT grants or assert a new patent grant on behalf\nof historical contributors.\n\nArchify originated from Cocoon-AI/architecture-diagram-generator:\nhttps://github.com/Cocoon-AI/architecture-diagram-generator\n\nThird-party components retain their own licenses; see THIRD_PARTY_NOTICES.md\nand the license files beside those components. Names and logos do not imply\nofficial endorsement, and the software license grants no general trademark\npermission.\n\nThese software licenses cover Archify's embedded runtime and templates, not\nownership of a user's authored content, business data, or source repository.\n\nLICENSE\n\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright [yyyy] [name of copyright owner]\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n\nLICENSE-MIT\nMIT License\n\nCopyright (c) 2026 tt-a1i (Archify)\nCopyright (c) 2025 Cocoon AI\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n\nTHIRD_PARTY_NOTICES.md\n# Third-party notices\n\nArchify includes optional vector data for third-party brand marks. These marks\nare provided only to identify technologies and services in user-authored\ndiagrams. Their inclusion does not imply sponsorship, endorsement, partnership,\nor affiliation with Archify.\n\nArchify's license and historical MIT grants are described in LICENSE, NOTICE,\nand LICENSE-MIT. The software license does not\nreplace the copyright licenses, trademark policies, or brand guidelines that\napply to third-party marks. Users are responsible for confirming that their\nparticular use is permitted.\n\n## Simple Icons\n\nMost of the built-in vector paths and their metadata were generated from\n[Simple Icons 16.28.0](https://github.com/simple-icons/simple-icons/tree/16.28.0).\nSimple Icons makes its collection work available under\n[CC0 1.0 Universal](https://github.com/simple-icons/simple-icons/blob/16.28.0/LICENSE.md).\n\nAs Simple Icons explains in its\n[disclaimer](https://github.com/simple-icons/simple-icons/blob/16.28.0/DISCLAIMER.md),\nCC0 for the collection does not mean that every underlying icon is CC0. License\nand brand-guideline metadata may be incomplete or change over time. The absence\nof an individual license entry is not a grant of permission.\n\nArchify embeds the selected icons as vector-path data and may render them in a\nuser-selected color. The following individual licenses were recorded in the\npinned Simple Icons 16.28.0 metadata:\n\n| Mark | Recorded source | Recorded license | Archify treatment |\n|---|---|---|---|\n| Angular | [Angular press kit](https://angular.dev/press-kit) | [`CC-BY-4.0`](https://creativecommons.org/licenses/by/4.0/) | Embedded as vector-path data; color may be changed by the authored diagram. |\n| Apache Airflow | [Apache logos](https://apache.org/logos) | [`Apache-2.0`](https://www.apache.org/licenses/LICENSE-2.0) | Embedded as vector-path data; Apache trademarks remain subject to the [ASF trademark policy](https://www.apache.org/foundation/marks/). |\n| Apache Kafka | [Apache logos](https://apache.org/logos) | [`Apache-2.0`](https://www.apache.org/licenses/LICENSE-2.0) | Embedded as vector-path data; Apache trademarks remain subject to the [ASF trademark policy](https://www.apache.org/foundation/marks/). |\n| .NET | [.NET brand repository](https://github.com/dotnet/brand/blob/c7d0f51b8ec59531332d05fb27a5b758a7a3d689/logo/dotnet-logo.svg) | [`CC0-1.0`](https://creativecommons.org/publicdomain/zero/1.0/) | Embedded as vector-path data; color may be changed by the authored diagram. |\n| JavaScript | [JS community logo](https://github.com/voodootikigod/logo.js/blob/1544bdeed6d618a6cfe4f0650d04ab8d9cfa76d9/js.svg) | [`MIT`](https://github.com/voodootikigod/logo.js/blob/1544bdeed6d618a6cfe4f0650d04ab8d9cfa76d9/LICENSE) | Embedded as vector-path data; color may be changed by the authored diagram. |\n| Jenkins | [Jenkins artwork source](https://get.jenkins.io/art/) | [`CC-BY-SA-3.0`](https://creativecommons.org/licenses/by-sa/3.0/) | Embedded as vector-path data; color may be changed by the authored diagram. Jenkins retains its trademark rights. |\n| Rust | [Rust project](https://www.rust-lang.org) | [`CC-BY-SA-4.0`](https://creativecommons.org/licenses/by-sa/4.0/) | Embedded as vector-path data; color may be changed by the authored diagram. See the [Rust media guide](https://www.rust-lang.org/policies/media-guide). |\n| Vue.js | [Vue logo source](https://github.com/vuejs/art/blob/a1c78b74569b70a25300925b4eacfefcc143b8f6/logo.svg) | [`CC-BY-NC-SA-4.0`](https://creativecommons.org/licenses/by-nc-sa/4.0/) | Embedded as vector-path data; color may be changed by the authored diagram. The non-commercial and share-alike conditions remain applicable; see the [Vue artwork terms](https://github.com/vuejs/art/blob/a1c78b74569b70a25300925b4eacfefcc143b8f6/README.md). |\n\nThe source, guideline, and known license fields for every packaged mark are\npreserved in `renderers/shared/generated-brand-marks.mjs`.\n\n## OpenAI mark\n\nThe OpenAI vector path is recorded from the\n[OpenAI brand guidelines](https://openai.com/brand/), not from Simple Icons.\nUse remains subject to those current guidelines and any applicable trademark\nrights. Its inclusion does not state or imply endorsement by OpenAI.\n\n## JetBrains Mono\n\nDelivered Archify viewer artifacts embed the JetBrains Mono variable font\nsubsets served by Google Fonts. For characters covered by these subsets, font\nselection does not depend on a network request or a locally installed copy.\nUncovered characters (including CJK) still use the system fallback stack;\nbrowser and operating-system rasterization can differ.\nJetBrains Mono is maintained at\n[github.com/JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono)\nand is distributed under the SIL Open Font License 1.1. The complete license\ntext is preserved in `assets/JetBrainsMono-OFL.txt` in the packaged Skill and\nin the font CSS carried by standalone HTML and SVG exports.\n\n## Pele\n\nThe explainer renders Mermaid chart fences with an unmodified subset of\n[Pele 1.3.0](https://github.com/obsidianmd/pele), copyright (c) 2026 kepano,\ndistributed under the MIT License. The subset and its license text are in\n`explainer/vendor/pele/` in the packaged Skill. Charts are rendered to static\nSVG when a page is built; delivered pages contain no Pele code.\n\n## No additional rights granted\n\nBrand names, logos, and trademarks remain the property of their respective\nowners. This notice records provenance and known terms; it does not grant rights\nthat Archify does not hold, and it does not state that every packaged mark has\nbeen cleared for every commercial, promotional, or redistributive use.\n\n## Story HTML parser\n\nThe Node story scanner and builder include parse5 7.3.0 (MIT) and entities\n6.0.1 (BSD-2-Clause), bundled into `story/vendor/html-parser.mjs`. The parser is\nnot embedded in generated HTML. Pinned sources, rebuild instructions and the\ncomplete licenses are in `story/vendor/`.\n\n## Code Analysis external diagnostics\n\nThe Code Analysis module includes the unmodified\n[OASIS SARIF 2.1.0 schema](https://github.com/oasis-tcs/sarif-spec/blob/1742a253eb654bf8a4ed7c60eaef7412b2c23553/sarif-2.1/schema/sarif-schema-2.1.0.json)\nfrom revision `1742a253`. Its repository content is governed by the\n[OASIS license terms and policies](https://github.com/oasis-tcs/sarif-spec/blob/1742a253eb654bf8a4ed7c60eaef7412b2c23553/LICENSE.md),\nincluding RF on RAND Terms Mode. The original terms are preserved in\n`modules/code-analysis/import/vendor/OASIS-LICENSE.md` in the packaged Skill.\n\nThe line-context fingerprint algorithm is adapted from\n[github/codeql-action](https://github.com/github/codeql-action/blob/592d162ba3b2f5a3411d2cbf01df9f82c492f269/src/fingerprints.ts),\nrevision `592d162b`, copyright (c) 2020 GitHub, under the MIT License.\nThe complete license is preserved in\n`modules/code-analysis/import/vendor/CODEQL-LICENSE.txt` in the packaged Skill.\n\n## Code Analysis Atlas 3D\n\nThe Atlas 3D view includes the unmodified minified build of\n[three.js](https://github.com/mrdoob/three.js) r128 (`three@0.128.0` on npm,\n`build/three.min.js`), copyright 2010-2021 three.js authors, under the MIT\nLicense. It is embedded in the analysis page and runs only when Atlas 3D is\nopened. The complete license is preserved in\n`modules/code-analysis/overlay/vendor/THREE-LICENSE.txt` in the packaged Skill."</script>
 </head>
@@ -6263,7 +6794,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
 
-    <script id="archify-i18n-data" type="application/json">{"locale":"en","messages":{"viewer.kind.frontend":"Frontend","viewer.kind.backend":"Backend","viewer.kind.database":"Database","viewer.kind.cloud":"Cloud","viewer.kind.security":"Security","viewer.kind.messagebus":"Message bus","viewer.kind.external":"External","viewer.kind.neutral":"Neutral","viewer.kind.node":"Node","viewer.kind.start":"Start","viewer.kind.active":"Active","viewer.kind.waiting":"Waiting","viewer.kind.decision":"Decision","viewer.kind.success":"Success","viewer.kind.failure":"Failure","viewer.toolbar.actions":"Diagram actions","viewer.diagnosis.button":"Code Analysis","viewer.diagnosis.title":"Architecture Diagnosis","viewer.diagnosis.local":"Built into Archify, runs locally","viewer.diagnosis.starMapTitle":"Radial star map","viewer.diagnosis.starMap":"Explore dependencies across files and functions in a radial star map.","viewer.diagnosis.modelTitle":"Rotatable 3D model","viewer.diagnosis.model":"Rotate a 3D model to see how modules connect.","viewer.diagnosis.countsTitle":"Issues per component","viewer.diagnosis.counts":"See issue counts on each component in this diagram, including the most crowded areas, dependency cycles, and dependencies the diagram doesn’t show.","viewer.diagnosis.findingsTitle":"Source and AI fixes","viewer.diagnosis.findings":"Open the source behind each finding and hand it to an AI as a fix task.","viewer.diagnosis.ask":"Ask your AI assistant:","viewer.diagnosis.prompt":"Use Archify to create an architecture diagram for this project and start Architecture Diagnosis.","viewer.diagnosis.copy":"Copy prompt","viewer.theme.toggle.title":"Toggle theme (T)","viewer.theme.toggle":"Toggle color theme","viewer.theme.dark":"Dark","viewer.theme.light":"Light","viewer.preset.choose.title":"Choose visual style (S cycles)","viewer.preset.choose":"Choose visual style","viewer.preset.style":"Style","viewer.preset.menu":"Visual style","viewer.preset.identity":"Visual identity","viewer.preset.cycles":"to cycle","viewer.preset.classic":"Classic","viewer.preset.classic.short":"Classic","viewer.preset.classic.hint":"Stable technical default","viewer.preset.flow":"Signal Flow","viewer.preset.flow.short":"Flow","viewer.preset.flow.hint":"Motion-forward presentation","viewer.preset.blueprint":"Blueprint","viewer.preset.blueprint.hint":"Engineering review","viewer.preset.editorial":"Editorial","viewer.preset.editorial.hint":"Publication and launch notes","viewer.preset.badge.signalFlow":"SIGNAL FLOW","viewer.preset.badge.blueprint":"BLUEPRINT / REV 01","viewer.preset.badge.editorial":"EDITORIAL / FIELD NOTE","viewer.preset.badge.editorialPlate":"ARCHIFY / PLATE 04","viewer.preset.current":"Visual style: {style}. Choose visual style","viewer.motion.live":"Live","viewer.motion.still":"Still","viewer.motion.pause":"Pause motion","viewer.motion.resume":"Resume motion","viewer.motion.reduced":"Motion paused by reduced-motion preference","viewer.motion.hidden":"Motion paused while this page is hidden","viewer.motion.yielding":"Pause motion; currently yielding to {owner}","viewer.motion.yielding.title":"Live preview enabled · yielding to {owner}","viewer.owner.route":"Route Probe","viewer.owner.lens":"Semantic Lens","viewer.owner.relationship":"Relationship Preview","viewer.owner.intent":"Intent Trace","viewer.owner.focus":"semantic focus","viewer.owner.legend":"legend preview","viewer.owner.reader":"reader interaction","viewer.present.enter":"Enter presentation stage","viewer.present.enter.title":"Presentation stage (F)","viewer.present.exit":"Exit presentation stage","viewer.present.exit.title":"Exit presentation stage (F or Escape)","viewer.present.present":"Present","viewer.present.exit.label":"Exit","viewer.export.button":"Export","viewer.export.button.title":"Export diagram (E)","viewer.export.diagram":"Export diagram","viewer.export.menu":"Export","viewer.export.subtitle":"Portable, clean outputs","viewer.export.share":"Share","viewer.export.shareCard":"Share Card","viewer.export.routeShareCard":"Route Share Card","viewer.export.reachShareCard":"Reach Share Card","viewer.export.copyDiagram":"Copy diagram","viewer.export.clipboardPng":"PNG to clipboard","viewer.export.raster":"Raster images","viewer.export.image":"Image","viewer.export.lossless":"Lossless image","viewer.export.compact":"Compact image","viewer.export.modern":"Modern image","viewer.export.vectorMotion":"Vector and motion","viewer.export.vectorMotion.heading":"Vector \u0026 motion","viewer.export.editable":"Editable vector","viewer.export.svg.auto":"SVG · Auto","viewer.export.svg.auto.hint":"Matches host theme","viewer.export.svg.light":"SVG · Light","viewer.export.svg.light.hint":"Always light","viewer.export.svg.dark":"SVG · Dark","viewer.export.svg.dark.hint":"Always dark","viewer.export.motion6s":"6s motion","viewer.export.unsupported":"Not supported by this browser","viewer.export.clipboardUnsupported":"Clipboard image write not supported by this browser","viewer.export.clipboardUnsupported.short":"Clipboard image write not supported in this browser.","viewer.export.motionUnavailable":"Motion capture unavailable in this browser","viewer.export.webmUnavailable":"WebM unavailable in this browser","viewer.export.failed":"Export failed: {message}","viewer.export.unknownVariant":"Unknown Share Card variant: {variant}","viewer.export.routeRequired":"Trace a route before exporting a Route Share Card","viewer.export.reachRequired":"Trace authored reach before exporting a Reach Share Card","viewer.export.unknown":"unknown","viewer.export.routeFailed":"Route Share Card export failed: {message}","viewer.export.reachFailed":"Reach Share Card export failed: {message}","viewer.export.copyFailed":"Copy failed: {message}","viewer.export.copiedPng":"Copied PNG to clipboard","viewer.export.downloadedRoute":"Downloaded Route Share Card","viewer.export.downloadedReach":"Downloaded Reach Share Card","viewer.export.downloadedWebm":"Downloaded WebM","viewer.export.recording":"Recording 6 seconds of motion…","viewer.export.card.routeSummary.one":"Path: {source} → {target} · {count} step","viewer.export.card.routeSummary.other":"Path: {source} → {target} · {count} steps","viewer.export.card.reachSummary":"Authored {direction} from {origin} · {nodes} · {links} · max {hops}","viewer.export.card.node.one":"{count} node","viewer.export.card.node.other":"{count} nodes","viewer.export.card.link.one":"{count} link","viewer.export.card.link.other":"{count} links","viewer.export.card.hop.one":"{count} hop","viewer.export.card.hop.other":"{count} hops","viewer.export.card.routeBadge":"ARCHIFY · ROUTE · {hops}","viewer.export.card.reachBadge":"ARCHIFY · {direction} REACH","viewer.export.direction.upstream":"Upstream","viewer.export.direction.downstream":"Downstream","viewer.export.error.canvasUnavailable":"Canvas unavailable for {label}","viewer.export.error.contextUnavailable":"2D canvas context unavailable for {label}","viewer.export.error.toBlobUnavailable":"canvas.toBlob unavailable for {label}","viewer.export.error.toBlobNull":"canvas.toBlob returned no data for {label}","viewer.export.error.variantsCombined":"Share Card variants cannot be combined","viewer.export.error.viewerState":"Share Card export could not remove temporary viewer state","viewer.export.error.routeState":"Route Card export could not preserve the resolved route safely","viewer.export.error.reachState":"Reach Card export could not preserve authored reach safely","viewer.export.error.webmRequirements":"WebM motion export requires a trace animation and browser MediaRecorder support","viewer.export.error.mediaRecorder":"MediaRecorder failed","viewer.export.error.emptyWebm":"MediaRecorder produced an empty WebM","viewer.export.error.webmBackground":"SVG background could not be loaded for WebM export","viewer.guide.title":"Explore this system","viewer.focus.selectedNodes":"{count} selected nodes","viewer.guide.eyebrow":"Diagram guide","viewer.guide.close":"Close diagram guide","viewer.guide.inspecting":"Inspecting compiled semantics","viewer.guide.actions":"Diagram exploration actions","viewer.guide.find":"Find any node","viewer.guide.find.hint":"Search labels, responsibilities, kinds, and stable IDs.","viewer.guide.route":"Trace a route","viewer.guide.route.aria":"Trace a directed route","viewer.guide.route.hint":"Ask how two semantic nodes connect in authored direction.","viewer.guide.map":"See the whole system","viewer.guide.map.hint":"Open Semantic Radar with a live viewport and stable nodes.","viewer.guide.lens":"Compare semantic kinds","viewer.guide.lens.hint":"Count roles, reveal their traffic, and compare direct authored links.","viewer.guide.present":"Enter Presentation Stage","viewer.guide.present.hint":"Give the live diagram the viewport without changing export.","viewer.guide.shortcuts":"Additional keyboard shortcuts","viewer.guide.shortcut.export":"Export","viewer.guide.shortcut.theme":"Theme","viewer.guide.shortcut.style":"Style","viewer.guide.shortcut.reset":"Reset","viewer.guide.shortcut.zoomIn":"Zoom in","viewer.guide.shortcut.zoomOut":"Zoom out","viewer.guide.shortcut.close":"Close","viewer.guide.credit":"Find Archify useful? A star on GitHub helps","viewer.guide.star":"Star","viewer.feedback.label":"Feedback and support","viewer.feedback.tagline":"Turn anything you want to understand, plan, or share into an interactive visual.","viewer.feedback.trigger":"Feedback","viewer.feedback.issue":"Open an issue","viewer.feedback.issueHint":"Bug report or suggestion","viewer.feedback.email":"Send email","viewer.feedback.copyEmail":"Copy email address","viewer.feedback.starPrompt":"If Archify helped you","viewer.feedback.star":"Star","viewer.feedback.starLabel":"Star Archify on GitHub","viewer.feedback.starTitle":"Support Archify on GitHub","viewer.feedback.starBody":"Every star helps us keep building and sharing it openly.","viewer.guide.facts":"{nodes} · {relationships}","viewer.guide.fact.node.one":"{count} semantic node","viewer.guide.fact.node.other":"{count} semantic nodes","viewer.guide.fact.relationship.one":"{count} relationship","viewer.guide.fact.relationship.other":"{count} relationships","viewer.guide.open":"Open diagram guide","viewer.finder.title":"Find a node","viewer.finder.close":"Close node finder","viewer.finder.placeholder":"Search labels or IDs","viewer.finder.search":"Search diagram nodes","viewer.finder.results":"Diagram nodes","viewer.finder.empty":"No matching nodes","viewer.finder.result.focus":"Focus {label}","viewer.finder.result.routeStart":"Choose {label} as route start","viewer.finder.result.routeTarget":"Choose {label} as route destination, {links}","viewer.finder.status.empty":"No matching nodes","viewer.finder.status.count.one":"{count} matching node","viewer.finder.status.count.other":"{count} matching nodes","viewer.finder.noun.nodes":"nodes","viewer.finder.link.one":"{count} link","viewer.finder.link.other":"{count} links","viewer.finder.result.focus.one":"Focus {label}, {count} related connection","viewer.finder.result.focus.other":"Focus {label}, {count} related connections","viewer.finder.status.filtered":"{visible} of {available} {noun}","viewer.finder.status.all":"{available} {noun}","viewer.passport.eyebrow":"Semantic passport","viewer.passport.metadata":"Node metadata","viewer.passport.evidence":"Verified source evidence","viewer.passport.verified":"Verified source","viewer.passport.verificationScope":"Verified against local Git at the pinned revision. Remote access has not been checked.","viewer.passport.payload":"Payload","viewer.passport.payload.role.request":"Request","viewer.passport.payload.role.response":"Response","viewer.passport.payload.role.flow":"Flow","viewer.passport.payload.diff":"{added} added · {removed} removed · {modified} changed · {unchanged} unchanged","viewer.passport.payload.unchanged":"{count} unchanged fields","viewer.passport.payload.sample":"Sample payload (read-only)","viewer.passport.payload.after":"Payload after this change (read-only)","viewer.passport.payload.before":"Payload before this change (read-only)","viewer.passport.payload.field.added":"Added {path}: {after}","viewer.passport.payload.field.removed":"Removed {path}: {before}","viewer.passport.payload.field.modified":"Changed {path}: {before} → {after}","viewer.passport.payload.field.unchanged":"{path}: {after}","viewer.passport.reach":"Authored reach","viewer.passport.reach.trace":"Trace authored reachability","viewer.passport.upstream":"Upstream","viewer.passport.downstream":"Downstream","viewer.passport.upstream.trace":"Trace upstream authored reachability","viewer.passport.downstream.trace":"Trace downstream authored reachability","viewer.passport.close":"Close semantic passport","viewer.passport.move":"Move semantic passport. Drag, use arrow keys, or press Home to reset.","viewer.passport.copy":"Copy link","viewer.passport.copy.focus":"Copy link to focused node","viewer.passport.relations":"Relations","viewer.passport.relations.show":"Show connected relationships","viewer.passport.relations.hide":"Hide connected relationships","viewer.passport.relations.list":"Connected relationships","viewer.passport.copyRelation":"Copy relation","viewer.passport.copyNode":"Copy node","viewer.passport.copyPinned":"Copy link to pinned relationship","viewer.passport.copySource":"Copy link to source node","viewer.passport.copy.focused.success":"Focused node link copied","viewer.passport.copy.pinned.success":"Pinned relationship link copied","viewer.passport.copy.focused.failed":"Could not copy focused node link","viewer.passport.copy.pinned.failed":"Could not copy pinned relationship link","viewer.passport.relationship.none":"No connected relationships","viewer.passport.relationship.count.one":"{count} relation","viewer.passport.relationship.count.other":"{count} relations","viewer.passport.relationship.show.one":"Show {count} connected relationship","viewer.passport.relationship.show.other":"Show {count} connected relationships","viewer.passport.relationship.summary":"{out} outgoing · {in} incoming{loops}","viewer.passport.relationship.loops":" · {count} loop","viewer.passport.relationship.explorer":"Direct relationship explorer","viewer.passport.relationship.help":"Use arrow keys to explore relationships. Press Enter or Space to pin details; Escape clears.","viewer.passport.relationship.loopsBack":"loops back","viewer.passport.relationship.connectsTo":"connects to","viewer.passport.relationship.connectsFrom":"connects from","viewer.passport.relationship.pinned":"Pinned relationship · {from} → {to} · {label}","viewer.passport.relationship.inspect":"Inspect relationship {index} of {total}: {from} to {to}, {label}. Press Enter for details.","viewer.passport.relationship.group.out":"Outgoing","viewer.passport.relationship.group.in":"Incoming","viewer.passport.relationship.group.loop":"Self loops","viewer.passport.relationship.row":"{group}: {relationship}, {neighbor}","viewer.passport.relationship.direction.out":"OUT →","viewer.passport.relationship.direction.in":"← IN","viewer.passport.relationship.direction.loop":"LOOP","viewer.passport.sourceCount.one":"{count} verified source reference","viewer.passport.sourceCount.other":"{count} verified source references","viewer.passport.repository.open":"Open verified repository revision {revision}","viewer.passport.source.open":"Open verified source {path} at revision {revision}","viewer.passport.source.openLink":"Open ↗","viewer.passport.reach.upstream.one":"Trace {count} upstream authored node","viewer.passport.reach.upstream.other":"Trace {count} upstream authored nodes","viewer.passport.reach.downstream.one":"Trace {count} downstream authored node","viewer.passport.reach.downstream.other":"Trace {count} downstream authored nodes","viewer.passport.reach.noUpstream":"No upstream authored nodes","viewer.passport.reach.noDownstream":"No downstream authored nodes","viewer.passport.reach.status":"{direction} · {nodes} nodes · {links} links · max {hops} hops","viewer.route.eyebrow":"Path","viewer.route.start":"Click where the path starts","viewer.route.start.find":"Find start","viewer.route.start.find.aria":"Find a route start","viewer.route.copy":"Copy link","viewer.route.copy.aria":"Copy link to traced route","viewer.route.clear":"Clear","viewer.route.clear.aria":"Clear route probe","viewer.route.traced":"Path","viewer.route.pickTwo":"Click two nodes on the diagram","viewer.route.pickOne":"Click a node on the diagram","viewer.route.controls":"Route journey controls","viewer.route.previous":"Previous route position","viewer.route.play":"Play route journey","viewer.route.pause":"Pause route journey","viewer.route.replay":"Replay route journey","viewer.route.next":"Next route position","viewer.route.journey":"Journey","viewer.route.pause.label":"Pause","viewer.route.replay.label":"Replay","viewer.route.overview":"Overview","viewer.route.overview.aria":"Show complete route overview","viewer.route.instructions":"Click a start, then an end. Paths follow the arrows.","viewer.route.destination":"Where does the path from {label} end?","viewer.route.destination.find":"Find target","viewer.route.destination.find.aria":"Find a reachable route destination","viewer.route.differentDestination":"Choose a different destination","viewer.route.distinct":"Pick two different nodes.","viewer.route.unreachable":"Cannot reach {label} from here","viewer.route.unreachable.detail":"{target} cannot be reached from {source} along the arrows. Pick a highlighted node.","viewer.route.start.instructions":"Next, pick the end. Only nodes you can reach will light up.","viewer.route.copy.success":"Traced route link copied","viewer.route.copy.failed":"Could not copy traced route link","viewer.route.position":"Route position {index} of {total}: {label}","viewer.route.step":"Step {index} of {total} · {phase} · {label}","viewer.route.motionRequired":"Automatic journey requires Live motion","viewer.route.trigger.clear":"Clear traced route","viewer.route.overview.status":"{nodes} · {hops} · shortest path","viewer.route.overview.node.one":"{count} node","viewer.route.overview.node.other":"{count} nodes","viewer.route.overview.hop.one":"{count} step","viewer.route.overview.hop.other":"{count} steps","viewer.route.phase.playing":"Playing","viewer.route.phase.complete":"Complete","viewer.route.phase.inspecting":"Inspecting","viewer.route.destination.count.one":"{count} reachable node is highlighted. Click it.","viewer.route.destination.count.other":"{count} reachable nodes are highlighted. Click one.","viewer.route.noOutgoing":"No arrows lead out of this node. Clear it and pick another start.","viewer.route.result.title":"{source} to {target}","viewer.route.finder.source.title":"Choose route start","viewer.route.finder.source.placeholder":"Search route sources","viewer.route.finder.source.empty":"No matching route sources","viewer.route.finder.source.results":"Nodes that can start a route","viewer.route.finder.source.noun":"route sources","viewer.route.finder.source.badge":"start","viewer.route.finder.target.title":"Destination from {label}","viewer.route.finder.target.placeholder":"Search reachable destinations","viewer.route.finder.target.empty":"No matching reachable destinations","viewer.route.finder.target.results":"Reachable route destinations","viewer.route.finder.target.noun":"reachable destinations","viewer.route.hop.one":"{count} hop","viewer.route.hop.other":"{count} hops","viewer.lens.eyebrow":"Semantic lens","viewer.lens.title":"Compare system roles","viewer.lens.close":"Close semantic lens","viewer.lens.instruction":"Choose up to two semantic kinds. One reveals its real traffic; two compare only direct authored relationships.","viewer.lens.kinds":"Semantic kinds","viewer.lens.choose":"Choose a kind to inspect its nodes and touching relationships.","viewer.lens.copy":"Copy link to semantic lens","viewer.lens.clear":"Clear semantic lens","viewer.lens.open":"Open semantic lens","viewer.lens.openActive":"Open active semantic lens","viewer.lens.legend":"Semantic legend","viewer.lens.legend.inspect.one":"Inspect {label}, {count} node","viewer.lens.legend.inspect.other":"Inspect {label}, {count} nodes","viewer.lens.kind.count.one":"{label}, {count} node","viewer.lens.kind.count.other":"{label}, {count} nodes","viewer.lens.compare.one":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} direct relationship","viewer.lens.compare.other":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} direct relationships","viewer.lens.single":"{nodes} · {relationships} · connected peers remain visible","viewer.lens.node.one":"{count} {label} node","viewer.lens.node.other":"{count} {label} nodes","viewer.lens.relationship.one":"{count} touching relationship","viewer.lens.relationship.other":"{count} touching relationships","viewer.radar.title":"Semantic radar","viewer.radar.building":"Building overview","viewer.radar.openFull":"Open full semantic radar","viewer.radar.open":"Open radar","viewer.radar.close":"Close semantic radar","viewer.radar.surface":"Diagram overview. Click a node to focus it, or use arrow keys to pan.","viewer.radar.click":"Click node","viewer.radar.drag":"Drag to pan","viewer.radar.space":"Semantic radar needs more MAP space.","viewer.radar.nodes":"Semantic diagram radar nodes","viewer.radar.focus":"Focus {label} from Semantic Radar","viewer.radar.status":"{count} nodes · {viewport}","viewer.radar.fullMap":"{count} nodes · full map","viewer.radar.compacted":"Radar compacted to avoid covering the Semantic Passport or MAP controls.","viewer.radar.cancelWaiting":"Cancel semantic radar waiting for more MAP space","viewer.radar.needsSpace":"Semantic radar needs more visible MAP space","viewer.radar.viewport.full":"full map","viewer.radar.viewport.width":"{percent}% width","viewer.radar.viewport.scale":"{percent}% viewport","viewer.nav.controls":"Diagram view controls","viewer.nav.route":"Trace a directed route","viewer.nav.route.title":"Trace route (R)","viewer.nav.route.short":"ROUTE","viewer.nav.radar":"Open semantic radar","viewer.nav.radar.title":"Semantic radar (M)","viewer.nav.radar.short":"MAP","viewer.nav.lens":"Open semantic lens","viewer.nav.lens.title":"Semantic lens (L)","viewer.nav.lens.short":"LENS","viewer.nav.find":"Find a node","viewer.nav.find.title":"Find a node (/)","viewer.outline.title":"Node index","viewer.rail.show":"Notes \u0026 index","viewer.rail.controls":"Side panel","viewer.rail.collapse":"Collapse side panel","viewer.rail.bottom":"Move panel below the diagram","viewer.rail.right":"Move panel beside the diagram","viewer.nav.guide":"Open diagram guide","viewer.nav.guide.title":"Diagram guide (?)","viewer.nav.zoomOut":"Zoom out","viewer.nav.zoomOut.title":"Zoom out (-)","viewer.nav.reset":"Reset diagram view","viewer.nav.reset.title":"Reset view (0)","viewer.nav.read":"READ","viewer.nav.zoomIn":"Zoom in","viewer.nav.zoomIn.title":"Zoom in (+)","viewer.nav.camera":"{hint}. Reset diagram view","viewer.nav.camera.title":"{semantic}{hint} · reset view (0)","viewer.nav.camera.semantic":"Semantic camera active · ","viewer.nav.level.map":"MAP","viewer.nav.level.read":"READ","viewer.nav.level.full":"FULL","viewer.nav.level.auto":"AUTO","viewer.nav.detail.map":"Zoom in to reveal relationship labels and node context","viewer.nav.detail.read":"Zoom in again to reveal tags and annotations","viewer.nav.detail.full":"Full diagram detail","viewer.intent.summary":"{label}. {out} outgoing, {in} incoming{loops}. {total} connections. Press Enter for details.","viewer.intent.loops":", {count} self loop","viewer.common.copied":"Copied","viewer.common.copyFailed":"Copy failed","viewer.common.copyLink":"Copy link","viewer.common.clear":"Clear","viewer.common.close":"Close","viewer.passport.explain":"Explain","viewer.passport.explain.show":"Show the explanation for this node","viewer.passport.explanation":"Explanation","viewer.passport.explanation.back":"{label} explanation. Activate to return to the passport","viewer.passport.explanation.backLink":"Back to passport","viewer.passport.drilldowns":"Child diagrams","viewer.passport.drilldowns.list":"Open a child diagram","viewer.passport.drilldowns.hint":"Ctrl+click or double-click opens the first entry","viewer.passport.drilldowns.open":"Open {label}","viewer.passport.back":"Back to parent","viewer.passport.back.aria":"Return to the parent diagram","viewer.nav.back":"Back","viewer.nav.back.title":"Return to the parent diagram"}}</script>
+    <script id="archify-i18n-data" type="application/json">{"locale":"en","messages":{"viewer.kind.frontend":"Frontend","viewer.kind.backend":"Backend","viewer.kind.database":"Database","viewer.kind.cloud":"Cloud","viewer.kind.security":"Security","viewer.kind.messagebus":"Message bus","viewer.kind.external":"External","viewer.kind.neutral":"Neutral","viewer.kind.node":"Node","viewer.kind.start":"Start","viewer.kind.active":"Active","viewer.kind.waiting":"Waiting","viewer.kind.decision":"Decision","viewer.kind.success":"Success","viewer.kind.failure":"Failure","viewer.toolbar.actions":"Diagram actions","viewer.diagnosis.button":"Code Analysis","viewer.diagnosis.title":"Architecture Diagnosis","viewer.diagnosis.local":"Built into Archify, runs locally","viewer.diagnosis.starMapTitle":"Radial star map","viewer.diagnosis.starMap":"Explore dependencies across files and functions in a radial star map.","viewer.diagnosis.modelTitle":"Rotatable 3D model","viewer.diagnosis.model":"Rotate a 3D model to see how modules connect.","viewer.diagnosis.countsTitle":"Issues per component","viewer.diagnosis.counts":"See issue counts on each component in this diagram, including the most crowded areas, dependency cycles, and dependencies the diagram doesn’t show.","viewer.diagnosis.findingsTitle":"Source and AI fixes","viewer.diagnosis.findings":"Open the source behind each finding and hand it to an AI as a fix task.","viewer.diagnosis.ask":"Ask your AI assistant:","viewer.diagnosis.prompt":"Use Archify to create an architecture diagram for this project and start Architecture Diagnosis.","viewer.diagnosis.copy":"Copy prompt","viewer.theme.toggle.title":"Toggle theme (T)","viewer.theme.toggle":"Toggle color theme","viewer.theme.dark":"Dark","viewer.theme.light":"Light","viewer.preset.choose.title":"Choose visual style (S cycles)","viewer.preset.choose":"Choose visual style","viewer.preset.style":"Style","viewer.preset.menu":"Visual style","viewer.preset.identity":"Visual identity","viewer.preset.cycles":"to cycle","viewer.preset.classic":"Classic","viewer.preset.classic.short":"Classic","viewer.preset.classic.hint":"Stable technical default","viewer.preset.flow":"Signal Flow","viewer.preset.flow.short":"Flow","viewer.preset.flow.hint":"Motion-forward presentation","viewer.preset.blueprint":"Blueprint","viewer.preset.blueprint.hint":"Engineering review","viewer.preset.editorial":"Editorial","viewer.preset.editorial.hint":"Publication and launch notes","viewer.preset.badge.signalFlow":"SIGNAL FLOW","viewer.preset.badge.blueprint":"BLUEPRINT / REV 01","viewer.preset.badge.editorial":"EDITORIAL / FIELD NOTE","viewer.preset.badge.editorialPlate":"ARCHIFY / PLATE 04","viewer.preset.current":"Visual style: {style}. Choose visual style","viewer.motion.live":"Live","viewer.motion.still":"Still","viewer.motion.pause":"Pause motion","viewer.motion.resume":"Resume motion","viewer.motion.reduced":"Motion paused by reduced-motion preference","viewer.motion.hidden":"Motion paused while this page is hidden","viewer.motion.yielding":"Pause motion; currently yielding to {owner}","viewer.motion.yielding.title":"Live preview enabled · yielding to {owner}","viewer.owner.route":"Route Probe","viewer.owner.lens":"Semantic Lens","viewer.owner.relationship":"Relationship Preview","viewer.owner.intent":"Intent Trace","viewer.owner.focus":"semantic focus","viewer.owner.legend":"legend preview","viewer.owner.reader":"reader interaction","viewer.present.enter":"Enter presentation stage","viewer.present.enter.title":"Presentation stage (F)","viewer.present.exit":"Exit presentation stage","viewer.present.exit.title":"Exit presentation stage (F or Escape)","viewer.present.present":"Present","viewer.present.exit.label":"Exit","viewer.export.button":"Export","viewer.export.button.title":"Export diagram (E)","viewer.export.diagram":"Export diagram","viewer.export.menu":"Export","viewer.export.subtitle":"Portable, clean outputs","viewer.export.share":"Share","viewer.export.shareCard":"Share Card","viewer.export.routeShareCard":"Route Share Card","viewer.export.reachShareCard":"Reach Share Card","viewer.export.copyDiagram":"Copy diagram","viewer.export.clipboardPng":"PNG to clipboard","viewer.export.raster":"Raster images","viewer.export.image":"Image","viewer.export.lossless":"Lossless image","viewer.export.compact":"Compact image","viewer.export.modern":"Modern image","viewer.export.vectorMotion":"Vector and motion","viewer.export.vectorMotion.heading":"Vector \u0026 motion","viewer.export.editable":"Editable vector","viewer.export.svg.auto":"SVG · Auto","viewer.export.svg.auto.hint":"Matches host theme","viewer.export.svg.light":"SVG · Light","viewer.export.svg.light.hint":"Always light","viewer.export.svg.dark":"SVG · Dark","viewer.export.svg.dark.hint":"Always dark","viewer.export.motion6s":"6s motion","viewer.export.unsupported":"Not supported by this browser","viewer.export.clipboardUnsupported":"Clipboard image write not supported by this browser","viewer.export.clipboardUnsupported.short":"Clipboard image write not supported in this browser.","viewer.export.motionUnavailable":"Motion capture unavailable in this browser","viewer.export.webmUnavailable":"WebM unavailable in this browser","viewer.export.failed":"Export failed: {message}","viewer.export.unknownVariant":"Unknown Share Card variant: {variant}","viewer.export.routeRequired":"Trace a route before exporting a Route Share Card","viewer.export.reachRequired":"Trace authored reach before exporting a Reach Share Card","viewer.export.unknown":"unknown","viewer.export.routeFailed":"Route Share Card export failed: {message}","viewer.export.reachFailed":"Reach Share Card export failed: {message}","viewer.export.copyFailed":"Copy failed: {message}","viewer.export.copiedPng":"Copied PNG to clipboard","viewer.export.downloadedRoute":"Downloaded Route Share Card","viewer.export.downloadedReach":"Downloaded Reach Share Card","viewer.export.downloadedWebm":"Downloaded WebM","viewer.export.recording":"Recording 6 seconds of motion…","viewer.export.card.routeSummary.one":"Path: {source} → {target} · {count} step","viewer.export.card.routeSummary.other":"Path: {source} → {target} · {count} steps","viewer.export.card.reachSummary":"Authored {direction} from {origin} · {nodes} · {links} · max {hops}","viewer.export.card.node.one":"{count} node","viewer.export.card.node.other":"{count} nodes","viewer.export.card.link.one":"{count} link","viewer.export.card.link.other":"{count} links","viewer.export.card.hop.one":"{count} hop","viewer.export.card.hop.other":"{count} hops","viewer.export.card.routeBadge":"ARCHIFY · ROUTE · {hops}","viewer.export.card.reachBadge":"ARCHIFY · {direction} REACH","viewer.export.direction.upstream":"Upstream","viewer.export.direction.downstream":"Downstream","viewer.export.error.canvasUnavailable":"Canvas unavailable for {label}","viewer.export.error.contextUnavailable":"2D canvas context unavailable for {label}","viewer.export.error.toBlobUnavailable":"canvas.toBlob unavailable for {label}","viewer.export.error.toBlobNull":"canvas.toBlob returned no data for {label}","viewer.export.error.variantsCombined":"Share Card variants cannot be combined","viewer.export.error.viewerState":"Share Card export could not remove temporary viewer state","viewer.export.error.routeState":"Route Card export could not preserve the resolved route safely","viewer.export.error.reachState":"Reach Card export could not preserve authored reach safely","viewer.export.error.webmRequirements":"WebM motion export requires a trace animation and browser MediaRecorder support","viewer.export.error.mediaRecorder":"MediaRecorder failed","viewer.export.error.emptyWebm":"MediaRecorder produced an empty WebM","viewer.export.error.webmBackground":"SVG background could not be loaded for WebM export","viewer.guide.title":"Explore this system","viewer.focus.selectedNodes":"{count} selected nodes","viewer.guide.eyebrow":"Diagram guide","viewer.guide.close":"Close diagram guide","viewer.guide.inspecting":"Inspecting compiled semantics","viewer.guide.actions":"Diagram exploration actions","viewer.guide.find":"Find any node","viewer.guide.find.hint":"Search labels, responsibilities, kinds, and stable IDs.","viewer.guide.route":"Trace a route","viewer.guide.route.aria":"Trace a directed route","viewer.guide.route.hint":"Ask how two semantic nodes connect in authored direction.","viewer.guide.map":"See the whole system","viewer.guide.map.hint":"Open Semantic Radar with a live viewport and stable nodes.","viewer.guide.lens":"Compare semantic kinds","viewer.guide.lens.hint":"Count roles, reveal their traffic, and compare direct authored links.","viewer.guide.present":"Enter Presentation Stage","viewer.guide.present.hint":"Give the live diagram the viewport without changing export.","viewer.guide.shortcuts":"Additional keyboard shortcuts","viewer.guide.shortcut.export":"Export","viewer.guide.shortcut.theme":"Theme","viewer.guide.shortcut.style":"Style","viewer.guide.shortcut.reset":"Reset","viewer.guide.shortcut.zoomIn":"Zoom in","viewer.guide.shortcut.zoomOut":"Zoom out","viewer.guide.shortcut.close":"Close","viewer.guide.credit":"Find Archify useful? A star on GitHub helps","viewer.guide.star":"Star","viewer.feedback.label":"Feedback and support","viewer.feedback.tagline":"Turn anything you want to understand, plan, or share into an interactive visual.","viewer.feedback.trigger":"Feedback","viewer.feedback.issue":"Open an issue","viewer.feedback.issueHint":"Bug report or suggestion","viewer.feedback.email":"Send email","viewer.feedback.copyEmail":"Copy email address","viewer.feedback.starPrompt":"If Archify helped you","viewer.feedback.star":"Star","viewer.feedback.starLabel":"Star Archify on GitHub","viewer.feedback.starTitle":"Support Archify on GitHub","viewer.feedback.starBody":"Every star helps us keep building and sharing it openly.","viewer.guide.facts":"{nodes} · {relationships}","viewer.guide.fact.node.one":"{count} semantic node","viewer.guide.fact.node.other":"{count} semantic nodes","viewer.guide.fact.relationship.one":"{count} relationship","viewer.guide.fact.relationship.other":"{count} relationships","viewer.guide.open":"Open diagram guide","viewer.finder.title":"Find a node","viewer.finder.close":"Close node finder","viewer.finder.placeholder":"Search labels or IDs","viewer.finder.search":"Search diagram nodes","viewer.finder.results":"Diagram nodes","viewer.finder.empty":"No matching nodes","viewer.finder.result.focus":"Focus {label}","viewer.finder.result.routeStart":"Choose {label} as route start","viewer.finder.result.routeTarget":"Choose {label} as route destination, {links}","viewer.finder.status.empty":"No matching nodes","viewer.finder.status.count.one":"{count} matching node","viewer.finder.status.count.other":"{count} matching nodes","viewer.finder.noun.nodes":"nodes","viewer.finder.link.one":"{count} link","viewer.finder.link.other":"{count} links","viewer.finder.result.focus.one":"Focus {label}, {count} related connection","viewer.finder.result.focus.other":"Focus {label}, {count} related connections","viewer.finder.status.filtered":"{visible} of {available} {noun}","viewer.finder.status.all":"{available} {noun}","viewer.passport.eyebrow":"Semantic passport","viewer.passport.metadata":"Node metadata","viewer.passport.evidence":"Verified source evidence","viewer.passport.verified":"Verified source","viewer.passport.verificationScope":"Verified against local Git at the pinned revision. Remote access has not been checked.","viewer.passport.payload":"Payload","viewer.passport.payload.role.request":"Request","viewer.passport.payload.role.response":"Response","viewer.passport.payload.role.flow":"Flow","viewer.passport.payload.diff":"{added} added · {removed} removed · {modified} changed · {unchanged} unchanged","viewer.passport.payload.unchanged":"{count} unchanged fields","viewer.passport.payload.sample":"Sample payload (read-only)","viewer.passport.payload.after":"Payload after this change (read-only)","viewer.passport.payload.before":"Payload before this change (read-only)","viewer.passport.payload.field.added":"Added {path}: {after}","viewer.passport.payload.field.removed":"Removed {path}: {before}","viewer.passport.payload.field.modified":"Changed {path}: {before} → {after}","viewer.passport.payload.field.unchanged":"{path}: {after}","viewer.passport.reach":"Authored reach","viewer.passport.reach.trace":"Trace authored reachability","viewer.passport.upstream":"Upstream","viewer.passport.downstream":"Downstream","viewer.passport.upstream.trace":"Trace upstream authored reachability","viewer.passport.downstream.trace":"Trace downstream authored reachability","viewer.passport.close":"Close semantic passport","viewer.passport.move":"Move semantic passport. Drag, use arrow keys, or press Home to reset.","viewer.passport.copy":"Copy link","viewer.passport.copy.focus":"Copy link to focused node","viewer.passport.relations":"Relations","viewer.passport.relations.show":"Show connected relationships","viewer.passport.relations.hide":"Hide connected relationships","viewer.passport.relations.list":"Connected relationships","viewer.passport.copyRelation":"Copy relation","viewer.passport.copyNode":"Copy node","viewer.passport.copyPinned":"Copy link to pinned relationship","viewer.passport.copySource":"Copy link to source node","viewer.passport.copy.focused.success":"Focused node link copied","viewer.passport.copy.pinned.success":"Pinned relationship link copied","viewer.passport.copy.focused.failed":"Could not copy focused node link","viewer.passport.copy.pinned.failed":"Could not copy pinned relationship link","viewer.passport.relationship.none":"No connected relationships","viewer.passport.relationship.count.one":"{count} relation","viewer.passport.relationship.count.other":"{count} relations","viewer.passport.relationship.show.one":"Show {count} connected relationship","viewer.passport.relationship.show.other":"Show {count} connected relationships","viewer.passport.relationship.summary":"{out} outgoing · {in} incoming{loops}","viewer.passport.relationship.loops":" · {count} loop","viewer.passport.relationship.explorer":"Direct relationship explorer","viewer.passport.relationship.help":"Use arrow keys to explore relationships. Press Enter or Space to pin details; Escape clears.","viewer.passport.relationship.loopsBack":"loops back","viewer.passport.relationship.connectsTo":"connects to","viewer.passport.relationship.connectsFrom":"connects from","viewer.passport.relationship.pinned":"Pinned relationship · {from} → {to} · {label}","viewer.passport.relationship.inspect":"Inspect relationship {index} of {total}: {from} to {to}, {label}. Press Enter for details.","viewer.passport.relationship.group.out":"Outgoing","viewer.passport.relationship.group.in":"Incoming","viewer.passport.relationship.group.loop":"Self loops","viewer.passport.relationship.row":"{group}: {relationship}, {neighbor}","viewer.passport.relationship.direction.out":"OUT →","viewer.passport.relationship.direction.in":"← IN","viewer.passport.relationship.direction.loop":"LOOP","viewer.passport.sourceCount.one":"{count} verified source reference","viewer.passport.sourceCount.other":"{count} verified source references","viewer.passport.repository.open":"Open verified repository revision {revision}","viewer.passport.source.open":"Open verified source {path} at revision {revision}","viewer.passport.source.openLink":"Open ↗","viewer.passport.reach.upstream.one":"Trace {count} upstream authored node","viewer.passport.reach.upstream.other":"Trace {count} upstream authored nodes","viewer.passport.reach.downstream.one":"Trace {count} downstream authored node","viewer.passport.reach.downstream.other":"Trace {count} downstream authored nodes","viewer.passport.reach.noUpstream":"No upstream authored nodes","viewer.passport.reach.noDownstream":"No downstream authored nodes","viewer.passport.reach.status":"{direction} · {nodes} nodes · {links} links · max {hops} hops","viewer.route.eyebrow":"Path","viewer.route.start":"Click where the path starts","viewer.route.start.find":"Find start","viewer.route.start.find.aria":"Find a route start","viewer.route.copy":"Copy link","viewer.route.copy.aria":"Copy link to traced route","viewer.route.clear":"Clear","viewer.route.clear.aria":"Clear route probe","viewer.route.traced":"Path","viewer.route.pickTwo":"Click two nodes on the diagram","viewer.route.pickOne":"Click a node on the diagram","viewer.route.controls":"Route journey controls","viewer.route.previous":"Previous route position","viewer.route.play":"Play route journey","viewer.route.pause":"Pause route journey","viewer.route.replay":"Replay route journey","viewer.route.next":"Next route position","viewer.route.journey":"Journey","viewer.route.pause.label":"Pause","viewer.route.replay.label":"Replay","viewer.route.overview":"Overview","viewer.route.overview.aria":"Show complete route overview","viewer.route.instructions":"Click a start, then an end. Paths follow the arrows.","viewer.route.destination":"Where does the path from {label} end?","viewer.route.destination.find":"Find target","viewer.route.destination.find.aria":"Find a reachable route destination","viewer.route.differentDestination":"Choose a different destination","viewer.route.distinct":"Pick two different nodes.","viewer.route.unreachable":"Cannot reach {label} from here","viewer.route.unreachable.detail":"{target} cannot be reached from {source} along the arrows. Pick a highlighted node.","viewer.route.start.instructions":"Next, pick the end. Only nodes you can reach will light up.","viewer.route.copy.success":"Traced route link copied","viewer.route.copy.failed":"Could not copy traced route link","viewer.route.position":"Route position {index} of {total}: {label}","viewer.route.step":"Step {index} of {total} · {phase} · {label}","viewer.route.motionRequired":"Automatic journey requires Live motion","viewer.route.trigger.clear":"Clear traced route","viewer.route.overview.status":"{nodes} · {hops} · shortest path","viewer.route.overview.node.one":"{count} node","viewer.route.overview.node.other":"{count} nodes","viewer.route.overview.hop.one":"{count} step","viewer.route.overview.hop.other":"{count} steps","viewer.route.phase.playing":"Playing","viewer.route.phase.complete":"Complete","viewer.route.phase.inspecting":"Inspecting","viewer.route.destination.count.one":"{count} reachable node is highlighted. Click it.","viewer.route.destination.count.other":"{count} reachable nodes are highlighted. Click one.","viewer.route.noOutgoing":"No arrows lead out of this node. Clear it and pick another start.","viewer.route.result.title":"{source} to {target}","viewer.route.finder.source.title":"Choose route start","viewer.route.finder.source.placeholder":"Search route sources","viewer.route.finder.source.empty":"No matching route sources","viewer.route.finder.source.results":"Nodes that can start a route","viewer.route.finder.source.noun":"route sources","viewer.route.finder.source.badge":"start","viewer.route.finder.target.title":"Destination from {label}","viewer.route.finder.target.placeholder":"Search reachable destinations","viewer.route.finder.target.empty":"No matching reachable destinations","viewer.route.finder.target.results":"Reachable route destinations","viewer.route.finder.target.noun":"reachable destinations","viewer.route.hop.one":"{count} hop","viewer.route.hop.other":"{count} hops","viewer.lens.eyebrow":"Semantic lens","viewer.lens.title":"Compare system roles","viewer.lens.close":"Close semantic lens","viewer.lens.instruction":"Choose up to two semantic kinds. One reveals its real traffic; two compare only direct authored relationships.","viewer.lens.kinds":"Semantic kinds","viewer.lens.choose":"Choose a kind to inspect its nodes and touching relationships.","viewer.lens.copy":"Copy link to semantic lens","viewer.lens.clear":"Clear semantic lens","viewer.lens.open":"Open semantic lens","viewer.lens.openActive":"Open active semantic lens","viewer.lens.legend":"Semantic legend","viewer.lens.legend.inspect.one":"Inspect {label}, {count} node","viewer.lens.legend.inspect.other":"Inspect {label}, {count} nodes","viewer.lens.kind.count.one":"{label}, {count} node","viewer.lens.kind.count.other":"{label}, {count} nodes","viewer.lens.compare.one":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} direct relationship","viewer.lens.compare.other":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} direct relationships","viewer.lens.single":"{nodes} · {relationships} · connected peers remain visible","viewer.lens.node.one":"{count} {label} node","viewer.lens.node.other":"{count} {label} nodes","viewer.lens.relationship.one":"{count} touching relationship","viewer.lens.relationship.other":"{count} touching relationships","viewer.radar.title":"Semantic radar","viewer.radar.building":"Building overview","viewer.radar.openFull":"Open full semantic radar","viewer.radar.open":"Open radar","viewer.radar.close":"Close semantic radar","viewer.radar.surface":"Diagram overview. Click a node to focus it, or use arrow keys to pan.","viewer.radar.click":"Click node","viewer.radar.drag":"Drag to pan","viewer.radar.space":"Semantic radar needs more MAP space.","viewer.radar.nodes":"Semantic diagram radar nodes","viewer.radar.focus":"Focus {label} from Semantic Radar","viewer.radar.status":"{count} nodes · {viewport}","viewer.radar.fullMap":"{count} nodes · full map","viewer.radar.compacted":"Radar compacted to avoid covering the Semantic Passport or MAP controls.","viewer.radar.cancelWaiting":"Cancel semantic radar waiting for more MAP space","viewer.radar.needsSpace":"Semantic radar needs more visible MAP space","viewer.radar.viewport.full":"full map","viewer.radar.viewport.width":"{percent}% width","viewer.radar.viewport.scale":"{percent}% viewport","viewer.nav.controls":"Diagram view controls","viewer.nav.route":"Trace a directed route","viewer.nav.route.title":"Trace route (R)","viewer.nav.route.short":"ROUTE","viewer.nav.radar":"Open semantic radar","viewer.nav.radar.title":"Semantic radar (M)","viewer.nav.radar.short":"MAP","viewer.nav.lens":"Open semantic lens","viewer.nav.lens.title":"Semantic lens (L)","viewer.nav.lens.short":"LENS","viewer.nav.find":"Find a node","viewer.nav.find.title":"Find a node (/)","viewer.outline.title":"Node index","viewer.rail.show":"Notes \u0026 index","viewer.rail.controls":"Side panel","viewer.rail.collapse":"Collapse side panel","viewer.rail.bottom":"Move panel below the diagram","viewer.rail.right":"Move panel beside the diagram","viewer.nav.guide":"Open diagram guide","viewer.nav.guide.title":"Diagram guide (?)","viewer.nav.zoomOut":"Zoom out","viewer.nav.zoomOut.title":"Zoom out (-)","viewer.nav.reset":"Reset diagram view","viewer.nav.reset.title":"Reset view (0)","viewer.nav.read":"READ","viewer.nav.zoomIn":"Zoom in","viewer.nav.zoomIn.title":"Zoom in (+)","viewer.nav.camera":"{hint}. Reset diagram view","viewer.nav.camera.title":"{semantic}{hint} · reset view (0)","viewer.nav.camera.semantic":"Semantic camera active · ","viewer.nav.level.map":"MAP","viewer.nav.level.read":"READ","viewer.nav.level.full":"FULL","viewer.nav.level.auto":"AUTO","viewer.nav.detail.map":"Zoom in to reveal relationship labels and node context","viewer.nav.detail.read":"Zoom in again to reveal tags and annotations","viewer.nav.detail.full":"Full diagram detail","viewer.intent.summary":"{label}. {out} outgoing, {in} incoming{loops}. {total} connections. Press Enter for details.","viewer.intent.loops":", {count} self loop","viewer.common.copied":"Copied","viewer.common.copyFailed":"Copy failed","viewer.common.copyLink":"Copy link","viewer.common.clear":"Clear","viewer.common.close":"Close","viewer.passport.explain":"Explain","viewer.passport.explain.show":"Show the explanation for this node","viewer.passport.explanation":"Explanation","viewer.passport.explanation.back":"{label} explanation. Activate to return to the passport","viewer.passport.explanation.backLink":"Back to passport","viewer.passport.drilldowns":"Child diagrams","viewer.passport.drilldowns.list":"Open a child diagram","viewer.passport.drilldowns.hint":"Ctrl+click or double-click opens the first entry","viewer.passport.drilldowns.open":"Open {label}","viewer.passport.back":"Back to parent","viewer.passport.back.aria":"Return to the parent diagram","viewer.nav.back":"Back","viewer.nav.back.title":"Return to the parent diagram","viewer.story.prev":"← Prev","viewer.story.steps":"Story steps","viewer.story.stepsToggle":"Steps","viewer.story.info":"Story explanation","viewer.story.details":"Details · sources, relationships →","viewer.story.esc":"Esc","viewer.story.captionIndex":"Step {current} / {total}","viewer.story.stepBadge":"Step {n}","viewer.story.hint":"← → step · 1–9 jump · Home / End · Enter open node · Esc close","viewer.story.hintShort":"← → step · 1–9 jump · Esc close","viewer.story.allSteps":"← All steps","viewer.story.notInStep":"Not in this step","viewer.story.nextStep":"Next →","viewer.story.backToExplanation":"← Explain"}}</script>
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / PLATE 04">
@@ -7341,6 +7872,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         clone.style.removeProperty('clip-path');
         clone.removeAttribute('data-view-scale');
         clone.removeAttribute('data-focus-active');
+        clone.removeAttribute('data-story-step');
+        clone.removeAttribute('data-story-open-node');
         clone.removeAttribute('data-step-focus-active');
         clone.removeAttribute('data-step-focus-motion');
         clone.removeAttribute('data-step-handoff');
@@ -7413,8 +7946,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           el.removeAttribute('data-source-evidence-count');
           el.removeAttribute('data-source-evidence-original-label');
         });
-        Array.prototype.forEach.call(clone.querySelectorAll('[data-step-handoff-overlay]'), function (el) {
+        Array.prototype.forEach.call(clone.querySelectorAll('[data-step-handoff-overlay], [data-story-step-badge]'), function (el) {
           el.remove();
+        });
+        Array.prototype.forEach.call(clone.querySelectorAll('[data-story-highlight], [data-story-trace], [data-story-open-node]'), function (el) {
+          el.removeAttribute('data-story-highlight');
+          el.removeAttribute('data-story-trace');
+          el.removeAttribute('data-story-open-node');
         });
         Array.prototype.forEach.call(clone.querySelectorAll('[data-focus-match], [data-focus-selected]'), function (el) {
           el.removeAttribute('data-focus-match');
@@ -7499,6 +8037,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         });
         return !clone.hasAttribute('data-view-scale') &&
           !clone.hasAttribute('data-focus-active') &&
+          !clone.hasAttribute('data-story-step') &&
+          !clone.hasAttribute('data-story-open-node') &&
           !clone.hasAttribute('data-step-focus-active') &&
           !clone.hasAttribute('data-step-focus-motion') &&
           !clone.hasAttribute('data-step-handoff') &&
@@ -7519,7 +8059,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           !clone.hasAttribute('data-tree-any-collapsed') &&
           !clone.style.getPropertyValue('transform') &&
           !clone.style.getPropertyValue('clip-path') &&
-          clone.querySelectorAll('[data-ambient-flow-overlay], [data-reader-legend-corner], [data-focus-match], [data-focus-selected], [data-step-focus-match], [data-step-focus-selected], [data-step-focus-hidden], [data-step-focus-aria], [data-step-handoff-overlay], [data-step-handoff-role], [data-reach-match], [data-reach-origin], [data-reach-depth], [data-semantic-lens-overlay], [data-lens-match], [data-lens-selected], [data-lens-peer], [data-legend-bridge], [data-legend-kind], [data-legend-bridge-runtime], [data-legend-count], [data-legend-zero], [data-legend-selected], [data-legend-preview-match], [data-legend-preview-selected], [data-legend-preview-peer], [data-relationship-hit-overlay], [data-relationship-pulse-overlay], [data-relationship-preview], [data-relationship-preview-node], [data-relationship-preview-source], [data-relationship-preview-target], [data-intent-trace-overlay], [data-intent-trace-match], [data-intent-trace-selected], [data-route-probe-overlay], [data-route-journey-overlay], [data-route-match], [data-route-start], [data-route-end], [data-route-step], [data-route-candidate], [data-route-journey-state], [data-route-journey-current], [data-share-route-match], [data-share-route-step], [data-share-route-start], [data-share-route-end], [data-share-route-middle], [data-share-reach-match], [data-share-reach-origin], [data-share-reach-depth], [data-source-evidence-beacon], [data-source-evidence-count], [data-source-evidence-original-label], [data-detail], [data-detail-anchor], [data-tree-hidden], [data-tree-collapsed]').length === 0;
+          clone.querySelectorAll('[data-ambient-flow-overlay], [data-reader-legend-corner], [data-focus-match], [data-focus-selected], [data-step-focus-match], [data-step-focus-selected], [data-step-focus-hidden], [data-step-focus-aria], [data-step-handoff-overlay], [data-step-handoff-role], [data-story-step-badge], [data-story-highlight], [data-story-trace], [data-story-open-node], [data-reach-match], [data-reach-origin], [data-reach-depth], [data-semantic-lens-overlay], [data-lens-match], [data-lens-selected], [data-lens-peer], [data-legend-bridge], [data-legend-kind], [data-legend-bridge-runtime], [data-legend-count], [data-legend-zero], [data-legend-selected], [data-legend-preview-match], [data-legend-preview-selected], [data-legend-preview-peer], [data-relationship-hit-overlay], [data-relationship-pulse-overlay], [data-relationship-preview], [data-relationship-preview-node], [data-relationship-preview-source], [data-relationship-preview-target], [data-intent-trace-overlay], [data-intent-trace-match], [data-intent-trace-selected], [data-route-probe-overlay], [data-route-journey-overlay], [data-route-match], [data-route-start], [data-route-end], [data-route-step], [data-route-candidate], [data-route-journey-state], [data-route-journey-current], [data-share-route-match], [data-share-route-step], [data-share-route-start], [data-share-route-end], [data-share-route-middle], [data-share-reach-match], [data-share-reach-origin], [data-share-reach-depth], [data-source-evidence-beacon], [data-source-evidence-count], [data-source-evidence-original-label], [data-detail], [data-detail-anchor], [data-tree-hidden], [data-tree-collapsed]').length === 0;
       }
 
 
@@ -11865,6 +12405,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function syncFocusFromHash() {
         try {
+          if (html.getAttribute('data-story-layout') || html.getAttribute('data-story-active') === 'true') return;
           var params = new URLSearchParams(location.hash.replace(/^#/, ''));
           var relation = params.get('relation');
           var initial = params.get('focus');
@@ -12286,6 +12827,1459 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             : null;
         }
       };
+    })();
+
+
+    /* ============================================================
+       Story Info Renderer — explanation-first node card, then a compact
+       Semantic Passport details face. Story strings are written with
+       textContent only; this module never assigns innerHTML.
+       ============================================================ */
+    Archify.storyInfoRenderer = (function () {
+      function text(key, values) {
+        return typeof viewerText === 'function' ? viewerText(key, values) : key;
+      }
+
+      function clip(value) {
+        return String(value == null ? '' : value).trim();
+      }
+
+      function storyNote(element, stepId) {
+        if (!element || !element.storyNotes || !stepId) return '';
+        return clip(element.storyNotes[stepId]);
+      }
+
+      function explanationOf(element) {
+        return clip(element && element.explanation);
+      }
+
+      function hasExplanation(element, stepId) {
+        return Boolean(explanationOf(element) || storyNote(element, stepId));
+      }
+
+      function el(tag, attrs, children) {
+        var node = document.createElement(tag);
+        var key;
+        attrs = attrs || {};
+        for (key in attrs) {
+          if (!Object.prototype.hasOwnProperty.call(attrs, key) || attrs[key] == null || attrs[key] === false) continue;
+          if (key === 'text') node.textContent = String(attrs[key]);
+          else if (attrs[key] === true) node.setAttribute(key, '');
+          else node.setAttribute(key, String(attrs[key]));
+        }
+        (children || []).forEach(function (child) {
+          if (child) node.appendChild(child);
+        });
+        return node;
+      }
+
+      function clear(host) {
+        while (host.firstChild) host.removeChild(host.firstChild);
+      }
+
+      function paragraphs(container, value) {
+        clip(value).split(/\n\s*\n/).forEach(function (block) {
+          var trimmed = block.trim();
+          if (!trimmed) return;
+          container.appendChild(el('p', { text: trimmed }));
+        });
+      }
+
+      function metaChip(kind, value) {
+        if (!value) return null;
+        return el('span', { 'data-story-meta': kind, text: value });
+      }
+
+      function outOfStepBadge(options) {
+        if (!options || !options.outsideHighlight) return null;
+        return el('span', {
+          class: 'story-info-out-of-step',
+          'data-story-not-in-step': '',
+          text: text('viewer.story.notInStep')
+        });
+      }
+
+      function renderExplanation(host, options) {
+        var element = options.element;
+        var step = options.step || {};
+        var note = storyNote(element, step.id);
+        var body = explanationOf(element);
+        var stepIndex = options.stepIndex || 0;
+        var label = clip(element.label || element.id);
+        var close = el('button', {
+          type: 'button',
+          class: 'story-info-esc',
+          'data-story-action': 'close',
+          'aria-label': text('viewer.common.close'),
+          text: text('viewer.story.esc')
+        });
+        var details = el('button', {
+          type: 'button',
+          class: 'story-info-details',
+          'data-story-action': 'details',
+          text: text('viewer.story.details')
+        });
+        close.addEventListener('click', function (event) {
+          event.preventDefault();
+          if (typeof options.onClose === 'function') options.onClose();
+        });
+        details.addEventListener('click', function (event) {
+          event.preventDefault();
+          if (typeof options.onDetails === 'function') options.onDetails();
+        });
+        var noteBox = null;
+        if (note) {
+          noteBox = el('div', { class: 'story-info-note', 'data-story-note': '' }, [
+            el('span', { class: 'story-info-note-step', text: text('viewer.story.stepBadge', { n: String(stepIndex + 1).padStart(2, '0') }) }),
+            el('strong', { text: clip(step.title) }),
+            el('p', { text: note })
+          ]);
+        }
+        host.appendChild(el('div', {
+          class: 'story-info-card',
+          'data-story-info-card': '',
+          'data-story-face': 'explanation'
+        }, [
+          el('div', { class: 'story-info-head' }, [
+            el('span', { class: 'story-info-eyebrow', text: text('viewer.passport.explanation') }),
+            close
+          ]),
+          el('strong', { class: 'story-info-title', text: label }),
+          outOfStepBadge(options),
+          el('div', { class: 'story-info-body' }, body ? [] : null),
+          noteBox,
+          details
+        ]));
+        if (body) paragraphs(host.querySelector('.story-info-body'), body);
+      }
+
+      function relationshipList(title, items) {
+        if (!items || !items.length) return null;
+        var list = el('ul', { class: 'story-info-relations' });
+        items.forEach(function (item) {
+          var label = clip(item.nodeLabel || item.nodeId);
+          var edge = clip(item.label);
+          list.appendChild(el('li', {}, [
+            el('span', { class: 'story-info-rel-label', text: label }),
+            edge ? el('small', { text: edge }) : null
+          ]));
+        });
+        return el('section', { class: 'story-info-section' }, [
+          el('span', { class: 'story-info-section-label', text: title }),
+          list
+        ]);
+      }
+
+      function renderDetails(host, options) {
+        var element = options.element;
+        var label = clip(element.label || element.id);
+        var rel = element.relationships || { incoming: [], outgoing: [] };
+        var close = el('button', {
+          type: 'button',
+          class: 'story-info-esc',
+          'data-story-action': 'close',
+          'aria-label': text('viewer.common.close'),
+          text: text('viewer.story.esc')
+        });
+        var back = hasExplanation(element, options.step && options.step.id)
+          ? el('button', {
+            type: 'button',
+            class: 'story-info-back',
+            'data-story-action': 'explanation',
+            text: text('viewer.story.backToExplanation')
+          })
+          : null;
+        close.addEventListener('click', function (event) {
+          event.preventDefault();
+          if (typeof options.onClose === 'function') options.onClose();
+        });
+        if (back) {
+          back.addEventListener('click', function (event) {
+            event.preventDefault();
+            if (typeof options.onExplanation === 'function') options.onExplanation();
+          });
+        }
+        var sources = Array.isArray(element.sources) ? element.sources : [];
+        var sourceBlock = null;
+        if (sources.length) {
+          var sourceList = el('ul', { class: 'story-info-sources' });
+          sources.forEach(function (source) {
+            var path = clip(source.path);
+            var line = source.line ? String(source.line) : '';
+            sourceList.appendChild(el('li', { text: line ? path + ':' + line : path }));
+          });
+          sourceBlock = el('section', { class: 'story-info-section' }, [
+            el('span', { class: 'story-info-section-label', text: text('viewer.passport.evidence') }),
+            sourceList
+          ]);
+        }
+        host.appendChild(el('div', {
+          class: 'story-info-card story-info-card-details',
+          'data-story-info-card': '',
+          'data-story-face': 'details'
+        }, [
+          el('div', { class: 'story-info-head' }, [
+            el('span', { class: 'story-info-eyebrow', text: text('viewer.passport.eyebrow') }),
+            close
+          ]),
+          el('strong', { class: 'story-info-title', text: label }),
+          outOfStepBadge(options),
+          el('div', { class: 'story-info-meta' }, [
+            metaChip('kind', clip(element.kind)),
+            metaChip('tag', clip(element.tag)),
+            metaChip('id', clip(element.id))
+          ].filter(Boolean)),
+          element.summary ? el('p', { class: 'story-info-summary', text: clip(element.summary) }) : null,
+          sourceBlock,
+          relationshipList(text('viewer.passport.relationship.group.out'), rel.outgoing),
+          relationshipList(text('viewer.passport.relationship.group.in'), rel.incoming),
+          back
+        ]));
+      }
+
+      function render(host, options) {
+        options = options || {};
+        if (!host || !options.element) return false;
+        clear(host);
+        if (options.face === 'details') renderDetails(host, options);
+        else renderExplanation(host, options);
+        return true;
+      }
+
+      return {
+        hasExplanation: hasExplanation,
+        explanationOf: explanationOf,
+        storyNote: storyNote,
+        render: render,
+        clear: clear
+      };
+    })();
+
+
+    /* ============================================================
+       Story Layout A — stepper. A docked bar below the canvas plus an
+       explanation/Passport drawer between the canvas and the stepper.
+       ============================================================ */
+    Archify.storyLayouts = Archify.storyLayouts || {};
+    Archify.storyLayouts.stepper = (function () {
+      var host = null;
+      var drawer = null;
+      var info = null;
+      var bar = null;
+      var prevBtn = null;
+      var nextBtn = null;
+      var countEl = null;
+      var segments = null;
+      var caption = null;
+      var api = null;
+      var SHEET = 720;
+
+      function text(key, values) {
+        return typeof viewerText === 'function' ? viewerText(key, values) : key;
+      }
+
+      function el(tag, attrs, children) {
+        var node = document.createElement(tag);
+        var key;
+        attrs = attrs || {};
+        for (key in attrs) {
+          if (!Object.prototype.hasOwnProperty.call(attrs, key) || attrs[key] == null || attrs[key] === false) continue;
+          if (key === 'text') node.textContent = String(attrs[key]);
+          else if (attrs[key] === true) node.setAttribute(key, '');
+          else node.setAttribute(key, String(attrs[key]));
+        }
+        (children || []).forEach(function (child) {
+          if (child) node.appendChild(child);
+        });
+        return node;
+      }
+
+      function pad(value) {
+        var n = Number(value) + 1;
+        return (n < 10 ? '0' : '') + n;
+      }
+
+      function sheetMode() {
+        return window.innerWidth < SHEET;
+      }
+
+      function placeSheet() {
+        if (!drawer || !host) return;
+        if (sheetMode() && drawer.parentNode !== document.body) {
+          document.body.appendChild(drawer);
+          drawer.setAttribute('data-story-sheet', 'true');
+        } else if (!sheetMode() && drawer.parentNode !== host) {
+          host.insertBefore(drawer, bar);
+          drawer.removeAttribute('data-story-sheet');
+        }
+      }
+
+      function mount(controller, root) {
+        api = controller;
+        var container = root.querySelector('.container') || document.body;
+        var diagram = root.querySelector('.diagram-container');
+        host = el('div', {
+          class: 'story-chrome story-stepper-host no-print',
+          'data-story-chrome': 'stepper'
+        });
+        caption = el('div', {
+          class: 'story-step-caption',
+          'data-story-caption': ''
+        }, [
+          el('span', { class: 'story-step-caption-index', 'data-story-caption-index': '' }),
+          el('strong', { class: 'story-step-caption-title', 'data-story-caption-title': '' })
+        ]);
+        drawer = el('aside', {
+          class: 'story-drawer',
+          'data-story-drawer': '',
+          hidden: true,
+          role: 'region',
+          'aria-label': text('viewer.story.info')
+        }, [
+          el('div', { class: 'story-sheet-handle', 'aria-hidden': 'true' }),
+          info = el('div', { class: 'story-drawer-body', 'data-story-info-host': '' })
+        ]);
+        prevBtn = el('button', {
+          type: 'button',
+          class: 'story-nav-btn story-nav-prev',
+          'data-story-action': 'prev',
+          text: text('viewer.story.prev')
+        });
+        nextBtn = el('button', {
+          type: 'button',
+          class: 'story-nav-btn story-nav-next',
+          'data-story-action': 'next',
+          text: text('viewer.story.nextStep')
+        });
+        countEl = el('span', { class: 'story-step-count', 'data-story-counter': '', 'aria-live': 'polite' });
+        segments = el('div', {
+          class: 'story-step-segments',
+          role: 'tablist',
+          'aria-label': text('viewer.story.steps')
+        });
+        bar = el('nav', {
+          class: 'story-stepper',
+          'data-story-stepper': '',
+          role: 'navigation',
+          'aria-label': text('viewer.story.steps')
+        }, [
+          el('div', { class: 'story-stepper-row' }, [
+            prevBtn,
+            countEl,
+            nextBtn,
+            segments
+          ]),
+          el('p', { class: 'story-stepper-hint', text: text('viewer.story.hint') })
+        ]);
+        if (diagram && diagram.parentNode) {
+          diagram.appendChild(caption);
+          container.insertBefore(host, diagram.nextSibling);
+        } else {
+          container.appendChild(host);
+        }
+        host.appendChild(drawer);
+        host.appendChild(bar);
+        prevBtn.addEventListener('click', function () { api.prev(); });
+        nextBtn.addEventListener('click', function () { api.next(); });
+        window.addEventListener('resize', placeSheet);
+        placeSheet();
+        return host;
+      }
+
+      function unmount() {
+        window.removeEventListener('resize', placeSheet);
+        if (caption && caption.parentNode) caption.parentNode.removeChild(caption);
+        if (drawer && drawer.parentNode) drawer.parentNode.removeChild(drawer);
+        if (host && host.parentNode) host.parentNode.removeChild(host);
+        host = drawer = info = bar = prevBtn = nextBtn = countEl = segments = caption = api = null;
+      }
+
+      function sync(state) {
+        if (!bar) return;
+        var steps = state.steps || [];
+        var index = state.stepIndex || 0;
+        var step = steps[index] || {};
+        countEl.textContent = pad(index) + ' / ' + String(steps.length).padStart(2, '0');
+        prevBtn.disabled = index <= 0;
+        nextBtn.disabled = index >= steps.length - 1;
+        while (segments.firstChild) segments.removeChild(segments.firstChild);
+        steps.forEach(function (entry, i) {
+          var btn = el('button', {
+            type: 'button',
+            class: 'story-step-segment',
+            role: 'tab',
+            'data-story-step-index': String(i),
+            'aria-selected': i === index ? 'true' : 'false'
+          }, [
+            el('span', { class: 'story-step-segment-n', text: pad(i) }),
+            el('span', { class: 'story-step-segment-title', text: entry.title || '' })
+          ]);
+          if (i === index) btn.setAttribute('data-story-active-step', '');
+          btn.addEventListener('click', function () { api.goto(i); });
+          segments.appendChild(btn);
+        });
+        if (caption) {
+          caption.querySelector('[data-story-caption-index]').textContent = text('viewer.story.captionIndex', {
+            current: pad(index),
+            total: String(steps.length).padStart(2, '0')
+          });
+          caption.querySelector('[data-story-caption-title]').textContent = step.title || '';
+        }
+        placeSheet();
+      }
+
+      function showInfo(payload) {
+        if (!drawer || !Archify.storyInfoRenderer) return;
+        drawer.hidden = false;
+        Archify.storyInfoRenderer.render(info, payload);
+        placeSheet();
+      }
+
+      function hideInfo() {
+        if (!drawer) return;
+        drawer.hidden = true;
+        if (info && Archify.storyInfoRenderer) Archify.storyInfoRenderer.clear(info);
+      }
+
+      return {
+        name: 'stepper',
+        mount: mount,
+        unmount: unmount,
+        sync: sync,
+        showInfo: showInfo,
+        hideInfo: hideInfo,
+        infoHost: function () { return info; }
+      };
+    })();
+
+
+    /* ============================================================
+       Story Layout B — popover. A floating step dock plus an anchored
+       popover beside the open node. Below 720px the card becomes a
+       bottom sheet mounted on document.body.
+       ============================================================ */
+    Archify.storyLayouts = Archify.storyLayouts || {};
+    Archify.storyLayouts.popover = (function () {
+      var host = null;
+      var popover = null;
+      var info = null;
+      var dock = null;
+      var prevBtn = null;
+      var nextBtn = null;
+      var countEl = null;
+      var caption = null;
+      var menu = null;
+      var api = null;
+      var anchorId = null;
+      var SHEET = 720;
+
+      function text(key, values) {
+        return typeof viewerText === 'function' ? viewerText(key, values) : key;
+      }
+
+      function el(tag, attrs, children) {
+        var node = document.createElement(tag);
+        var key;
+        attrs = attrs || {};
+        for (key in attrs) {
+          if (!Object.prototype.hasOwnProperty.call(attrs, key) || attrs[key] == null || attrs[key] === false) continue;
+          if (key === 'text') node.textContent = String(attrs[key]);
+          else if (attrs[key] === true) node.setAttribute(key, '');
+          else node.setAttribute(key, String(attrs[key]));
+        }
+        (children || []).forEach(function (child) {
+          if (child) node.appendChild(child);
+        });
+        return node;
+      }
+
+      function pad(value) {
+        var n = Number(value) + 1;
+        return (n < 10 ? '0' : '') + n;
+      }
+
+      function sheetMode() {
+        return window.innerWidth < SHEET;
+      }
+
+      function placeSheet() {
+        if (!popover) return;
+        if (sheetMode()) {
+          if (popover.parentNode !== document.body) document.body.appendChild(popover);
+          popover.setAttribute('data-story-sheet', 'true');
+          popover.style.left = '';
+          popover.style.top = '';
+          return;
+        }
+        var diagram = document.querySelector('.diagram-container');
+        if (diagram && popover.parentNode !== diagram) diagram.appendChild(popover);
+        popover.removeAttribute('data-story-sheet');
+        position();
+      }
+
+      function position() {
+        if (!popover || popover.hidden || sheetMode() || !anchorId) return;
+        var node = Array.prototype.find.call(document.querySelectorAll('[data-node-id]'), function (entry) {
+          return entry.getAttribute('data-node-id') === anchorId;
+        }) || null;
+        var diagram = document.querySelector('.diagram-container');
+        if (!node || !diagram) return;
+        var nodeRect = node.getBoundingClientRect();
+        var box = diagram.getBoundingClientRect();
+        var width = popover.offsetWidth || 340;
+        var height = popover.offsetHeight || 220;
+        var left = nodeRect.right + 12;
+        if (left + width > box.right - 8) left = nodeRect.left - width - 12;
+        if (left < box.left + 8) left = box.left + 8;
+        var top = nodeRect.top;
+        if (top + height > box.bottom - 8) top = Math.max(box.top + 8, box.bottom - height - 8);
+        popover.style.left = Math.round(left - box.left) + 'px';
+        popover.style.top = Math.round(top - box.top) + 'px';
+      }
+
+      function mount(controller, root) {
+        api = controller;
+        var diagram = root.querySelector('.diagram-container');
+        var container = root.querySelector('.container') || document.body;
+        caption = el('div', { class: 'story-step-caption', 'data-story-caption': '' }, [
+          el('span', { class: 'story-step-caption-index', 'data-story-caption-index': '' }),
+          el('strong', { class: 'story-step-caption-title', 'data-story-caption-title': '' })
+        ]);
+        popover = el('aside', {
+          class: 'story-popover',
+          'data-story-popover': '',
+          hidden: true,
+          role: 'region',
+          'aria-label': text('viewer.story.info')
+        }, [
+          el('div', { class: 'story-sheet-handle', 'aria-hidden': 'true' }),
+          info = el('div', { class: 'story-popover-body', 'data-story-info-host': '' })
+        ]);
+        prevBtn = el('button', { type: 'button', class: 'story-dock-btn', 'data-story-action': 'prev', 'aria-label': text('viewer.story.prev'), text: '←' });
+        nextBtn = el('button', { type: 'button', class: 'story-dock-btn story-dock-next', 'data-story-action': 'next', 'aria-label': text('viewer.story.nextStep'), text: '→' });
+        countEl = el('span', { class: 'story-step-count', 'data-story-counter': '', 'aria-live': 'polite' });
+        menu = el('div', { class: 'story-dock-menu', hidden: true, role: 'menu', 'aria-label': text('viewer.story.steps') });
+        var stepsToggle = el('button', {
+          type: 'button',
+          class: 'story-dock-steps',
+          'data-story-action': 'steps',
+          'aria-expanded': 'false',
+          text: text('viewer.story.stepsToggle')
+        });
+        dock = el('nav', {
+          class: 'story-dock no-print',
+          'data-story-dock': '',
+          role: 'navigation',
+          'aria-label': text('viewer.story.steps')
+        }, [
+          prevBtn,
+          countEl,
+          nextBtn,
+          el('span', { class: 'story-dock-rule', 'aria-hidden': 'true' }),
+          stepsToggle,
+          menu
+        ]);
+        host = el('div', { class: 'story-chrome story-popover-host no-print', 'data-story-chrome': 'popover' });
+        if (diagram) {
+          diagram.appendChild(caption);
+          diagram.appendChild(popover);
+        }
+        (container).appendChild(host);
+        host.appendChild(dock);
+        prevBtn.addEventListener('click', function () { api.prev(); });
+        nextBtn.addEventListener('click', function () { api.next(); });
+        stepsToggle.addEventListener('click', function () {
+          var open = menu.hidden;
+          menu.hidden = !open;
+          stepsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        window.addEventListener('resize', placeSheet);
+        placeSheet();
+        return host;
+      }
+
+      function unmount() {
+        window.removeEventListener('resize', placeSheet);
+        if (caption && caption.parentNode) caption.parentNode.removeChild(caption);
+        if (popover && popover.parentNode) popover.parentNode.removeChild(popover);
+        if (host && host.parentNode) host.parentNode.removeChild(host);
+        host = popover = info = dock = prevBtn = nextBtn = countEl = caption = menu = api = null;
+        anchorId = null;
+      }
+
+      function sync(state) {
+        if (!dock) return;
+        var steps = state.steps || [];
+        var index = state.stepIndex || 0;
+        var step = steps[index] || {};
+        countEl.textContent = pad(index) + ' / ' + String(steps.length).padStart(2, '0');
+        prevBtn.disabled = index <= 0;
+        nextBtn.disabled = index >= steps.length - 1;
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        steps.forEach(function (entry, i) {
+          var item = el('button', {
+            type: 'button',
+            role: 'menuitem',
+            class: 'story-dock-item',
+            'data-story-step-index': String(i),
+            'aria-current': i === index ? 'step' : null,
+            text: pad(i) + '  ' + (entry.title || '')
+          });
+          item.addEventListener('click', function () {
+            menu.hidden = true;
+            api.goto(i);
+          });
+          menu.appendChild(item);
+        });
+        if (caption) {
+          caption.querySelector('[data-story-caption-index]').textContent = text('viewer.story.captionIndex', {
+            current: pad(index),
+            total: String(steps.length).padStart(2, '0')
+          });
+          caption.querySelector('[data-story-caption-title]').textContent = step.title || '';
+        }
+        placeSheet();
+      }
+
+      function showInfo(payload) {
+        if (!popover || !Archify.storyInfoRenderer) return;
+        anchorId = payload.element && payload.element.id;
+        popover.hidden = false;
+        Archify.storyInfoRenderer.render(info, payload);
+        placeSheet();
+        requestAnimationFrame(position);
+      }
+
+      function hideInfo() {
+        if (!popover) return;
+        popover.hidden = true;
+        anchorId = null;
+        if (info && Archify.storyInfoRenderer) Archify.storyInfoRenderer.clear(info);
+      }
+
+      return {
+        name: 'popover',
+        mount: mount,
+        unmount: unmount,
+        sync: sync,
+        showInfo: showInfo,
+        hideInfo: hideInfo,
+        infoHost: function () { return info; }
+      };
+    })();
+
+
+    /* ============================================================
+       Story Layout C — rail. A chapter list beside the canvas with an
+       inline explanation/details drill-in. Semantic Passport does not
+       open on the left while this layout is active.
+       ============================================================ */
+    Archify.storyLayouts = Archify.storyLayouts || {};
+    Archify.storyLayouts.rail = (function () {
+      var host = null;
+      var list = null;
+      var drill = null;
+      var info = null;
+      var backBtn = null;
+      var indexEl = null;
+      var prevBtn = null;
+      var nextBtn = null;
+      var countEl = null;
+      var api = null;
+      var SHEET = 720;
+
+      function text(key, values) {
+        return typeof viewerText === 'function' ? viewerText(key, values) : key;
+      }
+
+      function el(tag, attrs, children) {
+        var node = document.createElement(tag);
+        var key;
+        attrs = attrs || {};
+        for (key in attrs) {
+          if (!Object.prototype.hasOwnProperty.call(attrs, key) || attrs[key] == null || attrs[key] === false) continue;
+          if (key === 'text') node.textContent = String(attrs[key]);
+          else if (attrs[key] === true) node.setAttribute(key, '');
+          else node.setAttribute(key, String(attrs[key]));
+        }
+        (children || []).forEach(function (child) {
+          if (child) node.appendChild(child);
+        });
+        return node;
+      }
+
+      function pad(value) {
+        var n = Number(value) + 1;
+        return (n < 10 ? '0' : '') + n;
+      }
+
+      function sheetMode() {
+        return window.innerWidth < SHEET;
+      }
+
+      function placeSheet() {
+        if (!host) return;
+        if (sheetMode() && host.parentNode !== document.body) {
+          document.body.appendChild(host);
+          host.setAttribute('data-story-sheet', 'true');
+        } else if (!sheetMode()) {
+          var container = document.querySelector('.container');
+          var diagram = document.querySelector('.diagram-container');
+          if (container && diagram && host.parentNode !== container) {
+            container.insertBefore(host, diagram.nextSibling);
+          }
+          host.removeAttribute('data-story-sheet');
+        }
+      }
+
+      function mount(controller, root) {
+        api = controller;
+        var container = root.querySelector('.container') || document.body;
+        var diagram = root.querySelector('.diagram-container');
+        backBtn = el('button', {
+          type: 'button',
+          class: 'story-rail-back',
+          'data-story-action': 'all-steps',
+          hidden: true,
+          text: text('viewer.story.allSteps')
+        });
+        indexEl = el('span', { class: 'story-rail-index', 'data-story-caption-index': '' });
+        list = el('div', { class: 'story-rail-list', role: 'list', 'aria-label': text('viewer.story.steps') });
+        info = el('div', { class: 'story-rail-info', 'data-story-info-host': '' });
+        drill = el('div', { class: 'story-rail-drill', hidden: true }, [info]);
+        prevBtn = el('button', { type: 'button', class: 'story-nav-btn story-nav-prev', 'data-story-action': 'prev', text: text('viewer.story.prev') });
+        nextBtn = el('button', { type: 'button', class: 'story-nav-btn story-nav-next', 'data-story-action': 'next', text: text('viewer.story.nextStep') });
+        countEl = el('span', { class: 'story-step-count', 'data-story-counter': '', 'aria-live': 'polite' });
+        host = el('aside', {
+          class: 'story-chrome story-rail no-print',
+          'data-story-chrome': 'rail',
+          'data-story-rail': '',
+          role: 'navigation',
+          'aria-label': text('viewer.story.steps')
+        }, [
+          el('div', { class: 'story-sheet-handle', 'aria-hidden': 'true' }),
+          el('div', { class: 'story-rail-head' }, [backBtn, indexEl]),
+          list,
+          drill,
+          el('div', { class: 'story-rail-footer' }, [
+            el('div', { class: 'story-rail-nav' }, [prevBtn, countEl, nextBtn]),
+            el('p', { class: 'story-stepper-hint', text: text('viewer.story.hintShort') })
+          ])
+        ]);
+        if (diagram && diagram.parentNode) diagram.parentNode.insertBefore(host, diagram.nextSibling);
+        else container.appendChild(host);
+        backBtn.addEventListener('click', function () { api.closeInfo(); });
+        prevBtn.addEventListener('click', function () { api.prev(); });
+        nextBtn.addEventListener('click', function () { api.next(); });
+        window.addEventListener('resize', placeSheet);
+        placeSheet();
+        return host;
+      }
+
+      function unmount() {
+        window.removeEventListener('resize', placeSheet);
+        if (host && host.parentNode) host.parentNode.removeChild(host);
+        host = list = drill = info = backBtn = indexEl = prevBtn = nextBtn = countEl = api = null;
+      }
+
+      function sync(state) {
+        if (!host) return;
+        var steps = state.steps || [];
+        var index = state.stepIndex || 0;
+        countEl.textContent = pad(index) + ' / ' + String(steps.length).padStart(2, '0');
+        indexEl.textContent = text('viewer.story.captionIndex', {
+          current: pad(index),
+          total: String(steps.length).padStart(2, '0')
+        });
+        prevBtn.disabled = index <= 0;
+        nextBtn.disabled = index >= steps.length - 1;
+        while (list.firstChild) list.removeChild(list.firstChild);
+        steps.forEach(function (entry, i) {
+          var item = el('button', {
+            type: 'button',
+            class: 'story-rail-item',
+            role: 'listitem',
+            'data-story-step-index': String(i),
+            'aria-current': i === index ? 'step' : null
+          }, [
+            el('span', { class: 'story-step-segment-n', text: pad(i) }),
+            el('span', { class: 'story-rail-item-copy' }, [
+              el('strong', { text: entry.title || '' }),
+              entry.body ? el('small', { text: entry.body }) : null
+            ])
+          ]);
+          if (i === index) item.setAttribute('data-story-active-step', '');
+          item.addEventListener('click', function () { api.goto(i); });
+          list.appendChild(item);
+        });
+        var drilling = Boolean(state.nodeId);
+        list.hidden = drilling;
+        drill.hidden = !drilling;
+        backBtn.hidden = !drilling;
+        host.setAttribute('data-story-rail-mode', drilling ? 'drill' : 'list');
+        placeSheet();
+      }
+
+      function showInfo(payload) {
+        if (!drill || !Archify.storyInfoRenderer) return;
+        drill.hidden = false;
+        list.hidden = true;
+        backBtn.hidden = false;
+        if (host) host.setAttribute('data-story-rail-mode', 'drill');
+        Archify.storyInfoRenderer.render(info, payload);
+        placeSheet();
+      }
+
+      function hideInfo() {
+        if (!drill) return;
+        drill.hidden = true;
+        list.hidden = false;
+        backBtn.hidden = true;
+        if (host) host.setAttribute('data-story-rail-mode', 'list');
+        if (info && Archify.storyInfoRenderer) Archify.storyInfoRenderer.clear(info);
+      }
+
+      return {
+        name: 'rail',
+        mount: mount,
+        unmount: unmount,
+        sync: sync,
+        showInfo: showInfo,
+        hideInfo: hideInfo,
+        infoHost: function () { return info; }
+      };
+    })();
+
+
+    /* ============================================================
+       Story Controller — boots when #archify-story-data is present.
+       Owns step index, layout adapters, keyboard guards, and the
+       isolation layer between step visibility and Semantic Passport.
+       ============================================================ */
+    window.ArchifyStory = {
+      state: function () {
+        return { step: -1, stepCount: 0, visible: [], highlighted: [], selected: null, layout: null, panel: null };
+      },
+      goTo: function () { return false; },
+      next: function () { return false; },
+      prev: function () { return false; },
+      inspect: function () { return false; },
+      close: function () { return false; }
+    };
+
+    Archify.storyController = (function () {
+      var api = {
+        active: function () { return false; },
+        layout: function () { return null; },
+        stepIndex: function () { return -1; },
+        stepId: function () { return null; },
+        step: function () { return null; },
+        nodeId: function () { return null; },
+        face: function () { return null; },
+        document: function () { return null; },
+        snapshot: function () { return { active: false, focus: 'other' }; },
+        goto: function () { return false; },
+        next: function () { return false; },
+        prev: function () { return false; },
+        first: function () { return false; },
+        last: function () { return false; },
+        openNode: function () { return false; },
+        closeInfo: function () { return false; },
+        setFace: function () { return false; }
+      };
+
+      function start() {
+      var dataNode = document.getElementById('archify-story-data');
+      if (!dataNode) return;
+
+      var html = document.documentElement;
+      var svg = document.querySelector('.diagram-container svg');
+      var container = document.querySelector('.diagram-container');
+      var documentPayload = null;
+      var layoutName = 'stepper';
+      var steps = [];
+      var elements = {};
+      var stepIndex = 0;
+      var openNodeId = null;
+      var face = null;
+      var adapter = null;
+      var badges = [];
+      var writingHash = false;
+      var LAYOUTS = { stepper: true, popover: true, rail: true };
+
+      try { documentPayload = JSON.parse(dataNode.textContent || '{}'); } catch (_) { documentPayload = null; }
+      if (!documentPayload || !Array.isArray(documentPayload.steps) || !documentPayload.steps.length) {
+        return;
+      }
+
+      layoutName = LAYOUTS[html.getAttribute('data-story-layout')]
+        ? html.getAttribute('data-story-layout')
+        : (LAYOUTS[documentPayload.layout] ? documentPayload.layout : 'stepper');
+      steps = documentPayload.steps;
+      elements = documentPayload.elements && typeof documentPayload.elements === 'object'
+        ? documentPayload.elements
+        : {};
+
+      html.setAttribute('data-story-layout', layoutName);
+      html.setAttribute('data-story-active', 'true');
+      disableGuidedViews();
+
+      adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName]) || (Archify.storyLayouts && Archify.storyLayouts.stepper) || null;
+      if (adapter && typeof adapter.mount === 'function') adapter.mount(publicApi(), document);
+
+      var boot = readHash(0);
+      goto(boot.step, { instant: true, restore: true, keepNode: boot.focus, updateUrl: false });
+      bind();
+      writeHash();
+
+      function disableGuidedViews() {
+        var panel = document.getElementById('guided-views');
+        if (panel) {
+          panel.hidden = true;
+          panel.setAttribute('data-story-disabled', '');
+        }
+        if (Archify.guidedViews && typeof Archify.guidedViews.showAll === 'function') {
+          try { Archify.guidedViews.showAll({ updateUrl: false, restore: true }); } catch (_) {}
+        }
+      }
+
+      function pad(index) {
+        var n = Number(index) + 1;
+        return (n < 10 ? '0' : '') + n;
+      }
+
+      function currentStep() {
+        return steps[stepIndex] || null;
+      }
+
+      function idsOf(step) {
+        if (!step) return [];
+        var seen = Object.create(null);
+        var ids = [];
+        function add(list) {
+          (list || []).forEach(function (id) {
+            if (!id || seen[id]) return;
+            seen[id] = true;
+            ids.push(id);
+          });
+        }
+        add(step.visible);
+        add(step.highlight);
+        add(step.focus && step.focus.nodes);
+        add(step.detail && step.detail.nodes);
+        add(step.inspect && step.inspect.nodes);
+        return ids;
+      }
+
+      function visibleIds(step) {
+        if (step && Array.isArray(step.visible) && step.visible.length) return step.visible.slice();
+        return idsOf(step);
+      }
+
+      function highlightIds(step) {
+        if (step && Array.isArray(step.highlight) && step.highlight.length) return step.highlight.slice();
+        if (step && step.focus && Array.isArray(step.focus.nodes)) return step.focus.nodes.slice();
+        return visibleIds(step);
+      }
+
+      function findNode(id) {
+        if (!svg || !id) return null;
+        return Array.prototype.find.call(svg.querySelectorAll('[data-node-id]'), function (node) {
+          return node.getAttribute('data-node-id') === id;
+        }) || null;
+      }
+
+      function clampStep(value) {
+        var n = parseInt(value, 10);
+        if (!isFinite(n)) return 0;
+        if (n >= 0 && n < steps.length) return n;
+        if (n === steps.length) return steps.length - 1;
+        return Math.max(0, Math.min(steps.length - 1, n));
+      }
+
+      function readHash(fallbackStep) {
+        var index = fallbackStep == null ? stepIndex : fallbackStep;
+        var focusId = null;
+        try {
+          var params = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+          if (params.has('step')) index = clampStep(params.get('step'));
+          focusId = params.get('focus');
+        } catch (_) {}
+        return { step: index, focus: focusId || null };
+      }
+
+      function writeHash() {
+        var params;
+        try { params = new URLSearchParams((location.hash || '').replace(/^#/, '')); }
+        catch (_) { params = new URLSearchParams(); }
+        params.set('step', String(stepIndex));
+        if (openNodeId) params.set('focus', openNodeId);
+        else params.delete('focus');
+        var next = params.toString();
+        var current = (location.hash || '').replace(/^#/, '');
+        if (next === current) return;
+        writingHash = true;
+        try {
+          history.replaceState(null, '', location.pathname + location.search + (next ? '#' + next : ''));
+        } catch (_) {}
+        writingHash = false;
+      }
+
+      function clearHighlights() {
+        if (!svg) return;
+        Array.prototype.forEach.call(svg.querySelectorAll('[data-story-highlight]'), function (node) {
+          node.removeAttribute('data-story-highlight');
+        });
+        Array.prototype.forEach.call(svg.querySelectorAll('[data-story-trace]'), function (edge) {
+          edge.removeAttribute('data-story-trace');
+        });
+        Array.prototype.forEach.call(svg.querySelectorAll('[data-story-open-node]'), function (node) {
+          node.removeAttribute('data-story-open-node');
+        });
+      }
+
+      function clearBadges() {
+        badges.forEach(function (badge) {
+          if (badge.parentNode) badge.parentNode.removeChild(badge);
+        });
+        badges = [];
+      }
+
+      function drawBadges(ids, index) {
+        clearBadges();
+        if (!svg) return;
+        var label = pad(index);
+        ids.forEach(function (id) {
+          var node = findNode(id);
+          if (!node) return;
+          var box;
+          try { box = node.getBBox(); } catch (_) { return; }
+          var overlay = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          var pill = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          var textNode = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          overlay.setAttribute('class', 'story-step-badge');
+          overlay.setAttribute('data-story-step-badge', '');
+          overlay.setAttribute('aria-hidden', 'true');
+          pill.setAttribute('x', String(box.x + box.width - 10));
+          pill.setAttribute('y', String(box.y - 8));
+          pill.setAttribute('width', '22');
+          pill.setAttribute('height', '14');
+          pill.setAttribute('rx', '7');
+          textNode.setAttribute('x', String(box.x + box.width + 1));
+          textNode.setAttribute('y', String(box.y + 2));
+          textNode.setAttribute('text-anchor', 'middle');
+          textNode.textContent = label;
+          overlay.appendChild(pill);
+          overlay.appendChild(textNode);
+          svg.appendChild(overlay);
+          badges.push(overlay);
+        });
+      }
+
+      function markTrace(step) {
+        if (!svg || !step || !step.trace || !Array.isArray(step.trace.edges)) return;
+        var wanted = Object.create(null);
+        step.trace.edges.forEach(function (id) { if (id) wanted[id] = true; });
+        Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to], [data-edge-id]'), function (edge) {
+          var id = edge.getAttribute('data-edge-id') || edge.getAttribute('data-edge-key') || '';
+          var pair = (edge.getAttribute('data-edge-from') || '') + '~' + (edge.getAttribute('data-edge-to') || '');
+          if (wanted[id] || wanted[pair] || wanted['edge:' + pair]) edge.setAttribute('data-story-trace', '');
+        });
+      }
+
+      function applyStep(step, options) {
+        options = options || {};
+        var visible = visibleIds(step).filter(function (id) { return findNode(id); });
+        var highlighted = highlightIds(step).filter(function (id) { return findNode(id); });
+        var hide = Array.isArray(step.visible) && step.visible.length > 0;
+        var previous = Archify.focusHandoff && typeof Archify.focusHandoff.active === 'function'
+          ? (Archify.focusHandoff.active() || [])
+          : [];
+        clearHighlights();
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.apply === 'function') {
+          Archify.focusHandoff.apply(visible.length ? visible : highlighted, { hideUnmatched: hide });
+        }
+        highlighted.forEach(function (id) {
+          var node = findNode(id);
+          if (node) node.setAttribute('data-story-highlight', '');
+        });
+        markTrace(step);
+        drawBadges(highlighted, stepIndex);
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.beginHandoff === 'function' && !options.instant) {
+          Archify.focusHandoff.beginHandoff(previous, visible.length ? visible : highlighted, {
+            reason: 'story-step',
+            anchor: highlighted[0] || visible[0] || '',
+            instant: options.instant === true
+          });
+        } else if (Archify.focusHandoff && typeof Archify.focusHandoff.reveal === 'function') {
+          Archify.focusHandoff.reveal(visible.length ? visible : highlighted, {
+            reason: 'story-step',
+            instant: options.instant === true
+          });
+        }
+      }
+
+      function writeDom() {
+        var step = currentStep();
+        html.setAttribute('data-story-layout', layoutName);
+        html.setAttribute('data-story-active', 'true');
+        html.setAttribute('data-story-step', step ? step.id : '');
+        html.setAttribute('data-story-step-index', String(stepIndex));
+        html.setAttribute('data-story-step-count', String(steps.length));
+        if (openNodeId) html.setAttribute('data-story-node', openNodeId);
+        else html.removeAttribute('data-story-node');
+        if (face) html.setAttribute('data-story-face', face);
+        else html.removeAttribute('data-story-face');
+        html.setAttribute('data-story-passport', passportOpen() ? 'open' : 'closed');
+        if (svg) {
+          svg.setAttribute('data-story-step', step ? step.id : '');
+          if (openNodeId) svg.setAttribute('data-story-open-node', openNodeId);
+          else svg.removeAttribute('data-story-open-node');
+        }
+        if (openNodeId) {
+          var node = findNode(openNodeId);
+          if (node) node.setAttribute('data-story-open-node', '');
+        }
+      }
+
+      function state() {
+        return {
+          layout: layoutName,
+          steps: steps,
+          stepIndex: stepIndex,
+          stepId: currentStep() && currentStep().id,
+          nodeId: openNodeId,
+          face: face,
+          passportOpen: passportOpen()
+        };
+      }
+
+      function storyState() {
+        var step = currentStep();
+        return {
+          step: stepIndex,
+          stepCount: steps.length,
+          visible: visibleIds(step).filter(function (id) { return findNode(id); }),
+          highlighted: highlightIds(step).filter(function (id) { return findNode(id); }),
+          selected: openNodeId,
+          layout: layoutName,
+          panel: face === 'details' ? 'passport' : (face === 'explanation' ? 'explanation' : null)
+        };
+      }
+
+      function syncAdapter() {
+        if (adapter && typeof adapter.sync === 'function') adapter.sync(state());
+      }
+
+      function passportOpen() {
+        return Boolean(Archify.focus && typeof Archify.focus.active === 'function' && Archify.focus.active());
+      }
+
+      function closePassport() {
+        if (Archify.focus && typeof Archify.focus.clear === 'function' && passportOpen()) {
+          Archify.focus.clear({ restoreFocus: false, updateUrl: false });
+        }
+      }
+
+      function dimForDetails(id) {
+        if (!id || layoutName === 'rail') return;
+        if (Archify.focus && typeof Archify.focus.setMany === 'function') {
+          Archify.focus.setMany([id], { toggle: false, hideChip: true, updateUrl: false });
+        }
+      }
+
+      function restoreStepView(options) {
+        options = options || {};
+        applyStep(currentStep(), { instant: options.instant !== false });
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.restoreView === 'function') {
+          Archify.focusHandoff.restoreView({ reason: 'story-restore', instant: true });
+        }
+      }
+
+      function isVisible(id) {
+        var node = findNode(id);
+        return Boolean(node && !node.hasAttribute('data-step-focus-hidden'));
+      }
+
+      function restoreNodeFocus(id) {
+        var node = findNode(id);
+        if (!node || node.hasAttribute('data-step-focus-hidden')) return;
+        if (!node.hasAttribute('tabindex')) node.setAttribute('tabindex', '0');
+        try { node.focus({ preventScroll: true }); }
+        catch (_) { try { node.focus(); } catch (__) {} }
+      }
+
+      function goto(index, options) {
+        options = options || {};
+        if (index < 0 || index >= steps.length) return false;
+        var keepId = Object.prototype.hasOwnProperty.call(options, 'keepNode') ? options.keepNode : openNodeId;
+        var keepFace = Object.prototype.hasOwnProperty.call(options, 'keepFace') ? options.keepFace : face;
+        stepIndex = index;
+        applyStep(currentStep(), options);
+        if (keepId) {
+          if (isVisible(keepId)) {
+            var nextFace = keepFace;
+            var element = elements[keepId];
+            if (nextFace === 'explanation' && Archify.storyInfoRenderer &&
+                !Archify.storyInfoRenderer.hasExplanation(element, currentStep() && currentStep().id)) {
+              nextFace = 'details';
+            }
+            openNode(keepId, { face: nextFace || undefined, updateUrl: false });
+          } else {
+            closeInfo({ restoreFocus: false, updateUrl: false });
+          }
+        } else if (openNodeId) {
+          closeInfo({ restoreFocus: false, updateUrl: false });
+        } else {
+          writeDom();
+          syncAdapter();
+        }
+        if (options.updateUrl !== false) writeHash();
+        return true;
+      }
+
+      function openNode(id, options) {
+        options = options || {};
+        var node = findNode(id);
+        if (!node || node.hasAttribute('data-step-focus-hidden')) return false;
+        var element = elements[id] || {
+          id: id,
+          label: node.getAttribute('data-node-label') || id,
+          kind: node.getAttribute('data-node-kind') || 'node',
+          tag: node.getAttribute('data-node-tag') || '',
+          relationships: { incoming: [], outgoing: [] }
+        };
+        var step = currentStep() || {};
+        var highlighted = highlightIds(step);
+        var nextFace = options.face;
+        if (!nextFace) {
+          nextFace = Archify.storyInfoRenderer && Archify.storyInfoRenderer.hasExplanation(element, step.id)
+            ? 'explanation'
+            : 'details';
+        } else if (nextFace === 'explanation' && Archify.storyInfoRenderer &&
+            !Archify.storyInfoRenderer.hasExplanation(element, step.id)) {
+          nextFace = 'details';
+        }
+        openNodeId = id;
+        face = nextFace;
+        Array.prototype.forEach.call(svg.querySelectorAll('[data-story-open-node]'), function (el) {
+          el.removeAttribute('data-story-open-node');
+        });
+        node.setAttribute('data-story-open-node', '');
+        writeDom();
+        if (face === 'details') dimForDetails(id);
+        else closePassport();
+        if (adapter && typeof adapter.showInfo === 'function') {
+          adapter.showInfo({
+            element: element,
+            step: step,
+            stepIndex: stepIndex,
+            face: face,
+            outsideHighlight: highlighted.indexOf(id) === -1,
+            onDetails: function () { openNode(id, { face: 'details' }); },
+            onExplanation: function () { openNode(id, { face: 'explanation' }); },
+            onClose: function () { closeInfo(); }
+          });
+        }
+        syncAdapter();
+        if (options.updateUrl !== false) writeHash();
+        return true;
+      }
+
+      function closeInfo(options) {
+        options = options || {};
+        var hadPassport = passportOpen();
+        var restoreId = openNodeId;
+        openNodeId = null;
+        face = null;
+        if (adapter && typeof adapter.hideInfo === 'function') adapter.hideInfo();
+        closePassport();
+        if (svg) {
+          Array.prototype.forEach.call(svg.querySelectorAll('[data-story-open-node]'), function (el) {
+            el.removeAttribute('data-story-open-node');
+          });
+        }
+        writeDom();
+        if (hadPassport) restoreStepView({ instant: true });
+        if (!options.silent) syncAdapter();
+        if (options.updateUrl !== false) writeHash();
+        if (options.restoreFocus !== false && restoreId) restoreNodeFocus(restoreId);
+        return true;
+      }
+
+      function setFace(next) {
+        if (!openNodeId) return false;
+        return openNode(openNodeId, { face: next });
+      }
+
+      function typingTarget(target) {
+        if (!target) return false;
+        var tag = target.tagName;
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+      }
+
+      function chromeTarget(target) {
+        if (!target || typeof target.closest !== 'function') return false;
+        return Boolean(target.closest('.toolbar, .focus-chip, .diagram-guide, .node-finder, .semantic-lens, .route-probe, .overview-map, .export-menu, .preset-menu, [role="dialog"], [role="menu"], [role="listbox"]'));
+      }
+
+      function storyChromeTarget(target) {
+        if (!target || typeof target.closest !== 'function') return false;
+        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card]'));
+      }
+
+      function diagramTarget(target) {
+        if (!target || typeof target.closest !== 'function') return false;
+        if (typingTarget(target) || chromeTarget(target) || storyChromeTarget(target)) return false;
+        if (target.closest('[data-node-id]')) return true;
+        if (target.closest('.diagram-container') || target === svg) return true;
+        return target === document.body || target === html;
+      }
+
+      function focusKind() {
+        var target = document.activeElement;
+        if (typingTarget(target)) return 'input';
+        if (chromeTarget(target) && target.closest && target.closest('.focus-chip')) return 'passport';
+        if (chromeTarget(target) && target.closest && target.closest('.toolbar')) return 'toolbar';
+        if (storyChromeTarget(target)) return 'info';
+        if (target && target.closest && target.closest('[data-node-id]')) return 'node';
+        if (target && target.closest && target.closest('.diagram-container')) return 'canvas';
+        return 'other';
+      }
+
+      function onKeydown(event) {
+        if (event.isComposing || event.keyCode === 229) return;
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        if (event.key === 'Escape') {
+          if (openNodeId || passportOpen()) {
+            event.preventDefault();
+            closeInfo();
+          }
+          return;
+        }
+        if (event.key === 'Enter') {
+          var focusedNode = event.target && event.target.closest && event.target.closest('[data-node-id]');
+          if (focusedNode && !chromeTarget(event.target) && !storyChromeTarget(event.target)) {
+            event.preventDefault();
+            event.stopPropagation();
+            openNode(focusedNode.getAttribute('data-node-id'));
+          }
+          return;
+        }
+        if (!diagramTarget(event.target)) return;
+        if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          goto(Math.min(steps.length - 1, stepIndex + 1));
+        } else if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          goto(Math.max(0, stepIndex - 1));
+        } else if (event.key === 'Home') {
+          event.preventDefault();
+          goto(0);
+        } else if (event.key === 'End') {
+          event.preventDefault();
+          goto(steps.length - 1);
+        } else if (/^[1-9]$/.test(event.key)) {
+          var jump = Number(event.key) - 1;
+          if (jump < steps.length) {
+            event.preventDefault();
+            goto(jump);
+          }
+        }
+      }
+
+      function onClick(event) {
+        if (container && container.getAttribute('data-just-panned') === 'true') return;
+        var node = event.target.closest && event.target.closest('[data-node-id]');
+        if (node && svg && svg.contains(node)) {
+          if (event.ctrlKey || event.metaKey) return;
+          event.preventDefault();
+          event.stopPropagation();
+          openNode(node.getAttribute('data-node-id'));
+          return;
+        }
+        if (openNodeId && event.target.closest && !event.target.closest('[data-story-chrome], [data-story-popover], [data-story-drawer], [data-story-sheet], .focus-chip')) {
+          if (container && container.contains(event.target)) closeInfo();
+        }
+      }
+
+      function syncFromHash() {
+        if (writingHash) return;
+        var parsed = readHash(stepIndex);
+        goto(parsed.step, { instant: true, keepNode: parsed.focus, updateUrl: false });
+      }
+
+      function bind() {
+        document.addEventListener('keydown', onKeydown, true);
+        if (svg) {
+          svg.addEventListener('click', onClick, true);
+          var passportWasOpen = passportOpen();
+          var observer = new MutationObserver(function () {
+            var open = passportOpen();
+            writeDom();
+            if (passportWasOpen && !open) restoreStepView({ instant: true });
+            passportWasOpen = open;
+          });
+          observer.observe(svg, { attributes: true, attributeFilter: ['data-focus-active'] });
+        }
+        window.addEventListener('hashchange', syncFromHash);
+      }
+
+      function snapshot() {
+        var step = currentStep();
+        return {
+          layout: layoutName,
+          stepIndex: stepIndex,
+          stepId: step ? step.id : null,
+          stepCount: steps.length,
+          nodeId: openNodeId,
+          face: face,
+          passportOpen: passportOpen(),
+          focus: focusKind(),
+          active: true
+        };
+      }
+
+      function publicApi() {
+        return {
+          active: function () { return true; },
+          layout: function () { return layoutName; },
+          stepIndex: function () { return stepIndex; },
+          stepId: function () { return currentStep() ? currentStep().id : null; },
+          step: function () { return currentStep(); },
+          nodeId: function () { return openNodeId; },
+          face: function () { return face; },
+          document: function () { return documentPayload; },
+          snapshot: snapshot,
+          goto: function (index) { return goto(index); },
+          next: function () { return goto(Math.min(steps.length - 1, stepIndex + 1)); },
+          prev: function () { return goto(Math.max(0, stepIndex - 1)); },
+          first: function () { return goto(0); },
+          last: function () { return goto(steps.length - 1); },
+          openNode: function (id) { return openNode(id); },
+          closeInfo: closeInfo,
+          setFace: setFace
+        };
+      }
+
+      var exported = publicApi();
+      html.setAttribute('data-story-ready', 'true');
+      writeDom();
+      syncAdapter();
+      Object.keys(exported).forEach(function (key) { api[key] = exported[key]; });
+      window.ArchifyStory = {
+        state: storyState,
+        goTo: function (n) { return goto(clampStep(n)); },
+        next: function () { return goto(Math.min(steps.length - 1, stepIndex + 1)); },
+        prev: function () { return goto(Math.max(0, stepIndex - 1)); },
+        inspect: function (id) { return openNode(id); },
+        close: function () { return closeInfo(); }
+      };
+      }
+
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+      else start();
+      return api;
     })();
 
 

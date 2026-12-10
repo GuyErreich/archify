@@ -488,5 +488,19 @@
   "viewer.feedback.star": "Star geben",
   "viewer.feedback.starLabel": "Archify auf GitHub einen Stern geben",
   "viewer.feedback.starTitle": "Archify auf GitHub unterstützen",
-  "viewer.feedback.starBody": "Jeder Stern hilft uns, das Projekt offen weiterzuentwickeln."
+  "viewer.feedback.starBody": "Jeder Stern hilft uns, das Projekt offen weiterzuentwickeln.",
+  "viewer.story.prev": "← Zurück",
+  "viewer.story.steps": "Story-Schritte",
+  "viewer.story.stepsToggle": "Schritte",
+  "viewer.story.info": "Story-Erklärung",
+  "viewer.story.details": "Details · Quellen, Beziehungen →",
+  "viewer.story.esc": "Esc",
+  "viewer.story.captionIndex": "Schritt {current} / {total}",
+  "viewer.story.stepBadge": "Schritt {n}",
+  "viewer.story.hint": "← → Schritt · 1–9 Sprung · Home / End · Enter öffnet den Knoten · Esc schließt",
+  "viewer.story.hintShort": "← → Schritt · 1–9 Sprung · Esc schließt",
+  "viewer.story.allSteps": "← Alle Schritte",
+  "viewer.story.notInStep": "Nicht in diesem Schritt",
+  "viewer.story.nextStep": "Weiter →",
+  "viewer.story.backToExplanation": "← Erklären"
 }

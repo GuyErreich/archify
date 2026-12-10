@@ -19,6 +19,8 @@
         clone.style.removeProperty('clip-path');
         clone.removeAttribute('data-view-scale');
         clone.removeAttribute('data-focus-active');
+        clone.removeAttribute('data-story-step');
+        clone.removeAttribute('data-story-open-node');
         clone.removeAttribute('data-step-focus-active');
         clone.removeAttribute('data-step-focus-motion');
         clone.removeAttribute('data-step-handoff');
@@ -91,8 +93,13 @@
           el.removeAttribute('data-source-evidence-count');
           el.removeAttribute('data-source-evidence-original-label');
         });
-        Array.prototype.forEach.call(clone.querySelectorAll('[data-step-handoff-overlay]'), function (el) {
+        Array.prototype.forEach.call(clone.querySelectorAll('[data-step-handoff-overlay], [data-story-step-badge]'), function (el) {
           el.remove();
+        });
+        Array.prototype.forEach.call(clone.querySelectorAll('[data-story-highlight], [data-story-trace], [data-story-open-node]'), function (el) {
+          el.removeAttribute('data-story-highlight');
+          el.removeAttribute('data-story-trace');
+          el.removeAttribute('data-story-open-node');
         });
         Array.prototype.forEach.call(clone.querySelectorAll('[data-focus-match], [data-focus-selected]'), function (el) {
           el.removeAttribute('data-focus-match');
@@ -177,6 +184,8 @@
         });
         return !clone.hasAttribute('data-view-scale') &&
           !clone.hasAttribute('data-focus-active') &&
+          !clone.hasAttribute('data-story-step') &&
+          !clone.hasAttribute('data-story-open-node') &&
           !clone.hasAttribute('data-step-focus-active') &&
           !clone.hasAttribute('data-step-focus-motion') &&
           !clone.hasAttribute('data-step-handoff') &&
@@ -197,5 +206,5 @@
           !clone.hasAttribute('data-tree-any-collapsed') &&
           !clone.style.getPropertyValue('transform') &&
           !clone.style.getPropertyValue('clip-path') &&
-          clone.querySelectorAll('[data-ambient-flow-overlay], [data-reader-legend-corner], [data-focus-match], [data-focus-selected], [data-step-focus-match], [data-step-focus-selected], [data-step-focus-hidden], [data-step-focus-aria], [data-step-handoff-overlay], [data-step-handoff-role], [data-reach-match], [data-reach-origin], [data-reach-depth], [data-semantic-lens-overlay], [data-lens-match], [data-lens-selected], [data-lens-peer], [data-legend-bridge], [data-legend-kind], [data-legend-bridge-runtime], [data-legend-count], [data-legend-zero], [data-legend-selected], [data-legend-preview-match], [data-legend-preview-selected], [data-legend-preview-peer], [data-relationship-hit-overlay], [data-relationship-pulse-overlay], [data-relationship-preview], [data-relationship-preview-node], [data-relationship-preview-source], [data-relationship-preview-target], [data-intent-trace-overlay], [data-intent-trace-match], [data-intent-trace-selected], [data-route-probe-overlay], [data-route-journey-overlay], [data-route-match], [data-route-start], [data-route-end], [data-route-step], [data-route-candidate], [data-route-journey-state], [data-route-journey-current], [data-share-route-match], [data-share-route-step], [data-share-route-start], [data-share-route-end], [data-share-route-middle], [data-share-reach-match], [data-share-reach-origin], [data-share-reach-depth], [data-source-evidence-beacon], [data-source-evidence-count], [data-source-evidence-original-label], [data-detail], [data-detail-anchor], [data-tree-hidden], [data-tree-collapsed]').length === 0;
+          clone.querySelectorAll('[data-ambient-flow-overlay], [data-reader-legend-corner], [data-focus-match], [data-focus-selected], [data-step-focus-match], [data-step-focus-selected], [data-step-focus-hidden], [data-step-focus-aria], [data-step-handoff-overlay], [data-step-handoff-role], [data-story-step-badge], [data-story-highlight], [data-story-trace], [data-story-open-node], [data-reach-match], [data-reach-origin], [data-reach-depth], [data-semantic-lens-overlay], [data-lens-match], [data-lens-selected], [data-lens-peer], [data-legend-bridge], [data-legend-kind], [data-legend-bridge-runtime], [data-legend-count], [data-legend-zero], [data-legend-selected], [data-legend-preview-match], [data-legend-preview-selected], [data-legend-preview-peer], [data-relationship-hit-overlay], [data-relationship-pulse-overlay], [data-relationship-preview], [data-relationship-preview-node], [data-relationship-preview-source], [data-relationship-preview-target], [data-intent-trace-overlay], [data-intent-trace-match], [data-intent-trace-selected], [data-route-probe-overlay], [data-route-journey-overlay], [data-route-match], [data-route-start], [data-route-end], [data-route-step], [data-route-candidate], [data-route-journey-state], [data-route-journey-current], [data-share-route-match], [data-share-route-step], [data-share-route-start], [data-share-route-end], [data-share-route-middle], [data-share-reach-match], [data-share-reach-origin], [data-share-reach-depth], [data-source-evidence-beacon], [data-source-evidence-count], [data-source-evidence-original-label], [data-detail], [data-detail-anchor], [data-tree-hidden], [data-tree-collapsed]').length === 0;
       }
