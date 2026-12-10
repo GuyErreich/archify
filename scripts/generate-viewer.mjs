@@ -40,9 +40,11 @@ const fragments = [
   ['/* ARCHIFY:NODE_OUTLINE */', 'node-outline.js'],
   ['/* ARCHIFY:TREE_BRANCHES */', 'tree-branches.js'],
   ['/* ARCHIFY:FOCUS */', 'focus.js'],
+  ['/* ARCHIFY:FOCUS_HANDOFF */', 'focus-handoff.js', undefined, { optional: true }],
   ['/* ARCHIFY:INTENT_TRACE */', 'intent-trace.js'],
   ['/* ARCHIFY:SEMANTIC_LENS */', 'semantic-lens.js'],
   ['/* ARCHIFY:ROUTE_PROBE */', 'route-probe.js'],
+  ['/* ARCHIFY:GUIDED_VIEWS */', 'guided-views.js', undefined, { optional: true }],
   ['/* ARCHIFY:EXPORT_CLEANUP */', 'export-cleanup.js'],
 ];
 const childMarker = '/* ARCHIFY:EXPORT_CLEANUP */';
@@ -60,7 +62,9 @@ function reindent(source, spaces) {
 export function generateViewer({ root = defaultRoot, check = false } = {}) {
   const output = path.join(root, 'archify/assets/template.html');
   let generated = fs.readFileSync(path.join(root, 'viewer/template.source.html'), 'utf8');
-  for (const [marker, files, indent] of fragments) {
+  for (const [marker, files, indent, options = {}] of fragments) {
+    const parts = generated.split(marker);
+    if (parts.length === 1 && options.optional) continue;
     const fileList = Array.isArray(files) ? files : [files];
     const contents = fileList.map((file) => {
       const content = fs.readFileSync(path.join(root, 'viewer', file), 'utf8');
@@ -68,7 +72,6 @@ export function generateViewer({ root = defaultRoot, check = false } = {}) {
       return content;
     });
     const source = contents.join('');
-    const parts = generated.split(marker);
     if (parts.length !== 2) throw new Error(`Expected exactly one ${marker} marker in Viewer source (found ${parts.length - 1}).`);
     // Export owns the sole nested fragment; expand it before Cleanup.
     const expectedChild = files === childOwner ? childMarker : null;

@@ -1700,7 +1700,13 @@
         chip.removeAttribute('data-relations-expanded');
         if (options.preserveLensPlacement !== true) resetLensPlacement({ reposition: false });
         if (options.preserveView !== true && Archify.view && typeof Archify.view.reset === 'function') {
-          Archify.view.reset({ automatic: true });
+          var stepFocus = Archify.focusHandoff;
+          var stepActive = stepFocus && typeof stepFocus.active === 'function' && stepFocus.active();
+          if (stepActive) {
+            if (typeof stepFocus.restoreView === 'function') stepFocus.restoreView();
+          } else {
+            Archify.view.reset({ automatic: true });
+          }
         }
         if (options.updateUrl !== false) {
           try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}

@@ -53,6 +53,7 @@
       var STORY_FOLLOW_MIN_DWELL_MS = 1100;
       var STORY_FOLLOW_DURATION_MS = 320;
       var chapterButtons = [];
+      var MAX_VIEWS = 5;
       var handoffGeneration = 0;
       var currentHandoff = null;
       var previewGeneration = 0;
@@ -62,6 +63,7 @@
       var previewOwnerToken = 0;
 
       try { views = JSON.parse(data.textContent || '[]'); } catch (_) { views = []; }
+      if (views.length > MAX_VIEWS) views = views.slice(0, MAX_VIEWS);
       if (!views.length) return { count: 0, active: function () { return null; } };
       var canonicalNodeIds = Object.create(null);
       Array.prototype.forEach.call(svg.querySelectorAll('[data-node-id]'), function (node) {
@@ -85,7 +87,17 @@
       buildChapterIndex();
 
       function reducedMotion() {
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.reducedMotion === 'function') {
+          return Archify.focusHandoff.reducedMotion();
+        }
         return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      }
+
+      function handoffBusy() {
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.handoff === 'function') {
+          return !!Archify.focusHandoff.handoff();
+        }
+        return !!currentHandoff;
       }
 
       function findNode(id) {
@@ -95,6 +107,9 @@
       }
 
       function chapterDelta(previous, destination) {
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.delta === 'function') {
+          return Archify.focusHandoff.delta(previous ? previous.focus : [], destination ? destination.focus : []);
+        }
         var previousFocus = previous ? previous.focus : [];
         var destinationFocus = destination ? destination.focus : [];
         var previousIds = Object.create(null);
@@ -106,6 +121,26 @@
           enter: destinationFocus.filter(function (id) { return !previousIds[id]; }),
           leave: previousFocus.filter(function (id) { return !destinationIds[id]; })
         };
+      }
+
+      function applyViewFocus(ids, options) {
+        options = options || {};
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.apply === 'function') {
+          return Archify.focusHandoff.apply(ids, { hideUnmatched: options.hideUnmatched === true });
+        }
+        return Archify.focus.setMany(ids, {
+          toggle: false,
+          updateUrl: false,
+          mode: 'selection',
+          label: options.label,
+          hideChip: true
+        });
+      }
+
+      function clearViewFocus() {
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.clear === 'function') {
+          Archify.focusHandoff.clear({ cancelHandoff: false, resetView: false });
+        }
       }
 
       function chapterAnchor(previous, destination, outgoingBeatIndex, delta) {
@@ -121,6 +156,9 @@
       }
 
       function handoffMotionAllowed() {
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.motionAllowed === 'function') {
+          return Archify.focusHandoff.motionAllowed();
+        }
         if (document.hidden || reducedMotion()) return false;
         if (document.documentElement.getAttribute('data-embed') === 'true') return false;
         if (window.matchMedia && window.matchMedia('print').matches) return false;
@@ -189,6 +227,9 @@
       }
 
       function settleHandoff(reason) {
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.settleHandoff === 'function') {
+          return Archify.focusHandoff.settleHandoff(reason);
+        }
         var handoff = currentHandoff;
         if (!handoff) return false;
         if (handoff.holdTimer) clearTimeout(handoff.holdTimer);
@@ -200,6 +241,9 @@
       }
 
       function cancelHandoff(reason) {
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.cancelHandoff === 'function') {
+          return Archify.focusHandoff.cancelHandoff(reason);
+        }
         var handoff = currentHandoff;
         if (!handoff) return false;
         if (handoff.holdTimer) clearTimeout(handoff.holdTimer);
@@ -210,8 +254,26 @@
       }
 
       function afterHandoff(callback) {
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.afterHandoff === 'function') {
+          Archify.focusHandoff.afterHandoff(callback);
+          return;
+        }
         if (!currentHandoff) { callback(); return; }
         currentHandoff.finished.then(callback);
+      }
+
+      function presentChapterHandoff(previousIndex, nextIndex, anchor) {
+        if (!anchor) return;
+        drawHandoffAnchor(anchor);
+        var node = findNode(anchor);
+        var nodeLabel = node ? (node.getAttribute('data-node-label') || anchor) : anchor;
+        if (!handoffReceipt) return;
+        handoffReceipt.textContent = viewerText('viewer.guided.handoff', {
+          from: (previousIndex + 1 < 10 ? '0' : '') + (previousIndex + 1),
+          to: (nextIndex + 1 < 10 ? '0' : '') + (nextIndex + 1),
+          label: nodeLabel
+        });
+        handoffReceipt.hidden = false;
       }
 
       function beginHandoff(previousIndex, nextIndex, previous, destination, outgoingBeatIndex, reason) {
@@ -222,6 +284,20 @@
         }
         var delta = chapterDelta(previous, destination);
         var anchor = chapterAnchor(previous, destination, outgoingBeatIndex, delta);
+        if (Archify.focusHandoff && typeof Archify.focusHandoff.beginHandoff === 'function') {
+          return Archify.focusHandoff.beginHandoff(previous.focus, destination.focus, {
+            reason: reason,
+            anchor: anchor,
+            drawOverlay: false,
+            onClassify: function () { classifyHandoff(delta, anchor); },
+            onHold: function () { presentChapterHandoff(previousIndex, nextIndex, anchor); },
+            onClear: clearHandoffPresentation,
+            onComplete: function () {
+              syncStoryControlsDisabled();
+              syncChapterPreview();
+            }
+          });
+        }
         if (!handoffMotionAllowed()) {
           Archify.view.reveal(destination.focus, { instant: true, reason: reason });
           return null;
@@ -397,7 +473,7 @@
       }
 
       function chapterPreviewBlocked() {
-        if (document.hidden || playing || currentHandoff) return true;
+        if (document.hidden || playing || handoffBusy()) return true;
         if (document.documentElement.getAttribute('data-embed') === 'true') return true;
         if (window.matchMedia && window.matchMedia('print').matches) return true;
         if (svg.hasAttribute('data-route-picking') || svg.hasAttribute('data-route-active')) return true;
@@ -777,7 +853,7 @@
 
       function syncBeatLink() {
         var step = storyBeatIndex >= 0 ? storySteps[storyBeatIndex] : null;
-        var available = !!(activeIndex >= 0 && step && !currentHandoff);
+        var available = !!(activeIndex >= 0 && step && !handoffBusy());
         beatLink.disabled = !available;
         if (!beatLink.hasAttribute('data-copy-state')) beatLinkLabel.textContent = viewerText('viewer.guided.copyMoment');
         var description = available
@@ -1382,13 +1458,13 @@
 
       function syncStoryControlsDisabled() {
         Array.prototype.forEach.call(trail.querySelectorAll('[data-story-node]'), function (stop) {
-          stop.disabled = !!currentHandoff;
+          stop.disabled = handoffBusy();
         });
         syncBeatLink();
       }
 
       function selectStoryBeat(index) {
-        if (currentHandoff || activeIndex < 0 || index < 0 || index >= storySteps.length) return false;
+        if (handoffBusy() || activeIndex < 0 || index < 0 || index >= storySteps.length) return false;
         momentRestoreGeneration += 1;
         clearChapterPreview({ clearIntents: true });
         if (playing) pausePlayback();
@@ -1401,13 +1477,7 @@
         storyBeatElapsedMs = 0;
         storyBeatDwellMs = storyBeatDwell(storySteps.length);
         var view = views[activeIndex];
-        Archify.focus.setMany(view.focus, {
-          toggle: false,
-          updateUrl: false,
-          mode: 'selection',
-          label: view.label,
-          hideChip: true
-        });
+        applyViewFocus(view.focus, { label: view.label });
         setStoryBeat(index, { manual: true, center: true, pulse: true, follow: true });
         resetProgress(index / storySteps.length);
         renderPlayback();
@@ -1455,6 +1525,7 @@
         cancelHandoff('overview');
         activeIndex = -1;
         renderStoryTrail(null);
+        clearViewFocus();
         if (options.clearFocus !== false) Archify.focus.clear({ updateUrl: false });
         if (options.resetView !== false && Archify.view && typeof Archify.view.reset === 'function') {
           Archify.view.reset({ automatic: true });
@@ -1477,13 +1548,7 @@
         cancelHandoff('replaced');
         activeIndex = index;
         var view = views[index];
-        Archify.focus.setMany(view.focus, {
-          toggle: false,
-          updateUrl: false,
-          mode: 'selection',
-          label: view.label,
-          hideChip: true
-        });
+        applyViewFocus(view.focus, { label: view.label });
         renderStoryTrail(view);
         beginHandoff(previousIndex, index, previous, view, outgoingBeatIndex, options.playback === true ? 'playback' : 'guided');
         syncStoryControlsDisabled();
@@ -1706,6 +1771,9 @@
         clearPreview: function () { return clearChapterPreview({ clearIntents: true }); },
         isPlaying: function () { return playing; },
         handoff: function () {
+          if (Archify.focusHandoff && typeof Archify.focusHandoff.handoff === 'function') {
+            return Archify.focusHandoff.handoff();
+          }
           return currentHandoff ? { id: currentHandoff.id, mode: currentHandoff.mode, anchor: currentHandoff.anchor || null } : null;
         },
         active: function () { return activeIndex < 0 ? null : views[activeIndex].id; },

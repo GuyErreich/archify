@@ -148,6 +148,8 @@ html[data-motion="still"] .route-probe-flow {
 html[data-motion="still"] .route-journey-overlay,
 html[data-document-hidden="true"] .route-journey-overlay { display: none !important; }
 html[data-motion="still"] .relationship-pulse-overlay { display: none !important; }
+html[data-motion="still"] .step-handoff-overlay,
+html[data-document-hidden="true"] .step-handoff-overlay { display: none !important; }
 
 html[data-motion="still"] svg [data-node-id],
 html[data-motion="still"] svg [data-edge-from],

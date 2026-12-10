@@ -169,6 +169,8 @@ svg [data-detail-anchor] {
    the global zoom level. Reveal only their exact semantic matches. */
 svg[data-focus-active] [data-focus-match][data-detail],
 svg[data-focus-active] [data-focus-match] [data-detail],
+svg[data-step-focus-active] [data-step-focus-match][data-detail],
+svg[data-step-focus-active] [data-step-focus-match] [data-detail],
 svg[data-reach-active] [data-reach-match][data-detail],
 svg[data-reach-active] [data-reach-match] [data-detail],
 svg[data-lens-active] [data-lens-match][data-detail],
@@ -187,6 +189,7 @@ svg [data-node-id]:focus-visible [data-detail] {
   pointer-events: auto;
 }
 svg[data-focus-active] [data-focus-match] [data-detail-anchor],
+svg[data-step-focus-active] [data-step-focus-match] [data-detail-anchor],
 svg[data-reach-active] [data-reach-match] [data-detail-anchor],
 svg[data-lens-active] [data-lens-match] [data-detail-anchor],
 svg[data-legend-preview-active] [data-legend-preview-match] [data-detail-anchor],
@@ -442,6 +445,30 @@ svg[data-legend-preview-active] [data-graph-role="automatic-crossover"]:has(> [d
 svg[data-lens-active] [data-graph-role="automatic-crossover"]:has(> [data-lens-match]) > [data-graph-role="automatic-crossover-underlay"] { opacity: 1; }
 svg[data-legend-preview-active] [data-graph-role="automatic-crossover"]:has(> [data-legend-preview-peer]) > [data-graph-role="automatic-crossover-underlay"],
 svg[data-lens-active] [data-graph-role="automatic-crossover"]:has(> [data-lens-peer]) > [data-graph-role="automatic-crossover-underlay"] { opacity: 0.62; }
+/* Step / guided-view layer sits under Passport. Hidden unmatched nodes are
+   non-interactive; dimmed unmatched nodes keep pointer events so Passport
+   can still select them on top of an active step. */
+svg[data-step-focus-active] [data-node-id],
+svg[data-step-focus-active] [data-edge-from] { opacity: 0.13; }
+svg[data-step-focus-active] [data-graph-role="automatic-crossover"] > [data-graph-role="automatic-crossover-underlay"] { opacity: 0.13; }
+svg[data-step-focus-active] [data-lifecycle-rail] { opacity: 0; }
+svg[data-step-focus-active] [data-step-focus-match] { opacity: 1; }
+svg[data-step-focus-active] [data-graph-role="automatic-crossover"]:has(> [data-step-focus-match]) > [data-graph-role="automatic-crossover-underlay"] { opacity: 1; }
+svg[data-step-focus-active] [data-step-focus-selected] {
+  filter: drop-shadow(0 0 10px var(--frontend-stroke));
+}
+svg[data-step-handoff] [data-node-id][data-step-handoff-role="stay"] { opacity: 1; }
+svg[data-step-handoff] [data-node-id][data-step-handoff-role="enter"] { opacity: 0.78; }
+svg[data-step-handoff] [data-node-id][data-step-handoff-role="leave"] { opacity: 0.26; }
+.step-handoff-overlay { pointer-events: none; }
+.step-handoff-anchor {
+  fill: none;
+  stroke: var(--frontend-stroke);
+  stroke-width: 1.5;
+  opacity: 0.85;
+}
+svg[data-step-focus-motion="instant"] [data-node-id],
+svg[data-step-focus-motion="instant"] [data-edge-from] { transition: none; }
 svg[data-focus-active] [data-node-id],
 svg[data-focus-active] [data-edge-from] { opacity: 0.13; }
 svg[data-focus-active] [data-graph-role="automatic-crossover"] > [data-graph-role="automatic-crossover-underlay"] { opacity: 0.13; }
@@ -450,6 +477,14 @@ svg[data-focus-active] [data-focus-match] { opacity: 1; }
 svg[data-focus-active] [data-graph-role="automatic-crossover"]:has(> [data-focus-match]) > [data-graph-role="automatic-crossover-underlay"] { opacity: 1; }
 svg[data-focus-active] [data-focus-selected] {
   filter: drop-shadow(0 0 10px var(--frontend-stroke));
+}
+/* Step-hidden must outrank Passport dim/match (same (0,2,1) specificity as
+   [data-node-id] / [data-focus-match], plus a dual-active selector that beats
+   higher-specificity Passport node/edge/neighbor rules). */
+svg[data-step-focus-active] [data-step-focus-hidden],
+svg[data-step-focus-active][data-focus-active] [data-step-focus-hidden] {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Authored Reachability is a bounded graph query over the relationships
