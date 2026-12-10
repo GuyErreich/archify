@@ -6230,12 +6230,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     /* Layout A keeps the stepper bar inside a 1440×900 fold: the page is a
        100dvh flex column, the canvas shrinks, and the drawer opens above the
        docked bar instead of pushing it off-screen. */
-    html[data-story-layout="stepper"]:not([data-embed="true"]) body {
+    html:is([data-story-layout="stepper"], [data-story-layout="stage"]):not([data-embed="true"]) body {
       height: 100dvh;
       min-height: 0;
       overflow: hidden;
     }
-    html[data-story-layout="stepper"]:not([data-embed="true"]) .container {
+    html:is([data-story-layout="stepper"], [data-story-layout="stage"]):not([data-embed="true"]) .container {
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
@@ -6244,11 +6244,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       max-height: calc(100dvh - var(--archify-page-top) - 2rem);
       min-height: 0;
     }
-    html[data-story-layout="stepper"]:not([data-embed="true"]) .header {
+    html:is([data-story-layout="stepper"], [data-story-layout="stage"]):not([data-embed="true"]) .header {
       flex: none;
       margin-bottom: 0;
     }
-    html[data-story-layout="stepper"]:not([data-embed="true"]) .diagram-container {
+    html:is([data-story-layout="stepper"], [data-story-layout="stage"]):not([data-embed="true"]) .diagram-container {
       display: flex;
       flex: 1 1 auto;
       align-items: center;
@@ -6256,28 +6256,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       min-height: 0;
       overflow: hidden;
     }
-    html[data-story-layout="stepper"]:not([data-embed="true"]) .diagram-container > svg {
+    html:is([data-story-layout="stepper"], [data-story-layout="stage"]):not([data-embed="true"]) .diagram-container > svg {
       flex: 1 1 auto;
       height: 100%;
       width: 100%;
       min-height: 0;
       min-width: 0;
     }
-    html[data-story-layout="stepper"]:not([data-embed="true"]) .story-stepper-host {
+    html:is([data-story-layout="stepper"], [data-story-layout="stage"]):not([data-embed="true"]) .story-stepper-host {
       flex: none;
       display: flex;
       flex-direction: column;
       min-height: 0;
       margin-top: 0;
     }
-    html[data-story-layout="stepper"]:not([data-embed="true"]) .story-drawer:not([hidden]) {
+    html:is([data-story-layout="stepper"], [data-story-layout="stage"]):not([data-embed="true"]) .story-drawer:not([hidden]) {
       flex: 0 1 auto;
       max-height: min(28vh, 14rem);
       overflow: auto;
       margin-bottom: 0.5rem;
     }
-    html[data-story-layout="stepper"]:not([data-embed="true"]) .reader-rail,
-    html[data-story-layout="stepper"]:not([data-embed="true"]) .rail-reveal {
+    html:is([data-story-layout="stepper"], [data-story-layout="stage"]):not([data-embed="true"]) .reader-rail,
+    html:is([data-story-layout="stepper"], [data-story-layout="stage"]):not([data-embed="true"]) .rail-reveal {
       display: none;
     }
 
@@ -6601,10 +6601,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
 
     @media (max-width: 720px) {
-      html[data-story-layout="stepper"]:not([data-embed="true"]) .container {
+      html:is([data-story-layout="stepper"], [data-story-layout="stage"]):not([data-embed="true"]) .container {
         padding-bottom: 4.4rem;
       }
-      html[data-story-layout="stepper"]:not([data-embed="true"]) .story-stepper-host {
+      html:is([data-story-layout="stepper"], [data-story-layout="stage"]):not([data-embed="true"]) .story-stepper-host {
         height: 0;
         margin: 0;
         overflow: visible;
@@ -13118,6 +13118,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         infoHost: function () { return info; }
       };
     })();
+    Archify.storyLayouts.stage = Archify.storyLayouts.stepper;
 
 
     /* ============================================================
@@ -13563,7 +13564,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var svg = document.querySelector('.diagram-container svg');
       var container = document.querySelector('.diagram-container');
       var documentPayload = null;
-      var layoutName = 'stepper';
+      var layoutName = 'stage';
       var steps = [];
       var elements = {};
       var stepIndex = 0;
@@ -13572,7 +13573,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var adapter = null;
       var badges = [];
       var writingHash = false;
-      var LAYOUTS = { stepper: true, popover: true, rail: true };
+      var LAYOUTS = { stage: true, stepper: true, popover: true, rail: true };
 
       try { documentPayload = JSON.parse(dataNode.textContent || '{}'); } catch (_) { documentPayload = null; }
       if (!documentPayload || !Array.isArray(documentPayload.steps) || !documentPayload.steps.length) {
@@ -13581,7 +13582,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       layoutName = LAYOUTS[html.getAttribute('data-story-layout')]
         ? html.getAttribute('data-story-layout')
-        : (LAYOUTS[documentPayload.layout] ? documentPayload.layout : 'stepper');
+        : (LAYOUTS[documentPayload.layout] ? documentPayload.layout : 'stage');
       steps = documentPayload.steps;
       elements = documentPayload.elements && typeof documentPayload.elements === 'object'
         ? documentPayload.elements
@@ -13591,7 +13592,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       html.setAttribute('data-story-active', 'true');
       disableGuidedViews();
 
-      adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName]) || (Archify.storyLayouts && Archify.storyLayouts.stepper) || null;
+      adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName])
+        || (Archify.storyLayouts && Archify.storyLayouts.stepper)
+        || null;
       if (adapter && typeof adapter.mount === 'function') adapter.mount(publicApi(), document);
 
       var boot = readHash(0);
