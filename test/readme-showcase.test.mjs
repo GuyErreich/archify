@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parse } from 'yaml';
 import { verifyShowcaseSceneArtifacts } from '../scripts/build-readme-showcase.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -552,7 +553,11 @@ test('all README languages end with the self-hosted star history chart', () => {
     assert.equal(readme.trimEnd().endsWith('</p>'), true, `${filename}: Star History must remain the final section`);
   }
 
-  assert.match(workflow, /permissions:\n  contents: write/);
+  const parsed = parse(workflow);
+  assert.deepEqual(parsed.permissions, {});
+  assert.equal(parsed.jobs.update.if, "github.repository == 'tt-a1i/archify'");
+  assert.equal(parsed.jobs.update['timeout-minutes'], 15);
+  assert.deepEqual(parsed.jobs.update.permissions, { contents: 'write' });
   assert.match(workflow, /narayann7\/star-history-action@[0-9a-f]{40}/);
   // Upstream PR #6 migrates setup-node to Node 24 without the v1.0.6 chart changes.
   assert.match(workflow, /narayann7\/star-history-action@00dfada13f106e4114ee46728aa415857078e76c\s/);

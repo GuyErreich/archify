@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 import {
   avatarMediaType,
   buildContributorsSvg,
@@ -267,11 +268,15 @@ test('contributors publishing fast-forwards a data branch and refuses main or de
 
 test('the contributors workflow publishes the data branch instead of main or dev', () => {
   const workflow = fs.readFileSync(path.join(repoRoot, '.github', 'workflows', 'contributors.yml'), 'utf8');
+  const parsed = parse(workflow);
   assert.match(workflow, /^name: Contributors/m);
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /schedule:/);
   assert.match(workflow, /cron: '15 5 \* \* 1'/);
-  assert.match(workflow, /permissions:\n  contents: write/);
+  assert.deepEqual(parsed.permissions, {});
+  assert.equal(parsed.jobs.update.if, "github.repository == 'tt-a1i/archify'");
+  assert.equal(parsed.jobs.update['timeout-minutes'], 15);
+  assert.deepEqual(parsed.jobs.update.permissions, { contents: 'write' });
   assert.match(workflow, /actions\/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09/);
   assert.match(workflow, /actions\/setup-node@a0853c24544627f65ddf259abe73b1d18a591444/);
   assert.match(workflow, /node-version: 22/);

@@ -349,7 +349,7 @@ test('GitHub Pages deploys the verified website artifact only after every reposi
   assert.match(job, /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
   const jobs = parse(workflow).jobs;
   const dependencies = jobs['deploy-pages'].needs;
-  for (const gate of ['test', 'canonical-test', 'webm-artifact', 'zip-freshness', 'published-update-manifest', 'package-smoke', 'windows-test-portability', 'website']) {
+  for (const gate of ['secret-scan', 'test', 'canonical-test', 'webm-artifact', 'zip-freshness', 'published-update-manifest', 'package-smoke', 'windows-test-portability', 'website']) {
     assert.ok(dependencies.includes(gate), `Pages deployment must require ${gate}`);
   }
   assert.match(job, /pages: write/);

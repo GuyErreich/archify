@@ -6,8 +6,7 @@ on:
     - cron: '15 5 * * 1'
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: contributors-svg
@@ -15,8 +14,11 @@ concurrency:
 
 jobs:
   update:
+    if: github.repository == 'tt-a1i/archify'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
