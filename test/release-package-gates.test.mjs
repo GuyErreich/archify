@@ -23,18 +23,30 @@ const canonicalZipTest = (name, fn) => test(name, {
   skip: canonicalZipSkip,
 }, fn);
 
-function unzipCommand() {
-  if (process.platform !== 'win32') return 'unzip';
-  const candidates = [
-    process.env.UNZIP,
-    'C:\\Program Files\\Git\\usr\\bin\\unzip.exe',
-    'unzip',
-  ].filter(Boolean);
-  return candidates.find(candidate => candidate === 'unzip' || fs.existsSync(candidate)) || 'unzip';
+function windowsGitUnzip() {
+  const git = spawnSync('where.exe', ['git'], { encoding: 'utf8' });
+  if (git.status !== 0) return [];
+  return git.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+    .map((gitPath) => path.resolve(path.dirname(gitPath), '..', 'usr', 'bin', 'unzip.exe'));
 }
 
 function spawnUnzip(args, options = {}) {
-  return spawnSync(unzipCommand(), args, { encoding: 'utf8', ...options });
+  const unzipCandidates = [...new Set(process.platform === 'win32'
+    ? [
+      process.env.UNZIP,
+      'C:\\Program Files\\Git\\usr\\bin\\unzip.exe',
+      'C:\\Program Files (x86)\\Git\\usr\\bin\\unzip.exe',
+      ...windowsGitUnzip(),
+      'unzip',
+    ].filter(Boolean)
+    : ['unzip'])];
+  let result;
+  for (const unzip of unzipCandidates) {
+    if (path.isAbsolute(unzip) && !fs.existsSync(unzip)) continue;
+    result = spawnSync(unzip, args, { encoding: 'utf8', ...options });
+    if (result.error?.code !== 'ENOENT') break;
+  }
+  return result;
 }
 
 function spawnFailure(result) {
