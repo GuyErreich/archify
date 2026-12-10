@@ -43,7 +43,7 @@
       var svg = document.querySelector('.diagram-container svg');
       var container = document.querySelector('.diagram-container');
       var documentPayload = null;
-      var layoutName = 'stage';
+      var layoutName = 'stepper';
       var steps = [];
       var elements = {};
       var stepIndex = 0;
@@ -52,7 +52,7 @@
       var adapter = null;
       var badges = [];
       var writingHash = false;
-      var LAYOUTS = { stage: true, stepper: true, popover: true, rail: true };
+      var LAYOUTS = { stepper: true, popover: true, rail: true };
 
       try { documentPayload = JSON.parse(dataNode.textContent || '{}'); } catch (_) { documentPayload = null; }
       if (!documentPayload || !Array.isArray(documentPayload.steps) || !documentPayload.steps.length) {
@@ -61,7 +61,7 @@
 
       layoutName = LAYOUTS[html.getAttribute('data-story-layout')]
         ? html.getAttribute('data-story-layout')
-        : (LAYOUTS[documentPayload.layout] ? documentPayload.layout : 'stage');
+        : (LAYOUTS[documentPayload.layout] ? documentPayload.layout : 'stepper');
       steps = documentPayload.steps;
       elements = documentPayload.elements && typeof documentPayload.elements === 'object'
         ? documentPayload.elements
@@ -71,9 +71,7 @@
       html.setAttribute('data-story-active', 'true');
       disableGuidedViews();
 
-      adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName])
-        || (Archify.storyLayouts && Archify.storyLayouts.stepper)
-        || null;
+      adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName]) || (Archify.storyLayouts && Archify.storyLayouts.stepper) || null;
       if (adapter && typeof adapter.mount === 'function') adapter.mount(publicApi(), document);
 
       var boot = readHash(0);

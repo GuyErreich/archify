@@ -193,4 +193,3 @@
         infoHost: function () { return info; }
       };
     })();
-    Archify.storyLayouts.stage = Archify.storyLayouts.stepper;
