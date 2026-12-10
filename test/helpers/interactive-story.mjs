@@ -306,3 +306,50 @@ export function compileInteractiveFixtures(dir, layouts = STORY_LAYOUTS) {
   }
   return { files, documents, native };
 }
+
+export const explainFixtureDir = path.resolve(here, '..', 'fixtures', 'archify-explain');
+export const V2_STAGE_FIXTURE_FILE = 'v2-stage-walkthrough.json';
+
+export const V2_STAGE_STEPS = {
+  auto: { index: 0, id: 'nameWrapper' },
+  codeDiff: { index: 1, id: 'delegateArgv' },
+  precedence: { index: 2, id: 'routeStory' },
+  data: { index: 3, id: 'compileDocument' },
+  callout: { index: 4, id: 'embedPayload' },
+  overview: { index: 5, id: 'seeWholePath' },
+};
+
+export function loadExplainFixture(file) {
+  return JSON.parse(fs.readFileSync(path.join(explainFixtureDir, file), 'utf8'));
+}
+
+export function renderArchitectureHtml(dir, diagram, { repoRoot } = {}) {
+  const input = path.join(dir, 'diagram.json');
+  const native = path.join(dir, 'native.html');
+  fs.writeFileSync(input, `${JSON.stringify(diagram, null, 2)}\n`);
+  execFileSync(process.execPath, [
+    path.join(skillRoot, 'renderers/architecture/render-architecture.mjs'),
+    input,
+    native,
+  ], {
+    timeout: 60000,
+    maxBuffer: 16 * 1024 * 1024,
+    env: {
+      ...process.env,
+      ARCHIFY_UPDATE_CHECK_DISABLED: '1',
+      ...(repoRoot ? { ARCHIFY_REPO_ROOT: repoRoot } : {}),
+    },
+  });
+  return native;
+}
+
+export function compileV2StageWalkthrough(dir, { revision, repoRoot } = {}) {
+  const spec = loadExplainFixture(V2_STAGE_FIXTURE_FILE);
+  if (revision) spec.views[0].diagram.meta.repository.revision = revision;
+  const native = renderArchitectureHtml(dir, spec.views[0].diagram, { repoRoot });
+  const { document, warnings } = compileInteractiveStory(spec, { layout: 'stage' });
+  const html = buildInteractiveStoryHtml(fs.readFileSync(native, 'utf8'), document);
+  const file = path.join(dir, 'stage.html');
+  fs.writeFileSync(file, html);
+  return { file, document, warnings, spec };
+}
