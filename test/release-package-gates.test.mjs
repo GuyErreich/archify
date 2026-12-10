@@ -41,9 +41,20 @@ function spawnUnzip(args, options = {}) {
   }
   if (args[0] === '-Z1' && args.length === 2) {
     const listing = spawn('tar', ['-tf', path.basename(args[1])], { cwd: path.dirname(args[1]) });
-    return { ...listing, stdout: String(listing.stdout || '').replaceAll('\\', '/') };
+    return { ...listing, stdout: normalizeZipListing(listing.stdout) };
   }
   return spawn('tar', args);
+}
+
+function normalizeZipListing(stdout) {
+  // unzip -Z1 prints POSIX paths with LF; Windows tar lists with CRLF and may use '\'.
+  return String(stdout || '')
+    .replaceAll('\r\n', '\n')
+    .replaceAll('\r', '\n')
+    .replaceAll('\\', '/')
+    .split('\n')
+    .map((line) => line.replace(/^\.\//, ''))
+    .join('\n');
 }
 
 function spawnFailure(result) {
@@ -786,7 +797,7 @@ canonicalZipTest('built archives contain the embedded notifier runtime', () => {
 
     const listing = spawnUnzip(['-Z1', archive]);
     assert.equal(listing.status, 0, spawnFailure(listing));
-    const entries = new Set(listing.stdout.trim().split('\n'));
+    const entries = new Set(listing.stdout.trim().split(/\r?\n/).filter(Boolean));
     assert.ok(entries.has('archify/skill-release.json'));
     assert.ok(entries.has('archify/scripts/check-update.mjs'));
     assert.ok(entries.has('archify/scripts/delivery-update-child.mjs'));
