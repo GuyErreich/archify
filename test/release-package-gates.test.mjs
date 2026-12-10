@@ -23,30 +23,27 @@ const canonicalZipTest = (name, fn) => test(name, {
   skip: canonicalZipSkip,
 }, fn);
 
-function windowsGitUnzip() {
-  const git = spawnSync('where.exe', ['git'], { encoding: 'utf8' });
-  if (git.status !== 0) return [];
-  return git.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
-    .map((gitPath) => path.resolve(path.dirname(gitPath), '..', 'usr', 'bin', 'unzip.exe'));
-}
-
 function spawnUnzip(args, options = {}) {
-  const unzipCandidates = [...new Set(process.platform === 'win32'
-    ? [
-      process.env.UNZIP,
-      'C:\\Program Files\\Git\\usr\\bin\\unzip.exe',
-      'C:\\Program Files (x86)\\Git\\usr\\bin\\unzip.exe',
-      ...windowsGitUnzip(),
-      'unzip',
-    ].filter(Boolean)
-    : ['unzip'])];
-  let result;
-  for (const unzip of unzipCandidates) {
-    if (path.isAbsolute(unzip) && !fs.existsSync(unzip)) continue;
-    result = spawnSync(unzip, args, { encoding: 'utf8', ...options });
-    if (result.error?.code !== 'ENOENT') break;
+  const spawn = (command, mapped, extra = {}) => spawnSync(command, mapped, {
+    encoding: 'utf8',
+    ...options,
+    ...extra,
+  });
+  if (process.platform !== 'win32') return spawn('unzip', args);
+
+  // windows-latest does not ship unzip on PATH. bsdtar reads zip archives; use
+  // basename + cwd so a drive-letter colon is not parsed as a remote host.
+  if (args[0] === '-q' && args[2] === '-d' && args.length === 4) {
+    const archiveDir = path.dirname(args[1]);
+    return spawn('tar', ['-xf', path.basename(args[1]), '-C', path.relative(archiveDir, args[3]) || '.'], {
+      cwd: archiveDir,
+    });
   }
-  return result;
+  if (args[0] === '-Z1' && args.length === 2) {
+    const listing = spawn('tar', ['-tf', path.basename(args[1])], { cwd: path.dirname(args[1]) });
+    return { ...listing, stdout: String(listing.stdout || '').replaceAll('\\', '/') };
+  }
+  return spawn('tar', args);
 }
 
 function spawnFailure(result) {
