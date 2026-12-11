@@ -13,14 +13,22 @@
     (function () {
       try {
         var theme = null;
+        var view = null;
         try {
-          var param = new URLSearchParams(window.location.search).get('theme');
+          var params = new URLSearchParams(window.location.search);
+          var param = params.get('theme');
           if (param === 'light' || param === 'dark') theme = param;
-          if (new URLSearchParams(window.location.search).get('embed') === '1') {
+          if (params.get('embed') === '1') {
             document.documentElement.setAttribute('data-embed', 'true');
           }
-          if (new URLSearchParams(window.location.search).get('present') === '1') {
+          if (params.get('present') === '1') {
             document.documentElement.setAttribute('data-present', 'true');
+          }
+          var layoutParam = params.get('layout');
+          if (layoutParam) {
+            layoutParam = String(layoutParam).toLowerCase();
+            if (layoutParam === 'deck') layoutParam = 'dock';
+            if (layoutParam === 'stage' || layoutParam === 'split' || layoutParam === 'dock') view = layoutParam;
           }
         } catch (_) {}
         if (!theme) {
@@ -30,6 +38,15 @@
           theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         }
         document.documentElement.setAttribute('data-theme', theme);
+        if (!view) {
+          try { view = localStorage.getItem('archify-story-layout'); } catch (_) {}
+          if (view) {
+            view = String(view).toLowerCase();
+            if (view === 'deck') view = 'dock';
+          }
+        }
+        if (view !== 'stage' && view !== 'split' && view !== 'dock') view = 'stage';
+        document.documentElement.setAttribute('data-story-view', view);
       } catch (_) {}
     })();
   </script>
@@ -46,9 +63,10 @@
   <!-- ARCHIFY:DIAGNOSIS_END -->
 </head>
 <body>
-  <!-- Toolbar: theme, live visual style, trace motion, presentation stage, and export.
+  <!-- Toolbar: theme, live visual style, page layout, trace motion, presentation stage, and export.
        Motion appears only for trace-enabled artifacts and has no shortcut;
-       Keyboard: T toggles theme, S cycles style, F toggles the stage, E opens export. -->
+       Layout appears only on interactive story pages (html[data-story-active=true]).
+       Keyboard: T toggles theme, S cycles style, L cycles page layout on stories, F toggles the stage, E opens export. -->
   <div class="toolbar" role="toolbar" aria-label="{{i18n:viewer.toolbar.actions}}">
     <div class="toolbar-group">
     <button id="btn-theme" type="button"
@@ -90,6 +108,37 @@
         <button class="preset-option" data-preset-value="editorial" type="button" role="menuitemradio" aria-checked="false" tabindex="-1">
           <span class="preset-option-swatch editorial" aria-hidden="true"></span>
           <span class="preset-option-copy"><strong>{{i18n:viewer.preset.editorial}}</strong><small>{{i18n:viewer.preset.editorial.hint}}</small></span>
+          <span class="preset-option-check" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+    <div class="layout-wrap">
+      <button id="btn-layout" type="button" hidden
+              title="{{i18n:viewer.layout.choose.title}}"
+              aria-label="{{i18n:viewer.layout.choose}}"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="layout-menu"
+              aria-keyshortcuts="L">
+        <span class="layout-control-mark" aria-hidden="true"></span>
+        <span id="layout-label">{{i18n:viewer.layout.stage}}</span>
+        <span class="toolbar-icon toolbar-chevron" aria-hidden="true"></span>
+      </button>
+      <div class="preset-menu layout-menu" id="layout-menu" role="menu" aria-label="{{i18n:viewer.layout.menu}}">
+        <div class="preset-menu-heading" role="presentation"><span>{{i18n:viewer.layout.heading}}</span><span class="preset-menu-shortcut"><kbd>L</kbd>{{i18n:viewer.layout.cycles}}</span></div>
+        <button class="preset-option" data-layout-value="stage" type="button" role="menuitemradio" aria-checked="false" tabindex="-1">
+          <span class="layout-option-thumb stage" aria-hidden="true"></span>
+          <span class="preset-option-copy"><strong>{{i18n:viewer.layout.stage}}</strong><small>{{i18n:viewer.layout.stage.hint}}</small></span>
+          <span class="preset-option-check" aria-hidden="true"></span>
+        </button>
+        <button class="preset-option" data-layout-value="split" type="button" role="menuitemradio" aria-checked="false" tabindex="-1">
+          <span class="layout-option-thumb split" aria-hidden="true"></span>
+          <span class="preset-option-copy"><strong>{{i18n:viewer.layout.split}}</strong><small>{{i18n:viewer.layout.split.hint}}</small></span>
+          <span class="preset-option-check" aria-hidden="true"></span>
+        </button>
+        <button class="preset-option" data-layout-value="dock" type="button" role="menuitemradio" aria-checked="false" tabindex="-1">
+          <span class="layout-option-thumb dock" aria-hidden="true"></span>
+          <span class="preset-option-copy"><strong>{{i18n:viewer.layout.dock}}</strong><small>{{i18n:viewer.layout.dock.hint}}</small></span>
           <span class="preset-option-check" aria-hidden="true"></span>
         </button>
       </div>
@@ -365,7 +414,7 @@
           </button>
         </div>
         <div class="diagram-guide-shortcuts" aria-label="{{i18n:viewer.guide.shortcuts}}">
-          <span><kbd>E</kbd> {{i18n:viewer.guide.shortcut.export}}</span><span><kbd>T</kbd> {{i18n:viewer.guide.shortcut.theme}}</span><span><kbd>S</kbd> {{i18n:viewer.guide.shortcut.style}}</span><span><kbd>0</kbd> {{i18n:viewer.guide.shortcut.reset}}</span><span><kbd>+</kbd> {{i18n:viewer.guide.shortcut.zoomIn}}</span><span><kbd>-</kbd> {{i18n:viewer.guide.shortcut.zoomOut}}</span><span><kbd>Esc</kbd> {{i18n:viewer.guide.shortcut.close}}</span>
+          <span><kbd>E</kbd> {{i18n:viewer.guide.shortcut.export}}</span><span><kbd>T</kbd> {{i18n:viewer.guide.shortcut.theme}}</span><span><kbd>S</kbd> {{i18n:viewer.guide.shortcut.style}}</span><span data-story-layout-shortcut=""><kbd>L</kbd> {{i18n:viewer.guide.shortcut.layout}}</span><span data-story-lens-shortcut=""><kbd>L</kbd> {{i18n:viewer.guide.shortcut.lens}}</span><span><kbd>0</kbd> {{i18n:viewer.guide.shortcut.reset}}</span><span><kbd>+</kbd> {{i18n:viewer.guide.shortcut.zoomIn}}</span><span><kbd>-</kbd> {{i18n:viewer.guide.shortcut.zoomOut}}</span><span><kbd>Esc</kbd> {{i18n:viewer.guide.shortcut.close}}</span>
         </div>
         <p class="diagram-guide-feedback" id="diagram-guide-feedback" aria-live="polite"></p>
         <a class="diagram-guide-credit" href="https://github.com/tt-a1i/archify" target="_blank" rel="noopener noreferrer"><span>{{i18n:viewer.guide.credit}}</span><span class="diagram-guide-credit-link"><span class="diagram-guide-star" aria-hidden="true"></span>{{i18n:viewer.guide.star}} <span aria-hidden="true">&#8599;</span></span></a>
@@ -847,7 +896,7 @@
 
       attachToolbarNavigation(
         document.querySelector('.toolbar'),
-        ':scope > .toolbar-group > button, :scope > .toolbar-group > .preset-wrap > #btn-preset, :scope > .analysis-entry, :scope > .export-wrap > #btn-export'
+        ':scope > .toolbar-group > button, :scope > .toolbar-group > .preset-wrap > #btn-preset, :scope > .toolbar-group > .layout-wrap > #btn-layout, :scope > .analysis-entry, :scope > .export-wrap > #btn-export'
       );
       attachToolbarNavigation(document.querySelector('.diagram-nav'), ':scope > button');
       attachToolbarNavigation(document.querySelector('.rail-controls'), ':scope > button');
@@ -907,6 +956,7 @@
       function open(focusLast) {
         if (html.getAttribute('data-embed') === 'true') return false;
         if (Archify.exportMenu && Archify.exportMenu.isOpen()) Archify.exportMenu.close(false);
+        if (Archify.storyView && Archify.storyView.isOpen()) Archify.storyView.close(false);
         menu.classList.add('open');
         btn.setAttribute('aria-expanded', 'true');
         var available = options();
@@ -969,6 +1019,216 @@
         }
       });
       return { cycle: cycle, apply: apply, current: current, authored: authored, open: open, close: close, isOpen: isOpen };
+    })();
+
+    /* ============================================================
+       Story page layout — Stage / Split / Dock. The v2 story adapter
+       stays `data-story-layout="stage"`; this switch only rearranges
+       chrome via `data-story-view`. Hidden on static diagrams.
+       ============================================================ */
+    Archify.storyView = (function () {
+      var VIEWS = ['stage', 'split', 'dock'];
+      var STORAGE_KEY = 'archify-story-layout';
+      var html = document.documentElement;
+      var btn = document.getElementById('btn-layout');
+      var label = document.getElementById('layout-label');
+      var menu = document.getElementById('layout-menu');
+      var LABELS = {
+        stage: viewerText('viewer.layout.stage'),
+        split: viewerText('viewer.layout.split'),
+        dock: viewerText('viewer.layout.dock')
+      };
+
+      function options() {
+        return menu ? Array.prototype.slice.call(menu.querySelectorAll('[data-layout-value]')) : [];
+      }
+      function normalize(value) {
+        if (value == null) return null;
+        var view = String(value).toLowerCase();
+        if (view === 'deck') view = 'dock';
+        return VIEWS.indexOf(view) >= 0 ? view : null;
+      }
+      function current() {
+        return normalize(html.getAttribute('data-story-view')) || 'stage';
+      }
+      function storyActive() {
+        return html.getAttribute('data-story-active') === 'true';
+      }
+      function writeStored(view) {
+        try { localStorage.setItem(STORAGE_KEY, view); } catch (_) {}
+      }
+      function syncUi(view) {
+        if (!btn || !label || !menu) return;
+        btn.setAttribute('data-layout-option', view);
+        label.textContent = LABELS[view] || view;
+        btn.setAttribute('aria-label', viewerText('viewer.layout.current', { layout: LABELS[view] || view }));
+        btn.title = viewerText('viewer.layout.choose.title');
+        options().forEach(function (option) {
+          option.setAttribute('aria-checked', String(option.getAttribute('data-layout-value') === view));
+        });
+      }
+      function refitCamera() {
+        requestAnimationFrame(function () {
+          var adapter = Archify.storyLayouts && Archify.storyLayouts.stage;
+          var step = Archify.storyController && typeof Archify.storyController.step === 'function'
+            ? Archify.storyController.step()
+            : null;
+          if (adapter && typeof adapter.frame === 'function' && step) adapter.frame(step);
+        });
+      }
+      function apply(mode, options) {
+        options = options || {};
+        var view = normalize(mode);
+        if (!view) return false;
+        var previous = current();
+        html.setAttribute('data-story-view', view);
+        if (options.persist !== false) writeStored(view);
+        syncUi(view);
+        if (Archify.storyLayouts && Archify.storyLayouts.stage &&
+            typeof Archify.storyLayouts.stage.applyView === 'function') {
+          Archify.storyLayouts.stage.applyView();
+        }
+        if (view !== previous || options.force) {
+          try {
+            document.dispatchEvent(new CustomEvent('archify:story-view-change', {
+              detail: { view: view, previous: previous }
+            }));
+          } catch (_) {}
+        }
+        if (options.refit && storyActive()) refitCamera();
+        if (isOpen()) requestAnimationFrame(placeMenu);
+        return true;
+      }
+      function nextAfter(view) {
+        var index = VIEWS.indexOf(view);
+        return VIEWS[(index + 1) % VIEWS.length];
+      }
+      function cycle() {
+        if (!storyActive()) return false;
+        return apply(nextAfter(current()), { persist: true, refit: true });
+      }
+      function isOpen() { return Boolean(menu && menu.classList.contains('open')); }
+      function placeMenu() {
+        if (!menu || !btn) return;
+        if (!isOpen() || current() !== 'stage' || window.innerWidth < 720) {
+          menu.style.removeProperty('right');
+          return;
+        }
+        var group = btn.closest('.toolbar-group') || btn.closest('.toolbar');
+        if (!group) return;
+        var groupRect = group.getBoundingClientRect();
+        var menuRect = menu.getBoundingClientRect();
+        var menuWidth = Math.max(menuRect.width, 304);
+        var pad = 8;
+        var gap = 12;
+        var defaultLeft = groupRect.right - menuWidth;
+        var desiredLeft = defaultLeft;
+        var card = document.querySelector('.story-card:not([hidden])');
+        if (card) {
+          var cardRect = card.getBoundingClientRect();
+          var menuTop = groupRect.bottom;
+          var menuBottom = menuTop + Math.max(menuRect.height, 200);
+          var overlapsY = menuBottom > cardRect.top && menuTop < cardRect.bottom;
+          if (overlapsY) desiredLeft = Math.min(desiredLeft, cardRect.left - menuWidth - gap);
+        }
+        var maxLeft = Math.min(defaultLeft, window.innerWidth - menuWidth - pad);
+        if (maxLeft < pad) maxLeft = pad;
+        if (desiredLeft < pad) desiredLeft = pad;
+        if (desiredLeft > maxLeft) desiredLeft = maxLeft;
+        menu.style.right = (groupRect.right - (desiredLeft + menuWidth)) + 'px';
+      }
+      function open(focusLast) {
+        if (!storyActive() || html.getAttribute('data-embed') === 'true') return false;
+        if (Archify.preset && Archify.preset.isOpen()) Archify.preset.close(false);
+        if (Archify.exportMenu && Archify.exportMenu.isOpen()) Archify.exportMenu.close(false);
+        menu.classList.add('open');
+        btn.setAttribute('aria-expanded', 'true');
+        placeMenu();
+        requestAnimationFrame(placeMenu);
+        var available = options();
+        var selected = available.find(function (option) { return option.getAttribute('aria-checked') === 'true'; });
+        var target = focusLast ? available[available.length - 1] : (selected || available[0]);
+        if (target) target.focus();
+        return true;
+      }
+      function close(focusTrigger) {
+        if (!menu || !btn) return false;
+        menu.classList.remove('open');
+        menu.style.removeProperty('right');
+        btn.setAttribute('aria-expanded', 'false');
+        if (focusTrigger) btn.focus();
+        return false;
+      }
+      function attach() {
+        if (!btn) return false;
+        if (storyActive()) btn.hidden = false;
+        return apply(current(), { persist: false, refit: false, force: true });
+      }
+
+      apply(current(), { persist: false, refit: false });
+      if (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (!storyActive()) return;
+          if (isOpen()) close(false);
+          else open(false);
+        });
+        btn.addEventListener('keydown', function (e) {
+          if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!isOpen()) open(e.key === 'ArrowUp');
+          }
+        });
+      }
+      document.addEventListener('click', function (e) {
+        if (!menu || !btn) return;
+        if (!menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(false);
+      });
+      window.addEventListener('resize', function () {
+        if (isOpen()) placeMenu();
+      });
+      if (menu) {
+        menu.addEventListener('click', function (e) {
+          var option = e.target.closest('[data-layout-value]');
+          if (!option || !menu.contains(option)) return;
+          if (apply(option.getAttribute('data-layout-value'), { persist: true, refit: true })) close(true);
+        });
+        menu.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
+          if (e.key === 'Tab') { close(false); return; }
+          if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+          var available = options();
+          var active = available.indexOf(document.activeElement);
+          switch (e.key) {
+            case 'ArrowDown':
+              e.preventDefault();
+              if (available.length) available[(active + 1 + available.length) % available.length].focus();
+              break;
+            case 'ArrowUp':
+              e.preventDefault();
+              if (available.length) available[(active - 1 + available.length) % available.length].focus();
+              break;
+            case 'Home':
+              e.preventDefault();
+              if (available[0]) available[0].focus();
+              break;
+            case 'End':
+              e.preventDefault();
+              if (available.length) available[available.length - 1].focus();
+              break;
+          }
+        });
+      }
+      return {
+        apply: apply,
+        cycle: cycle,
+        current: current,
+        attach: attach,
+        open: open,
+        close: close,
+        isOpen: isOpen
+      };
     })();
 
     /* ============================================================
@@ -1430,7 +1690,7 @@
           '/': 'find',
           r: 'route',
           m: 'map',
-          l: 'lens',
+          l: document.documentElement.getAttribute('data-story-active') === 'true' ? null : 'lens',
           f: 'present',
           e: 'export',
           t: 'theme',
@@ -1509,7 +1769,7 @@
        E -> open export menu
          F -> toggle presentation stage
          M -> toggle Semantic Radar
-         L -> toggle Semantic Lens
+         L -> cycle story page layout (Stage/Split/Dock); otherwise Semantic Lens
          R -> start/clear Route Probe
          / -> open node finder or the active route endpoint picker
          + / - -> zoom, 0 -> reset view
@@ -1522,9 +1782,12 @@
       if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End')) return;
       if (e.defaultPrevented) return;
       var t = e.target;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
       if (Archify.preset && Archify.preset.isOpen() && e.key !== 'Escape' && e.key !== 's' && e.key !== 'S') {
         Archify.preset.close(false);
+      }
+      if (Archify.storyView && Archify.storyView.isOpen() && e.key !== 'Escape' && e.key !== 'l' && e.key !== 'L') {
+        Archify.storyView.close(false);
       }
       if (e.key === '?') {
         e.preventDefault();
@@ -1549,7 +1812,11 @@
         Archify.radar.toggle();
       } else if (e.key === 'l' || e.key === 'L') {
         e.preventDefault();
-        Archify.semanticLens.toggle();
+        if (document.documentElement.getAttribute('data-story-active') === 'true' && Archify.storyView) {
+          Archify.storyView.cycle();
+        } else {
+          Archify.semanticLens.toggle();
+        }
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         Archify.routeProbe.toggle({ focusNode: true });
@@ -1562,6 +1829,9 @@
       } else if (e.key === '0') {
         e.preventDefault();
         Archify.view.reset();
+      } else if (e.key === 'Escape' && Archify.storyView && Archify.storyView.isOpen()) {
+        e.preventDefault();
+        Archify.storyView.close(true);
       } else if (e.key === 'Escape' && Archify.preset.isOpen()) {
         e.preventDefault();
         Archify.preset.close(true);

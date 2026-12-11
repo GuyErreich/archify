@@ -15,14 +15,16 @@
           panel: null,
           camera: null,
           overlays: null,
-          cameraSettled: true
+          cameraSettled: true,
+          view: null
         };
       },
       goTo: function () { return false; },
       next: function () { return false; },
       prev: function () { return false; },
       inspect: function () { return false; },
-      close: function () { return false; }
+      close: function () { return false; },
+      setView: function () { return false; }
     };
 
     Archify.storyController = (function () {
@@ -84,6 +86,7 @@
 
       html.setAttribute('data-story-layout', layoutName);
       html.setAttribute('data-story-active', 'true');
+      if (Archify.storyView && typeof Archify.storyView.attach === 'function') Archify.storyView.attach();
       disableGuidedViews();
 
       adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName])
@@ -333,7 +336,12 @@
           panel: face === 'details' ? 'passport' : (face === 'explanation' ? 'explanation' : null),
           camera: extras.camera || null,
           overlays: extras.overlays || null,
-          cameraSettled: extras.cameraSettled !== false
+          cameraSettled: extras.cameraSettled !== false,
+          view: (Archify.storyView && typeof Archify.storyView.current === 'function'
+            ? Archify.storyView.current()
+            : (html.getAttribute('data-story-view') === 'split' || html.getAttribute('data-story-view') === 'dock'
+              ? html.getAttribute('data-story-view')
+              : 'stage'))
         };
       }
 
@@ -486,6 +494,13 @@
         return openNode(openNodeId, { face: next });
       }
 
+      function setView(mode) {
+        if (Archify.storyView && typeof Archify.storyView.apply === 'function') {
+          return Archify.storyView.apply(mode, { persist: true, refit: true });
+        }
+        return false;
+      }
+
       function typingTarget(target) {
         if (!target) return false;
         var tag = target.tagName;
@@ -499,7 +514,7 @@
 
       function storyChromeTarget(target) {
         if (!target || typeof target.closest !== 'function') return false;
-        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card], [data-story-card], [data-story-panel], [data-story-callout], [data-story-stage]'));
+        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card], [data-story-card], [data-story-panel], [data-story-callout], [data-story-stage], [data-story-view-pane]'));
       }
 
       function diagramTarget(target) {
@@ -572,7 +587,7 @@
           openNode(node.getAttribute('data-node-id'));
           return;
         }
-        if (openNodeId && event.target.closest && !event.target.closest('[data-story-chrome], [data-story-popover], [data-story-drawer], [data-story-sheet], [data-story-card], [data-story-panel], [data-story-callout], .focus-chip')) {
+        if (openNodeId && event.target.closest && !event.target.closest('[data-story-chrome], [data-story-popover], [data-story-drawer], [data-story-sheet], [data-story-card], [data-story-panel], [data-story-callout], [data-story-view-pane], .focus-chip')) {
           if (container && container.contains(event.target)) closeInfo();
         }
       }
@@ -632,7 +647,8 @@
           last: function () { return goto(steps.length - 1); },
           openNode: function (id) { return openNode(id); },
           closeInfo: closeInfo,
-          setFace: setFace
+          setFace: setFace,
+          setView: setView
         };
       }
 
@@ -647,7 +663,8 @@
         next: function () { return goto(Math.min(steps.length - 1, stepIndex + 1)); },
         prev: function () { return goto(Math.max(0, stepIndex - 1)); },
         inspect: function (id) { return openNode(id); },
-        close: function () { return closeInfo(); }
+        close: function () { return closeInfo(); },
+        setView: setView
       };
       }
 

@@ -1163,6 +1163,7 @@
 
       function open(focusLast) {
         if (Archify.preset && Archify.preset.isOpen()) Archify.preset.close(false);
+        if (Archify.storyView && Archify.storyView.isOpen()) Archify.storyView.close(false);
         if (Archify.semanticLens && typeof Archify.semanticLens.clearPreview === 'function') Archify.semanticLens.clearPreview();
         if (Archify.semanticLens && Archify.semanticLens.isOpen()) Archify.semanticLens.close({ restoreFocus: false });
         syncRouteShareItem();

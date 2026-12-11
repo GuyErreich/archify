@@ -13,14 +13,22 @@
     (function () {
       try {
         var theme = null;
+        var view = null;
         try {
-          var param = new URLSearchParams(window.location.search).get('theme');
+          var params = new URLSearchParams(window.location.search);
+          var param = params.get('theme');
           if (param === 'light' || param === 'dark') theme = param;
-          if (new URLSearchParams(window.location.search).get('embed') === '1') {
+          if (params.get('embed') === '1') {
             document.documentElement.setAttribute('data-embed', 'true');
           }
-          if (new URLSearchParams(window.location.search).get('present') === '1') {
+          if (params.get('present') === '1') {
             document.documentElement.setAttribute('data-present', 'true');
+          }
+          var layoutParam = params.get('layout');
+          if (layoutParam) {
+            layoutParam = String(layoutParam).toLowerCase();
+            if (layoutParam === 'deck') layoutParam = 'dock';
+            if (layoutParam === 'stage' || layoutParam === 'split' || layoutParam === 'dock') view = layoutParam;
           }
         } catch (_) {}
         if (!theme) {
@@ -30,6 +38,15 @@
           theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         }
         document.documentElement.setAttribute('data-theme', theme);
+        if (!view) {
+          try { view = localStorage.getItem('archify-story-layout'); } catch (_) {}
+          if (view) {
+            view = String(view).toLowerCase();
+            if (view === 'deck') view = 'dock';
+          }
+        }
+        if (view !== 'stage' && view !== 'split' && view !== 'dock') view = 'stage';
+        document.documentElement.setAttribute('data-story-view', view);
       } catch (_) {}
     })();
   </script>
@@ -4124,10 +4141,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     html[data-motion="still"] .toolbar #theme-icon { transition: none; }
     html[data-present="true"]:not([data-embed="true"]) .toolbar { right: 1rem; }
     html[data-preset="editorial"] .toolbar { border-radius: 0.45rem; }
-    .toolbar #btn-motion[hidden] { display: none !important; }
+    .toolbar #btn-motion[hidden],
+    .toolbar #btn-layout[hidden] { display: none !important; }
     .toolbar #btn-motion { min-width: 4.4rem; }
     .toolbar #btn-motion:disabled { cursor: default; opacity: 0.58; }
     .toolbar .preset-wrap,
+    .toolbar .layout-wrap,
     .toolbar .export-wrap {
       position: relative;
     }
@@ -4170,7 +4189,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
       mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     }
-    .toolbar #btn-preset { min-width: 5.4rem; }
+    .toolbar #btn-preset,
+    .toolbar #btn-layout { min-width: 5.4rem; }
+    .layout-control-mark {
+      width: 0.72rem;
+      height: 0.58rem;
+      flex: 0 0 auto;
+      border: 1px solid var(--frontend-stroke);
+      border-radius: 0.14rem;
+      background:
+        linear-gradient(color-mix(in srgb, var(--frontend-stroke) 42%, transparent), color-mix(in srgb, var(--frontend-stroke) 42%, transparent)) 62% 18% / 34% 32% no-repeat,
+        color-mix(in srgb, var(--frontend-stroke) 16%, transparent);
+    }
+    #btn-layout[data-layout-option="split"] .layout-control-mark {
+      background:
+        linear-gradient(color-mix(in srgb, var(--frontend-stroke) 55%, transparent), color-mix(in srgb, var(--frontend-stroke) 55%, transparent)) 100% 0 / 32% 100% no-repeat,
+        color-mix(in srgb, var(--frontend-stroke) 14%, transparent);
+    }
+    #btn-layout[data-layout-option="dock"] .layout-control-mark {
+      background:
+        linear-gradient(color-mix(in srgb, var(--frontend-stroke) 50%, transparent), color-mix(in srgb, var(--frontend-stroke) 50%, transparent)) 0 100% / 100% 38% no-repeat,
+        color-mix(in srgb, var(--frontend-stroke) 14%, transparent);
+    }
     .preset-control-mark {
       width: 0.58rem;
       height: 0.58rem;
@@ -4198,7 +4238,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       transform: rotate(45deg) scale(0.72);
     }
     /* Menus anchor to the tools capsule so they open flush under it. */
-    .toolbar-group .preset-wrap { position: static; }
+    .toolbar-group .preset-wrap,
+    .toolbar-group .layout-wrap { position: static; }
     .toolbar .preset-menu {
       position: absolute;
       top: calc(100% + 0.125rem);
@@ -4286,6 +4327,86 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .toolbar .preset-option:focus-visible {
       outline: 1.5px solid color-mix(in srgb, var(--frontend-stroke) 55%, transparent);
       outline-offset: -1.5px;
+    }
+    .layout-option-thumb {
+      position: relative;
+      width: 2.375rem;
+      height: 1.75rem;
+      overflow: hidden;
+      border-radius: 0.4375rem;
+      background: color-mix(in srgb, var(--text) 6%, var(--toolbar-menu-bg));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--panel-border) 80%, transparent);
+    }
+    .layout-option-thumb::before,
+    .layout-option-thumb::after { position: absolute; content: ""; }
+    .layout-option-thumb.stage::before {
+      top: 0.22rem;
+      right: 0.22rem;
+      width: 0.78rem;
+      height: 0.5rem;
+      border-radius: 0.16rem;
+      background: color-mix(in srgb, var(--frontend-stroke) 42%, transparent);
+    }
+    .layout-option-thumb.stage::after {
+      right: auto;
+      bottom: 0.22rem;
+      left: 0.22rem;
+      width: 0.86rem;
+      height: 0.42rem;
+      border-radius: 0.16rem;
+      background: color-mix(in srgb, var(--frontend-stroke) 22%, transparent);
+    }
+    .layout-option-thumb.split::before {
+      inset: 0.16rem 38% 0.16rem 0.16rem;
+      border-radius: 0.16rem;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frontend-stroke) 55%, transparent);
+    }
+    .layout-option-thumb.split::after {
+      top: 0.16rem;
+      right: 0.16rem;
+      bottom: 0.16rem;
+      left: 66%;
+      border-radius: 0.16rem;
+      background: color-mix(in srgb, var(--frontend-stroke) 32%, transparent);
+    }
+    .layout-option-thumb.dock::before {
+      top: 0.16rem;
+      right: 0.16rem;
+      left: 0.16rem;
+      height: 48%;
+      border-radius: 0.16rem;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frontend-stroke) 55%, transparent);
+    }
+    .layout-option-thumb.dock::after {
+      right: 0.16rem;
+      bottom: 0.16rem;
+      left: 0.16rem;
+      height: 28%;
+      border-radius: 0.14rem;
+      background:
+        linear-gradient(color-mix(in srgb, var(--frontend-stroke) 28%, transparent), color-mix(in srgb, var(--frontend-stroke) 28%, transparent)) 0 0 / 46% 100% no-repeat,
+        color-mix(in srgb, var(--frontend-stroke) 16%, transparent);
+    }
+    .toolbar .preset-option:hover .layout-option-thumb { transform: translateY(-1px); }
+    .toolbar .preset-option[aria-checked="true"] .layout-option-thumb {
+      box-shadow: 0 0 0 2px var(--toolbar-menu-bg), 0 0 0 3.5px var(--frontend-stroke);
+    }
+    .toolbar .layout-menu {
+      width: 19rem;
+    }
+    .toolbar .layout-menu .preset-option {
+      align-items: start;
+      min-height: 3.55rem;
+    }
+    .toolbar .layout-menu .preset-option-copy small {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: unset;
+      line-height: 1.35;
+    }
+    .toolbar .layout-menu .layout-option-thumb,
+    .toolbar .layout-menu .preset-option-check {
+      margin-top: 0.35rem;
     }
     .preset-option-swatch {
       position: relative;
@@ -4942,7 +5063,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .toolbar { gap: 0.25rem; }
       .toolbar button { padding-right: 0.58rem; padding-left: 0.58rem; }
       .toolbar #btn-motion { min-width: 4.4rem; padding-right: 0.58rem; padding-left: 0.58rem; }
-      #theme-label, #preset-label, #present-label { display: none; }
+      #theme-label, #preset-label, #present-label, #layout-label { display: none; }
     }
 
     /* ==========================================================
@@ -6662,7 +6783,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .story-nav-btn { min-height: 1.7rem; padding-inline: 0.4rem; font-size: 0.68rem; }
       .story-info-title { font-size: 0.82rem; }
       .story-stepper-row { flex-wrap: wrap; }
-      .story-stage .story-stepper-row { flex-wrap: nowrap; }
+      .story-stage .story-stepper-row,
+      .story-view-pane .story-stepper-row { flex-wrap: nowrap; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -6744,6 +6866,170 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       overflow: visible;
     }
 
+    html:not([data-story-active="true"]) .layout-wrap,
+    html:not([data-story-active="true"]) [data-story-layout-shortcut] { display: none; }
+    html[data-story-active="true"] [data-story-lens-shortcut] { display: none; }
+    html[data-story-active="true"] [data-story-layout-shortcut] { display: inline-flex; }
+
+    .story-view-pane {
+      display: none;
+      min-width: 0;
+      min-height: 0;
+      color: var(--toolbar-text);
+      background: color-mix(in srgb, var(--toolbar-menu-bg) 92%, transparent);
+      border: 0;
+      box-shadow: inset 1px 0 0 color-mix(in srgb, var(--panel-border) 80%, transparent);
+    }
+    .story-view-body {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      gap: 0.75rem;
+      min-height: 0;
+      overflow: auto;
+      padding: 4.5rem 0.9rem 0.85rem;
+    }
+    .story-view-foot {
+      flex: none;
+      padding: 0.55rem 0.7rem 0.7rem;
+      border-top: 1px solid color-mix(in srgb, var(--panel-border) 80%, transparent);
+      background: color-mix(in srgb, var(--panel) 42%, var(--toolbar-menu-bg));
+    }
+    .story-view-pane .story-card,
+    .story-view-pane .story-panel {
+      position: relative;
+      inset: auto;
+      top: auto;
+      right: auto;
+      left: auto;
+      bottom: auto;
+      width: auto;
+      max-width: none;
+      box-shadow: none;
+    }
+    .story-view-pane .story-stage-bar {
+      position: relative;
+      left: auto;
+      right: auto;
+      bottom: auto;
+      transform: none;
+      width: auto;
+      max-width: none;
+      height: auto;
+      min-height: 3.4rem;
+      padding: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      backdrop-filter: none;
+    }
+    .story-view-pane .story-stepper-row {
+      flex-wrap: nowrap;
+      min-width: 0;
+      width: 100%;
+    }
+    .story-view-pane .story-nav-btn,
+    .story-view-pane .story-step-count {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .story-view-pane .story-step-segments {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .story-view-pane .story-panel {
+      overflow: auto;
+    }
+    .story-view-pane .story-diff-code-body {
+      overflow-y: auto;
+      padding-bottom: 1rem;
+    }
+
+    @media (min-width: 720px) {
+      html[data-story-layout="stage"][data-story-view="split"]:not([data-embed="true"]) .container {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) min(26rem, 34vw);
+        grid-template-rows: minmax(0, 1fr);
+      }
+      html[data-story-layout="stage"][data-story-view="split"]:not([data-embed="true"]) .diagram-container {
+        grid-column: 1;
+        grid-row: 1;
+      }
+      html[data-story-layout="stage"][data-story-view="split"]:not([data-embed="true"]) .diagram-container > svg {
+        overflow: hidden;
+      }
+      html[data-story-layout="stage"][data-story-view="split"]:not([data-embed="true"]) .story-view-pane {
+        display: flex;
+        flex-direction: column;
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+        height: 100%;
+        max-height: 100dvh;
+      }
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .container {
+        display: flex;
+        flex-direction: column;
+      }
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .diagram-container {
+        flex: 1 1 auto;
+      }
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .diagram-container > svg {
+        overflow: hidden;
+      }
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        width: 100%;
+        max-height: min(42vh, 24rem);
+        box-shadow: inset 0 1px 0 color-mix(in srgb, var(--panel-border) 80%, transparent);
+      }
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-body {
+        flex-direction: row;
+        align-items: stretch;
+        gap: 0.75rem;
+        padding: 0.85rem 0.9rem 0.55rem;
+      }
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane[data-story-panel="true"] .story-view-body > .story-card,
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane[data-story-panel="true"] .story-view-body > .story-panel {
+        flex: 1 1 0;
+        min-width: 0;
+        max-height: min(30vh, 18rem);
+        overflow: auto;
+      }
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane:not([data-story-panel="true"]) .story-view-body > .story-card {
+        flex: 1 1 auto;
+        width: 100%;
+        max-height: min(30vh, 18rem);
+        overflow: auto;
+      }
+    }
+
+    @media (min-width: 720px) and (max-height: 820px) {
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane {
+        max-height: min(48vh, 26rem);
+      }
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-body {
+        padding-bottom: 0.75rem;
+      }
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane[data-story-panel="true"] .story-view-body > .story-card,
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane[data-story-panel="true"] .story-view-body > .story-panel,
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane:not([data-story-panel="true"]) .story-view-body > .story-card {
+        max-height: min(36vh, 20rem);
+      }
+    }
+
+    html[data-preset="blueprint"] .story-view-pane,
+    html[data-preset="blueprint"] .story-view-pane .story-card,
+    html[data-preset="blueprint"] .story-view-pane .story-panel { border-radius: 0.2rem; }
+    html[data-preset="editorial"] .story-view-pane,
+    html[data-preset="editorial"] .story-view-pane .story-card,
+    html[data-preset="editorial"] .story-view-pane .story-panel { border-radius: 0.3rem; }
+
     .story-stage {
       position: fixed;
       inset: 0;
@@ -6788,6 +7074,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .story-card[data-story-anchor="top-left"] { left: 30px; right: auto; top: 112px; }
     .story-card[data-story-anchor="bottom-left"] { left: 40px; right: auto; top: auto; bottom: 118px; }
     .story-card[data-story-anchor="bottom-right"] { left: auto; right: 30px; top: auto; bottom: 118px; }
+    .story-view-pane .story-card,
+    .story-view-pane .story-card[data-story-anchor],
+    .story-view-pane .story-panel {
+      position: relative;
+      top: auto;
+      right: auto;
+      left: auto;
+      bottom: auto;
+      width: auto;
+      max-width: none;
+    }
     .story-card-row {
       display: flex;
       align-items: center;
@@ -7244,9 +7541,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <script type="application/json" id="archify-software-notices">"NOTICE\nArchify\nCopyright (c) 2026 tt-a1i (Archify)\nCopyright (c) 2025 Cocoon AI\n\nArchify is distributed under the Apache License, Version 2.0 (LICENSE),\nexcept where a file, package manifest, or third-party notice specifies otherwise.\nThe separately versioned DeepSeek Harness adapter remains MIT; its bundled\nSkill retains the license of the immutable source selected in release.json.\n\nCode and contributions received under the MIT License through pre-transition\ncommit 82c7e0f089a02a4d514714adf37dc2061682da5f remain available under their\noriginal terms. Previously published releases keep their existing licenses. The complete historical MIT\ncopyright and permission notice is preserved in LICENSE-MIT. This transition\ndoes not revoke existing MIT grants or assert a new patent grant on behalf\nof historical contributors.\n\nArchify originated from Cocoon-AI/architecture-diagram-generator:\nhttps://github.com/Cocoon-AI/architecture-diagram-generator\n\nThird-party components retain their own licenses; see THIRD_PARTY_NOTICES.md\nand the license files beside those components. Names and logos do not imply\nofficial endorsement, and the software license grants no general trademark\npermission.\n\nThese software licenses cover Archify's embedded runtime and templates, not\nownership of a user's authored content, business data, or source repository.\n\nLICENSE\n\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright [yyyy] [name of copyright owner]\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n\nLICENSE-MIT\nMIT License\n\nCopyright (c) 2026 tt-a1i (Archify)\nCopyright (c) 2025 Cocoon AI\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n\nTHIRD_PARTY_NOTICES.md\n# Third-party notices\n\nArchify includes optional vector data for third-party brand marks. These marks\nare provided only to identify technologies and services in user-authored\ndiagrams. Their inclusion does not imply sponsorship, endorsement, partnership,\nor affiliation with Archify.\n\nArchify's license and historical MIT grants are described in LICENSE, NOTICE,\nand LICENSE-MIT. The software license does not\nreplace the copyright licenses, trademark policies, or brand guidelines that\napply to third-party marks. Users are responsible for confirming that their\nparticular use is permitted.\n\n## Simple Icons\n\nMost of the built-in vector paths and their metadata were generated from\n[Simple Icons 16.28.0](https://github.com/simple-icons/simple-icons/tree/16.28.0).\nSimple Icons makes its collection work available under\n[CC0 1.0 Universal](https://github.com/simple-icons/simple-icons/blob/16.28.0/LICENSE.md).\n\nAs Simple Icons explains in its\n[disclaimer](https://github.com/simple-icons/simple-icons/blob/16.28.0/DISCLAIMER.md),\nCC0 for the collection does not mean that every underlying icon is CC0. License\nand brand-guideline metadata may be incomplete or change over time. The absence\nof an individual license entry is not a grant of permission.\n\nArchify embeds the selected icons as vector-path data and may render them in a\nuser-selected color. The following individual licenses were recorded in the\npinned Simple Icons 16.28.0 metadata:\n\n| Mark | Recorded source | Recorded license | Archify treatment |\n|---|---|---|---|\n| Angular | [Angular press kit](https://angular.dev/press-kit) | [`CC-BY-4.0`](https://creativecommons.org/licenses/by/4.0/) | Embedded as vector-path data; color may be changed by the authored diagram. |\n| Apache Airflow | [Apache logos](https://apache.org/logos) | [`Apache-2.0`](https://www.apache.org/licenses/LICENSE-2.0) | Embedded as vector-path data; Apache trademarks remain subject to the [ASF trademark policy](https://www.apache.org/foundation/marks/). |\n| Apache Kafka | [Apache logos](https://apache.org/logos) | [`Apache-2.0`](https://www.apache.org/licenses/LICENSE-2.0) | Embedded as vector-path data; Apache trademarks remain subject to the [ASF trademark policy](https://www.apache.org/foundation/marks/). |\n| .NET | [.NET brand repository](https://github.com/dotnet/brand/blob/c7d0f51b8ec59531332d05fb27a5b758a7a3d689/logo/dotnet-logo.svg) | [`CC0-1.0`](https://creativecommons.org/publicdomain/zero/1.0/) | Embedded as vector-path data; color may be changed by the authored diagram. |\n| JavaScript | [JS community logo](https://github.com/voodootikigod/logo.js/blob/1544bdeed6d618a6cfe4f0650d04ab8d9cfa76d9/js.svg) | [`MIT`](https://github.com/voodootikigod/logo.js/blob/1544bdeed6d618a6cfe4f0650d04ab8d9cfa76d9/LICENSE) | Embedded as vector-path data; color may be changed by the authored diagram. |\n| Jenkins | [Jenkins artwork source](https://get.jenkins.io/art/) | [`CC-BY-SA-3.0`](https://creativecommons.org/licenses/by-sa/3.0/) | Embedded as vector-path data; color may be changed by the authored diagram. Jenkins retains its trademark rights. |\n| Rust | [Rust project](https://www.rust-lang.org) | [`CC-BY-SA-4.0`](https://creativecommons.org/licenses/by-sa/4.0/) | Embedded as vector-path data; color may be changed by the authored diagram. See the [Rust media guide](https://www.rust-lang.org/policies/media-guide). |\n| Vue.js | [Vue logo source](https://github.com/vuejs/art/blob/a1c78b74569b70a25300925b4eacfefcc143b8f6/logo.svg) | [`CC-BY-NC-SA-4.0`](https://creativecommons.org/licenses/by-nc-sa/4.0/) | Embedded as vector-path data; color may be changed by the authored diagram. The non-commercial and share-alike conditions remain applicable; see the [Vue artwork terms](https://github.com/vuejs/art/blob/a1c78b74569b70a25300925b4eacfefcc143b8f6/README.md). |\n\nThe source, guideline, and known license fields for every packaged mark are\npreserved in `renderers/shared/generated-brand-marks.mjs`.\n\n## OpenAI mark\n\nThe OpenAI vector path is recorded from the\n[OpenAI brand guidelines](https://openai.com/brand/), not from Simple Icons.\nUse remains subject to those current guidelines and any applicable trademark\nrights. Its inclusion does not state or imply endorsement by OpenAI.\n\n## JetBrains Mono\n\nDelivered Archify viewer artifacts embed the JetBrains Mono variable font\nsubsets served by Google Fonts. For characters covered by these subsets, font\nselection does not depend on a network request or a locally installed copy.\nUncovered characters (including CJK) still use the system fallback stack;\nbrowser and operating-system rasterization can differ.\nJetBrains Mono is maintained at\n[github.com/JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono)\nand is distributed under the SIL Open Font License 1.1. The complete license\ntext is preserved in `assets/JetBrainsMono-OFL.txt` in the packaged Skill and\nin the font CSS carried by standalone HTML and SVG exports.\n\n## Pele\n\nThe explainer renders Mermaid chart fences with an unmodified subset of\n[Pele 1.3.0](https://github.com/obsidianmd/pele), copyright (c) 2026 kepano,\ndistributed under the MIT License. The subset and its license text are in\n`explainer/vendor/pele/` in the packaged Skill. Charts are rendered to static\nSVG when a page is built; delivered pages contain no Pele code.\n\n## No additional rights granted\n\nBrand names, logos, and trademarks remain the property of their respective\nowners. This notice records provenance and known terms; it does not grant rights\nthat Archify does not hold, and it does not state that every packaged mark has\nbeen cleared for every commercial, promotional, or redistributive use.\n\n## Story HTML parser\n\nThe Node story scanner and builder include parse5 7.3.0 (MIT) and entities\n6.0.1 (BSD-2-Clause), bundled into `story/vendor/html-parser.mjs`. The parser is\nnot embedded in generated HTML. Pinned sources, rebuild instructions and the\ncomplete licenses are in `story/vendor/`.\n\n## Code Analysis external diagnostics\n\nThe Code Analysis module includes the unmodified\n[OASIS SARIF 2.1.0 schema](https://github.com/oasis-tcs/sarif-spec/blob/1742a253eb654bf8a4ed7c60eaef7412b2c23553/sarif-2.1/schema/sarif-schema-2.1.0.json)\nfrom revision `1742a253`. Its repository content is governed by the\n[OASIS license terms and policies](https://github.com/oasis-tcs/sarif-spec/blob/1742a253eb654bf8a4ed7c60eaef7412b2c23553/LICENSE.md),\nincluding RF on RAND Terms Mode. The original terms are preserved in\n`modules/code-analysis/import/vendor/OASIS-LICENSE.md` in the packaged Skill.\n\nThe line-context fingerprint algorithm is adapted from\n[github/codeql-action](https://github.com/github/codeql-action/blob/592d162ba3b2f5a3411d2cbf01df9f82c492f269/src/fingerprints.ts),\nrevision `592d162b`, copyright (c) 2020 GitHub, under the MIT License.\nThe complete license is preserved in\n`modules/code-analysis/import/vendor/CODEQL-LICENSE.txt` in the packaged Skill.\n\n## Code Analysis Atlas 3D\n\nThe Atlas 3D view includes the unmodified minified build of\n[three.js](https://github.com/mrdoob/three.js) r128 (`three@0.128.0` on npm,\n`build/three.min.js`), copyright 2010-2021 three.js authors, under the MIT\nLicense. It is embedded in the analysis page and runs only when Atlas 3D is\nopened. The complete license is preserved in\n`modules/code-analysis/overlay/vendor/THREE-LICENSE.txt` in the packaged Skill."</script>
 </head>
 <body>
-  <!-- Toolbar: theme, live visual style, trace motion, presentation stage, and export.
+  <!-- Toolbar: theme, live visual style, page layout, trace motion, presentation stage, and export.
        Motion appears only for trace-enabled artifacts and has no shortcut;
-       Keyboard: T toggles theme, S cycles style, F toggles the stage, E opens export. -->
+       Layout appears only on interactive story pages (html[data-story-active=true]).
+       Keyboard: T toggles theme, S cycles style, L cycles page layout on stories, F toggles the stage, E opens export. -->
   <div class="toolbar" role="toolbar" aria-label="Diagram actions">
     <div class="toolbar-group">
     <button id="btn-theme" type="button"
@@ -7288,6 +7586,37 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <button class="preset-option" data-preset-value="editorial" type="button" role="menuitemradio" aria-checked="false" tabindex="-1">
           <span class="preset-option-swatch editorial" aria-hidden="true"></span>
           <span class="preset-option-copy"><strong>Editorial</strong><small>Publication and launch notes</small></span>
+          <span class="preset-option-check" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+    <div class="layout-wrap">
+      <button id="btn-layout" type="button" hidden
+              title="Choose page layout (L cycles)"
+              aria-label="Choose page layout"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="layout-menu"
+              aria-keyshortcuts="L">
+        <span class="layout-control-mark" aria-hidden="true"></span>
+        <span id="layout-label">Stage</span>
+        <span class="toolbar-icon toolbar-chevron" aria-hidden="true"></span>
+      </button>
+      <div class="preset-menu layout-menu" id="layout-menu" role="menu" aria-label="Page layout">
+        <div class="preset-menu-heading" role="presentation"><span>Page layout</span><span class="preset-menu-shortcut"><kbd>L</kbd>to cycle</span></div>
+        <button class="preset-option" data-layout-value="stage" type="button" role="menuitemradio" aria-checked="false" tabindex="-1">
+          <span class="layout-option-thumb stage" aria-hidden="true"></span>
+          <span class="preset-option-copy"><strong>Stage</strong><small>Full-viewport canvas + floating overlays</small></span>
+          <span class="preset-option-check" aria-hidden="true"></span>
+        </button>
+        <button class="preset-option" data-layout-value="split" type="button" role="menuitemradio" aria-checked="false" tabindex="-1">
+          <span class="layout-option-thumb split" aria-hidden="true"></span>
+          <span class="preset-option-copy"><strong>Split</strong><small>Diagram left, docked reading &amp; diff rail right</small></span>
+          <span class="preset-option-check" aria-hidden="true"></span>
+        </button>
+        <button class="preset-option" data-layout-value="dock" type="button" role="menuitemradio" aria-checked="false" tabindex="-1">
+          <span class="layout-option-thumb dock" aria-hidden="true"></span>
+          <span class="preset-option-copy"><strong>Dock</strong><small>Wide diagram top, side-by-side dock below</small></span>
           <span class="preset-option-check" aria-hidden="true"></span>
         </button>
       </div>
@@ -7366,7 +7695,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
 
-    <script id="archify-i18n-data" type="application/json">{"locale":"en","messages":{"viewer.kind.frontend":"Frontend","viewer.kind.backend":"Backend","viewer.kind.database":"Database","viewer.kind.cloud":"Cloud","viewer.kind.security":"Security","viewer.kind.messagebus":"Message bus","viewer.kind.external":"External","viewer.kind.neutral":"Neutral","viewer.kind.node":"Node","viewer.kind.start":"Start","viewer.kind.active":"Active","viewer.kind.waiting":"Waiting","viewer.kind.decision":"Decision","viewer.kind.success":"Success","viewer.kind.failure":"Failure","viewer.toolbar.actions":"Diagram actions","viewer.diagnosis.button":"Code Analysis","viewer.diagnosis.title":"Architecture Diagnosis","viewer.diagnosis.local":"Built into Archify, runs locally","viewer.diagnosis.starMapTitle":"Radial star map","viewer.diagnosis.starMap":"Explore dependencies across files and functions in a radial star map.","viewer.diagnosis.modelTitle":"Rotatable 3D model","viewer.diagnosis.model":"Rotate a 3D model to see how modules connect.","viewer.diagnosis.countsTitle":"Issues per component","viewer.diagnosis.counts":"See issue counts on each component in this diagram, including the most crowded areas, dependency cycles, and dependencies the diagram doesn’t show.","viewer.diagnosis.findingsTitle":"Source and AI fixes","viewer.diagnosis.findings":"Open the source behind each finding and hand it to an AI as a fix task.","viewer.diagnosis.ask":"Ask your AI assistant:","viewer.diagnosis.prompt":"Use Archify to create an architecture diagram for this project and start Architecture Diagnosis.","viewer.diagnosis.copy":"Copy prompt","viewer.theme.toggle.title":"Toggle theme (T)","viewer.theme.toggle":"Toggle color theme","viewer.theme.dark":"Dark","viewer.theme.light":"Light","viewer.preset.choose.title":"Choose visual style (S cycles)","viewer.preset.choose":"Choose visual style","viewer.preset.style":"Style","viewer.preset.menu":"Visual style","viewer.preset.identity":"Visual identity","viewer.preset.cycles":"to cycle","viewer.preset.classic":"Classic","viewer.preset.classic.short":"Classic","viewer.preset.classic.hint":"Stable technical default","viewer.preset.flow":"Signal Flow","viewer.preset.flow.short":"Flow","viewer.preset.flow.hint":"Motion-forward presentation","viewer.preset.blueprint":"Blueprint","viewer.preset.blueprint.hint":"Engineering review","viewer.preset.editorial":"Editorial","viewer.preset.editorial.hint":"Publication and launch notes","viewer.preset.badge.signalFlow":"SIGNAL FLOW","viewer.preset.badge.blueprint":"BLUEPRINT / REV 01","viewer.preset.badge.editorial":"EDITORIAL / FIELD NOTE","viewer.preset.badge.editorialPlate":"ARCHIFY / PLATE 04","viewer.preset.current":"Visual style: {style}. Choose visual style","viewer.motion.live":"Live","viewer.motion.still":"Still","viewer.motion.pause":"Pause motion","viewer.motion.resume":"Resume motion","viewer.motion.reduced":"Motion paused by reduced-motion preference","viewer.motion.hidden":"Motion paused while this page is hidden","viewer.motion.yielding":"Pause motion; currently yielding to {owner}","viewer.motion.yielding.title":"Live preview enabled · yielding to {owner}","viewer.owner.route":"Route Probe","viewer.owner.lens":"Semantic Lens","viewer.owner.relationship":"Relationship Preview","viewer.owner.intent":"Intent Trace","viewer.owner.focus":"semantic focus","viewer.owner.legend":"legend preview","viewer.owner.reader":"reader interaction","viewer.present.enter":"Enter presentation stage","viewer.present.enter.title":"Presentation stage (F)","viewer.present.exit":"Exit presentation stage","viewer.present.exit.title":"Exit presentation stage (F or Escape)","viewer.present.present":"Present","viewer.present.exit.label":"Exit","viewer.export.button":"Export","viewer.export.button.title":"Export diagram (E)","viewer.export.diagram":"Export diagram","viewer.export.menu":"Export","viewer.export.subtitle":"Portable, clean outputs","viewer.export.share":"Share","viewer.export.shareCard":"Share Card","viewer.export.routeShareCard":"Route Share Card","viewer.export.reachShareCard":"Reach Share Card","viewer.export.copyDiagram":"Copy diagram","viewer.export.clipboardPng":"PNG to clipboard","viewer.export.raster":"Raster images","viewer.export.image":"Image","viewer.export.lossless":"Lossless image","viewer.export.compact":"Compact image","viewer.export.modern":"Modern image","viewer.export.vectorMotion":"Vector and motion","viewer.export.vectorMotion.heading":"Vector \u0026 motion","viewer.export.editable":"Editable vector","viewer.export.svg.auto":"SVG · Auto","viewer.export.svg.auto.hint":"Matches host theme","viewer.export.svg.light":"SVG · Light","viewer.export.svg.light.hint":"Always light","viewer.export.svg.dark":"SVG · Dark","viewer.export.svg.dark.hint":"Always dark","viewer.export.motion6s":"6s motion","viewer.export.unsupported":"Not supported by this browser","viewer.export.clipboardUnsupported":"Clipboard image write not supported by this browser","viewer.export.clipboardUnsupported.short":"Clipboard image write not supported in this browser.","viewer.export.motionUnavailable":"Motion capture unavailable in this browser","viewer.export.webmUnavailable":"WebM unavailable in this browser","viewer.export.failed":"Export failed: {message}","viewer.export.unknownVariant":"Unknown Share Card variant: {variant}","viewer.export.routeRequired":"Trace a route before exporting a Route Share Card","viewer.export.reachRequired":"Trace authored reach before exporting a Reach Share Card","viewer.export.unknown":"unknown","viewer.export.routeFailed":"Route Share Card export failed: {message}","viewer.export.reachFailed":"Reach Share Card export failed: {message}","viewer.export.copyFailed":"Copy failed: {message}","viewer.export.copiedPng":"Copied PNG to clipboard","viewer.export.downloadedRoute":"Downloaded Route Share Card","viewer.export.downloadedReach":"Downloaded Reach Share Card","viewer.export.downloadedWebm":"Downloaded WebM","viewer.export.recording":"Recording 6 seconds of motion…","viewer.export.card.routeSummary.one":"Path: {source} → {target} · {count} step","viewer.export.card.routeSummary.other":"Path: {source} → {target} · {count} steps","viewer.export.card.reachSummary":"Authored {direction} from {origin} · {nodes} · {links} · max {hops}","viewer.export.card.node.one":"{count} node","viewer.export.card.node.other":"{count} nodes","viewer.export.card.link.one":"{count} link","viewer.export.card.link.other":"{count} links","viewer.export.card.hop.one":"{count} hop","viewer.export.card.hop.other":"{count} hops","viewer.export.card.routeBadge":"ARCHIFY · ROUTE · {hops}","viewer.export.card.reachBadge":"ARCHIFY · {direction} REACH","viewer.export.direction.upstream":"Upstream","viewer.export.direction.downstream":"Downstream","viewer.export.error.canvasUnavailable":"Canvas unavailable for {label}","viewer.export.error.contextUnavailable":"2D canvas context unavailable for {label}","viewer.export.error.toBlobUnavailable":"canvas.toBlob unavailable for {label}","viewer.export.error.toBlobNull":"canvas.toBlob returned no data for {label}","viewer.export.error.variantsCombined":"Share Card variants cannot be combined","viewer.export.error.viewerState":"Share Card export could not remove temporary viewer state","viewer.export.error.routeState":"Route Card export could not preserve the resolved route safely","viewer.export.error.reachState":"Reach Card export could not preserve authored reach safely","viewer.export.error.webmRequirements":"WebM motion export requires a trace animation and browser MediaRecorder support","viewer.export.error.mediaRecorder":"MediaRecorder failed","viewer.export.error.emptyWebm":"MediaRecorder produced an empty WebM","viewer.export.error.webmBackground":"SVG background could not be loaded for WebM export","viewer.guide.title":"Explore this system","viewer.focus.selectedNodes":"{count} selected nodes","viewer.guide.eyebrow":"Diagram guide","viewer.guide.close":"Close diagram guide","viewer.guide.inspecting":"Inspecting compiled semantics","viewer.guide.actions":"Diagram exploration actions","viewer.guide.find":"Find any node","viewer.guide.find.hint":"Search labels, responsibilities, kinds, and stable IDs.","viewer.guide.route":"Trace a route","viewer.guide.route.aria":"Trace a directed route","viewer.guide.route.hint":"Ask how two semantic nodes connect in authored direction.","viewer.guide.map":"See the whole system","viewer.guide.map.hint":"Open Semantic Radar with a live viewport and stable nodes.","viewer.guide.lens":"Compare semantic kinds","viewer.guide.lens.hint":"Count roles, reveal their traffic, and compare direct authored links.","viewer.guide.present":"Enter Presentation Stage","viewer.guide.present.hint":"Give the live diagram the viewport without changing export.","viewer.guide.shortcuts":"Additional keyboard shortcuts","viewer.guide.shortcut.export":"Export","viewer.guide.shortcut.theme":"Theme","viewer.guide.shortcut.style":"Style","viewer.guide.shortcut.reset":"Reset","viewer.guide.shortcut.zoomIn":"Zoom in","viewer.guide.shortcut.zoomOut":"Zoom out","viewer.guide.shortcut.close":"Close","viewer.guide.credit":"Find Archify useful? A star on GitHub helps","viewer.guide.star":"Star","viewer.feedback.label":"Feedback and support","viewer.feedback.tagline":"Turn anything you want to understand, plan, or share into an interactive visual.","viewer.feedback.trigger":"Feedback","viewer.feedback.issue":"Open an issue","viewer.feedback.issueHint":"Bug report or suggestion","viewer.feedback.email":"Send email","viewer.feedback.copyEmail":"Copy email address","viewer.feedback.starPrompt":"If Archify helped you","viewer.feedback.star":"Star","viewer.feedback.starLabel":"Star Archify on GitHub","viewer.feedback.starTitle":"Support Archify on GitHub","viewer.feedback.starBody":"Every star helps us keep building and sharing it openly.","viewer.guide.facts":"{nodes} · {relationships}","viewer.guide.fact.node.one":"{count} semantic node","viewer.guide.fact.node.other":"{count} semantic nodes","viewer.guide.fact.relationship.one":"{count} relationship","viewer.guide.fact.relationship.other":"{count} relationships","viewer.guide.open":"Open diagram guide","viewer.finder.title":"Find a node","viewer.finder.close":"Close node finder","viewer.finder.placeholder":"Search labels or IDs","viewer.finder.search":"Search diagram nodes","viewer.finder.results":"Diagram nodes","viewer.finder.empty":"No matching nodes","viewer.finder.result.focus":"Focus {label}","viewer.finder.result.routeStart":"Choose {label} as route start","viewer.finder.result.routeTarget":"Choose {label} as route destination, {links}","viewer.finder.status.empty":"No matching nodes","viewer.finder.status.count.one":"{count} matching node","viewer.finder.status.count.other":"{count} matching nodes","viewer.finder.noun.nodes":"nodes","viewer.finder.link.one":"{count} link","viewer.finder.link.other":"{count} links","viewer.finder.result.focus.one":"Focus {label}, {count} related connection","viewer.finder.result.focus.other":"Focus {label}, {count} related connections","viewer.finder.status.filtered":"{visible} of {available} {noun}","viewer.finder.status.all":"{available} {noun}","viewer.passport.eyebrow":"Semantic passport","viewer.passport.metadata":"Node metadata","viewer.passport.evidence":"Verified source evidence","viewer.passport.verified":"Verified source","viewer.passport.verificationScope":"Verified against local Git at the pinned revision. Remote access has not been checked.","viewer.passport.payload":"Payload","viewer.passport.payload.role.request":"Request","viewer.passport.payload.role.response":"Response","viewer.passport.payload.role.flow":"Flow","viewer.passport.payload.diff":"{added} added · {removed} removed · {modified} changed · {unchanged} unchanged","viewer.passport.payload.unchanged":"{count} unchanged fields","viewer.passport.payload.sample":"Sample payload (read-only)","viewer.passport.payload.after":"Payload after this change (read-only)","viewer.passport.payload.before":"Payload before this change (read-only)","viewer.passport.payload.field.added":"Added {path}: {after}","viewer.passport.payload.field.removed":"Removed {path}: {before}","viewer.passport.payload.field.modified":"Changed {path}: {before} → {after}","viewer.passport.payload.field.unchanged":"{path}: {after}","viewer.passport.reach":"Authored reach","viewer.passport.reach.trace":"Trace authored reachability","viewer.passport.upstream":"Upstream","viewer.passport.downstream":"Downstream","viewer.passport.upstream.trace":"Trace upstream authored reachability","viewer.passport.downstream.trace":"Trace downstream authored reachability","viewer.passport.close":"Close semantic passport","viewer.passport.move":"Move semantic passport. Drag, use arrow keys, or press Home to reset.","viewer.passport.copy":"Copy link","viewer.passport.copy.focus":"Copy link to focused node","viewer.passport.relations":"Relations","viewer.passport.relations.show":"Show connected relationships","viewer.passport.relations.hide":"Hide connected relationships","viewer.passport.relations.list":"Connected relationships","viewer.passport.copyRelation":"Copy relation","viewer.passport.copyNode":"Copy node","viewer.passport.copyPinned":"Copy link to pinned relationship","viewer.passport.copySource":"Copy link to source node","viewer.passport.copy.focused.success":"Focused node link copied","viewer.passport.copy.pinned.success":"Pinned relationship link copied","viewer.passport.copy.focused.failed":"Could not copy focused node link","viewer.passport.copy.pinned.failed":"Could not copy pinned relationship link","viewer.passport.relationship.none":"No connected relationships","viewer.passport.relationship.count.one":"{count} relation","viewer.passport.relationship.count.other":"{count} relations","viewer.passport.relationship.show.one":"Show {count} connected relationship","viewer.passport.relationship.show.other":"Show {count} connected relationships","viewer.passport.relationship.summary":"{out} outgoing · {in} incoming{loops}","viewer.passport.relationship.loops":" · {count} loop","viewer.passport.relationship.explorer":"Direct relationship explorer","viewer.passport.relationship.help":"Use arrow keys to explore relationships. Press Enter or Space to pin details; Escape clears.","viewer.passport.relationship.loopsBack":"loops back","viewer.passport.relationship.connectsTo":"connects to","viewer.passport.relationship.connectsFrom":"connects from","viewer.passport.relationship.pinned":"Pinned relationship · {from} → {to} · {label}","viewer.passport.relationship.inspect":"Inspect relationship {index} of {total}: {from} to {to}, {label}. Press Enter for details.","viewer.passport.relationship.group.out":"Outgoing","viewer.passport.relationship.group.in":"Incoming","viewer.passport.relationship.group.loop":"Self loops","viewer.passport.relationship.row":"{group}: {relationship}, {neighbor}","viewer.passport.relationship.direction.out":"OUT →","viewer.passport.relationship.direction.in":"← IN","viewer.passport.relationship.direction.loop":"LOOP","viewer.passport.sourceCount.one":"{count} verified source reference","viewer.passport.sourceCount.other":"{count} verified source references","viewer.passport.repository.open":"Open verified repository revision {revision}","viewer.passport.source.open":"Open verified source {path} at revision {revision}","viewer.passport.source.openLink":"Open ↗","viewer.passport.reach.upstream.one":"Trace {count} upstream authored node","viewer.passport.reach.upstream.other":"Trace {count} upstream authored nodes","viewer.passport.reach.downstream.one":"Trace {count} downstream authored node","viewer.passport.reach.downstream.other":"Trace {count} downstream authored nodes","viewer.passport.reach.noUpstream":"No upstream authored nodes","viewer.passport.reach.noDownstream":"No downstream authored nodes","viewer.passport.reach.status":"{direction} · {nodes} nodes · {links} links · max {hops} hops","viewer.route.eyebrow":"Path","viewer.route.start":"Click where the path starts","viewer.route.start.find":"Find start","viewer.route.start.find.aria":"Find a route start","viewer.route.copy":"Copy link","viewer.route.copy.aria":"Copy link to traced route","viewer.route.clear":"Clear","viewer.route.clear.aria":"Clear route probe","viewer.route.traced":"Path","viewer.route.pickTwo":"Click two nodes on the diagram","viewer.route.pickOne":"Click a node on the diagram","viewer.route.controls":"Route journey controls","viewer.route.previous":"Previous route position","viewer.route.play":"Play route journey","viewer.route.pause":"Pause route journey","viewer.route.replay":"Replay route journey","viewer.route.next":"Next route position","viewer.route.journey":"Journey","viewer.route.pause.label":"Pause","viewer.route.replay.label":"Replay","viewer.route.overview":"Overview","viewer.route.overview.aria":"Show complete route overview","viewer.route.instructions":"Click a start, then an end. Paths follow the arrows.","viewer.route.destination":"Where does the path from {label} end?","viewer.route.destination.find":"Find target","viewer.route.destination.find.aria":"Find a reachable route destination","viewer.route.differentDestination":"Choose a different destination","viewer.route.distinct":"Pick two different nodes.","viewer.route.unreachable":"Cannot reach {label} from here","viewer.route.unreachable.detail":"{target} cannot be reached from {source} along the arrows. Pick a highlighted node.","viewer.route.start.instructions":"Next, pick the end. Only nodes you can reach will light up.","viewer.route.copy.success":"Traced route link copied","viewer.route.copy.failed":"Could not copy traced route link","viewer.route.position":"Route position {index} of {total}: {label}","viewer.route.step":"Step {index} of {total} · {phase} · {label}","viewer.route.motionRequired":"Automatic journey requires Live motion","viewer.route.trigger.clear":"Clear traced route","viewer.route.overview.status":"{nodes} · {hops} · shortest path","viewer.route.overview.node.one":"{count} node","viewer.route.overview.node.other":"{count} nodes","viewer.route.overview.hop.one":"{count} step","viewer.route.overview.hop.other":"{count} steps","viewer.route.phase.playing":"Playing","viewer.route.phase.complete":"Complete","viewer.route.phase.inspecting":"Inspecting","viewer.route.destination.count.one":"{count} reachable node is highlighted. Click it.","viewer.route.destination.count.other":"{count} reachable nodes are highlighted. Click one.","viewer.route.noOutgoing":"No arrows lead out of this node. Clear it and pick another start.","viewer.route.result.title":"{source} to {target}","viewer.route.finder.source.title":"Choose route start","viewer.route.finder.source.placeholder":"Search route sources","viewer.route.finder.source.empty":"No matching route sources","viewer.route.finder.source.results":"Nodes that can start a route","viewer.route.finder.source.noun":"route sources","viewer.route.finder.source.badge":"start","viewer.route.finder.target.title":"Destination from {label}","viewer.route.finder.target.placeholder":"Search reachable destinations","viewer.route.finder.target.empty":"No matching reachable destinations","viewer.route.finder.target.results":"Reachable route destinations","viewer.route.finder.target.noun":"reachable destinations","viewer.route.hop.one":"{count} hop","viewer.route.hop.other":"{count} hops","viewer.lens.eyebrow":"Semantic lens","viewer.lens.title":"Compare system roles","viewer.lens.close":"Close semantic lens","viewer.lens.instruction":"Choose up to two semantic kinds. One reveals its real traffic; two compare only direct authored relationships.","viewer.lens.kinds":"Semantic kinds","viewer.lens.choose":"Choose a kind to inspect its nodes and touching relationships.","viewer.lens.copy":"Copy link to semantic lens","viewer.lens.clear":"Clear semantic lens","viewer.lens.open":"Open semantic lens","viewer.lens.openActive":"Open active semantic lens","viewer.lens.legend":"Semantic legend","viewer.lens.legend.inspect.one":"Inspect {label}, {count} node","viewer.lens.legend.inspect.other":"Inspect {label}, {count} nodes","viewer.lens.kind.count.one":"{label}, {count} node","viewer.lens.kind.count.other":"{label}, {count} nodes","viewer.lens.compare.one":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} direct relationship","viewer.lens.compare.other":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} direct relationships","viewer.lens.single":"{nodes} · {relationships} · connected peers remain visible","viewer.lens.node.one":"{count} {label} node","viewer.lens.node.other":"{count} {label} nodes","viewer.lens.relationship.one":"{count} touching relationship","viewer.lens.relationship.other":"{count} touching relationships","viewer.radar.title":"Semantic radar","viewer.radar.building":"Building overview","viewer.radar.openFull":"Open full semantic radar","viewer.radar.open":"Open radar","viewer.radar.close":"Close semantic radar","viewer.radar.surface":"Diagram overview. Click a node to focus it, or use arrow keys to pan.","viewer.radar.click":"Click node","viewer.radar.drag":"Drag to pan","viewer.radar.space":"Semantic radar needs more MAP space.","viewer.radar.nodes":"Semantic diagram radar nodes","viewer.radar.focus":"Focus {label} from Semantic Radar","viewer.radar.status":"{count} nodes · {viewport}","viewer.radar.fullMap":"{count} nodes · full map","viewer.radar.compacted":"Radar compacted to avoid covering the Semantic Passport or MAP controls.","viewer.radar.cancelWaiting":"Cancel semantic radar waiting for more MAP space","viewer.radar.needsSpace":"Semantic radar needs more visible MAP space","viewer.radar.viewport.full":"full map","viewer.radar.viewport.width":"{percent}% width","viewer.radar.viewport.scale":"{percent}% viewport","viewer.nav.controls":"Diagram view controls","viewer.nav.route":"Trace a directed route","viewer.nav.route.title":"Trace route (R)","viewer.nav.route.short":"ROUTE","viewer.nav.radar":"Open semantic radar","viewer.nav.radar.title":"Semantic radar (M)","viewer.nav.radar.short":"MAP","viewer.nav.lens":"Open semantic lens","viewer.nav.lens.title":"Semantic lens (L)","viewer.nav.lens.short":"LENS","viewer.nav.find":"Find a node","viewer.nav.find.title":"Find a node (/)","viewer.outline.title":"Node index","viewer.rail.show":"Notes \u0026 index","viewer.rail.controls":"Side panel","viewer.rail.collapse":"Collapse side panel","viewer.rail.bottom":"Move panel below the diagram","viewer.rail.right":"Move panel beside the diagram","viewer.nav.guide":"Open diagram guide","viewer.nav.guide.title":"Diagram guide (?)","viewer.nav.zoomOut":"Zoom out","viewer.nav.zoomOut.title":"Zoom out (-)","viewer.nav.reset":"Reset diagram view","viewer.nav.reset.title":"Reset view (0)","viewer.nav.read":"READ","viewer.nav.zoomIn":"Zoom in","viewer.nav.zoomIn.title":"Zoom in (+)","viewer.nav.camera":"{hint}. Reset diagram view","viewer.nav.camera.title":"{semantic}{hint} · reset view (0)","viewer.nav.camera.semantic":"Semantic camera active · ","viewer.nav.level.map":"MAP","viewer.nav.level.read":"READ","viewer.nav.level.full":"FULL","viewer.nav.level.auto":"AUTO","viewer.nav.detail.map":"Zoom in to reveal relationship labels and node context","viewer.nav.detail.read":"Zoom in again to reveal tags and annotations","viewer.nav.detail.full":"Full diagram detail","viewer.intent.summary":"{label}. {out} outgoing, {in} incoming{loops}. {total} connections. Press Enter for details.","viewer.intent.loops":", {count} self loop","viewer.common.copied":"Copied","viewer.common.copyFailed":"Copy failed","viewer.common.copyLink":"Copy link","viewer.common.clear":"Clear","viewer.common.close":"Close","viewer.passport.explain":"Explain","viewer.passport.explain.show":"Show the explanation for this node","viewer.passport.explanation":"Explanation","viewer.passport.explanation.back":"{label} explanation. Activate to return to the passport","viewer.passport.explanation.backLink":"Back to passport","viewer.passport.drilldowns":"Child diagrams","viewer.passport.drilldowns.list":"Open a child diagram","viewer.passport.drilldowns.hint":"Ctrl+click or double-click opens the first entry","viewer.passport.drilldowns.open":"Open {label}","viewer.passport.back":"Back to parent","viewer.passport.back.aria":"Return to the parent diagram","viewer.nav.back":"Back","viewer.nav.back.title":"Return to the parent diagram","viewer.story.prev":"← Prev","viewer.story.steps":"Story steps","viewer.story.stepsToggle":"Steps","viewer.story.info":"Story explanation","viewer.story.details":"Details · sources, relationships →","viewer.story.esc":"Esc","viewer.story.captionIndex":"Step {current} / {total}","viewer.story.stepBadge":"Step {n}","viewer.story.hint":"← → step · 1–9 jump · Home / End · Enter open node · Esc close","viewer.story.hintShort":"← → step · 1–9 jump · Esc close","viewer.story.allSteps":"← All steps","viewer.story.notInStep":"Not in this step","viewer.story.nextStep":"Next →","viewer.story.backToExplanation":"← Explain"}}</script>
+    <script id="archify-i18n-data" type="application/json">{"locale":"en","messages":{"viewer.kind.frontend":"Frontend","viewer.kind.backend":"Backend","viewer.kind.database":"Database","viewer.kind.cloud":"Cloud","viewer.kind.security":"Security","viewer.kind.messagebus":"Message bus","viewer.kind.external":"External","viewer.kind.neutral":"Neutral","viewer.kind.node":"Node","viewer.kind.start":"Start","viewer.kind.active":"Active","viewer.kind.waiting":"Waiting","viewer.kind.decision":"Decision","viewer.kind.success":"Success","viewer.kind.failure":"Failure","viewer.toolbar.actions":"Diagram actions","viewer.diagnosis.button":"Code Analysis","viewer.diagnosis.title":"Architecture Diagnosis","viewer.diagnosis.local":"Built into Archify, runs locally","viewer.diagnosis.starMapTitle":"Radial star map","viewer.diagnosis.starMap":"Explore dependencies across files and functions in a radial star map.","viewer.diagnosis.modelTitle":"Rotatable 3D model","viewer.diagnosis.model":"Rotate a 3D model to see how modules connect.","viewer.diagnosis.countsTitle":"Issues per component","viewer.diagnosis.counts":"See issue counts on each component in this diagram, including the most crowded areas, dependency cycles, and dependencies the diagram doesn’t show.","viewer.diagnosis.findingsTitle":"Source and AI fixes","viewer.diagnosis.findings":"Open the source behind each finding and hand it to an AI as a fix task.","viewer.diagnosis.ask":"Ask your AI assistant:","viewer.diagnosis.prompt":"Use Archify to create an architecture diagram for this project and start Architecture Diagnosis.","viewer.diagnosis.copy":"Copy prompt","viewer.theme.toggle.title":"Toggle theme (T)","viewer.theme.toggle":"Toggle color theme","viewer.theme.dark":"Dark","viewer.theme.light":"Light","viewer.preset.choose.title":"Choose visual style (S cycles)","viewer.preset.choose":"Choose visual style","viewer.preset.style":"Style","viewer.preset.menu":"Visual style","viewer.preset.identity":"Visual identity","viewer.preset.cycles":"to cycle","viewer.preset.classic":"Classic","viewer.preset.classic.short":"Classic","viewer.preset.classic.hint":"Stable technical default","viewer.preset.flow":"Signal Flow","viewer.preset.flow.short":"Flow","viewer.preset.flow.hint":"Motion-forward presentation","viewer.preset.blueprint":"Blueprint","viewer.preset.blueprint.hint":"Engineering review","viewer.preset.editorial":"Editorial","viewer.preset.editorial.hint":"Publication and launch notes","viewer.preset.badge.signalFlow":"SIGNAL FLOW","viewer.preset.badge.blueprint":"BLUEPRINT / REV 01","viewer.preset.badge.editorial":"EDITORIAL / FIELD NOTE","viewer.preset.badge.editorialPlate":"ARCHIFY / PLATE 04","viewer.preset.current":"Visual style: {style}. Choose visual style","viewer.layout.choose.title":"Choose page layout (L cycles)","viewer.layout.choose":"Choose page layout","viewer.layout.menu":"Page layout","viewer.layout.heading":"Page layout","viewer.layout.cycles":"to cycle","viewer.layout.stage":"Stage","viewer.layout.stage.hint":"Full-viewport canvas + floating overlays","viewer.layout.split":"Split","viewer.layout.split.hint":"Diagram left, docked reading \u0026 diff rail right","viewer.layout.dock":"Dock","viewer.layout.dock.hint":"Wide diagram top, side-by-side dock below","viewer.layout.current":"Page layout: {layout}. Choose page layout","viewer.motion.live":"Live","viewer.motion.still":"Still","viewer.motion.pause":"Pause motion","viewer.motion.resume":"Resume motion","viewer.motion.reduced":"Motion paused by reduced-motion preference","viewer.motion.hidden":"Motion paused while this page is hidden","viewer.motion.yielding":"Pause motion; currently yielding to {owner}","viewer.motion.yielding.title":"Live preview enabled · yielding to {owner}","viewer.owner.route":"Route Probe","viewer.owner.lens":"Semantic Lens","viewer.owner.relationship":"Relationship Preview","viewer.owner.intent":"Intent Trace","viewer.owner.focus":"semantic focus","viewer.owner.legend":"legend preview","viewer.owner.reader":"reader interaction","viewer.present.enter":"Enter presentation stage","viewer.present.enter.title":"Presentation stage (F)","viewer.present.exit":"Exit presentation stage","viewer.present.exit.title":"Exit presentation stage (F or Escape)","viewer.present.present":"Present","viewer.present.exit.label":"Exit","viewer.export.button":"Export","viewer.export.button.title":"Export diagram (E)","viewer.export.diagram":"Export diagram","viewer.export.menu":"Export","viewer.export.subtitle":"Portable, clean outputs","viewer.export.share":"Share","viewer.export.shareCard":"Share Card","viewer.export.routeShareCard":"Route Share Card","viewer.export.reachShareCard":"Reach Share Card","viewer.export.copyDiagram":"Copy diagram","viewer.export.clipboardPng":"PNG to clipboard","viewer.export.raster":"Raster images","viewer.export.image":"Image","viewer.export.lossless":"Lossless image","viewer.export.compact":"Compact image","viewer.export.modern":"Modern image","viewer.export.vectorMotion":"Vector and motion","viewer.export.vectorMotion.heading":"Vector \u0026 motion","viewer.export.editable":"Editable vector","viewer.export.svg.auto":"SVG · Auto","viewer.export.svg.auto.hint":"Matches host theme","viewer.export.svg.light":"SVG · Light","viewer.export.svg.light.hint":"Always light","viewer.export.svg.dark":"SVG · Dark","viewer.export.svg.dark.hint":"Always dark","viewer.export.motion6s":"6s motion","viewer.export.unsupported":"Not supported by this browser","viewer.export.clipboardUnsupported":"Clipboard image write not supported by this browser","viewer.export.clipboardUnsupported.short":"Clipboard image write not supported in this browser.","viewer.export.motionUnavailable":"Motion capture unavailable in this browser","viewer.export.webmUnavailable":"WebM unavailable in this browser","viewer.export.failed":"Export failed: {message}","viewer.export.unknownVariant":"Unknown Share Card variant: {variant}","viewer.export.routeRequired":"Trace a route before exporting a Route Share Card","viewer.export.reachRequired":"Trace authored reach before exporting a Reach Share Card","viewer.export.unknown":"unknown","viewer.export.routeFailed":"Route Share Card export failed: {message}","viewer.export.reachFailed":"Reach Share Card export failed: {message}","viewer.export.copyFailed":"Copy failed: {message}","viewer.export.copiedPng":"Copied PNG to clipboard","viewer.export.downloadedRoute":"Downloaded Route Share Card","viewer.export.downloadedReach":"Downloaded Reach Share Card","viewer.export.downloadedWebm":"Downloaded WebM","viewer.export.recording":"Recording 6 seconds of motion…","viewer.export.card.routeSummary.one":"Path: {source} → {target} · {count} step","viewer.export.card.routeSummary.other":"Path: {source} → {target} · {count} steps","viewer.export.card.reachSummary":"Authored {direction} from {origin} · {nodes} · {links} · max {hops}","viewer.export.card.node.one":"{count} node","viewer.export.card.node.other":"{count} nodes","viewer.export.card.link.one":"{count} link","viewer.export.card.link.other":"{count} links","viewer.export.card.hop.one":"{count} hop","viewer.export.card.hop.other":"{count} hops","viewer.export.card.routeBadge":"ARCHIFY · ROUTE · {hops}","viewer.export.card.reachBadge":"ARCHIFY · {direction} REACH","viewer.export.direction.upstream":"Upstream","viewer.export.direction.downstream":"Downstream","viewer.export.error.canvasUnavailable":"Canvas unavailable for {label}","viewer.export.error.contextUnavailable":"2D canvas context unavailable for {label}","viewer.export.error.toBlobUnavailable":"canvas.toBlob unavailable for {label}","viewer.export.error.toBlobNull":"canvas.toBlob returned no data for {label}","viewer.export.error.variantsCombined":"Share Card variants cannot be combined","viewer.export.error.viewerState":"Share Card export could not remove temporary viewer state","viewer.export.error.routeState":"Route Card export could not preserve the resolved route safely","viewer.export.error.reachState":"Reach Card export could not preserve authored reach safely","viewer.export.error.webmRequirements":"WebM motion export requires a trace animation and browser MediaRecorder support","viewer.export.error.mediaRecorder":"MediaRecorder failed","viewer.export.error.emptyWebm":"MediaRecorder produced an empty WebM","viewer.export.error.webmBackground":"SVG background could not be loaded for WebM export","viewer.guide.title":"Explore this system","viewer.focus.selectedNodes":"{count} selected nodes","viewer.guide.eyebrow":"Diagram guide","viewer.guide.close":"Close diagram guide","viewer.guide.inspecting":"Inspecting compiled semantics","viewer.guide.actions":"Diagram exploration actions","viewer.guide.find":"Find any node","viewer.guide.find.hint":"Search labels, responsibilities, kinds, and stable IDs.","viewer.guide.route":"Trace a route","viewer.guide.route.aria":"Trace a directed route","viewer.guide.route.hint":"Ask how two semantic nodes connect in authored direction.","viewer.guide.map":"See the whole system","viewer.guide.map.hint":"Open Semantic Radar with a live viewport and stable nodes.","viewer.guide.lens":"Compare semantic kinds","viewer.guide.lens.hint":"Count roles, reveal their traffic, and compare direct authored links.","viewer.guide.present":"Enter Presentation Stage","viewer.guide.present.hint":"Give the live diagram the viewport without changing export.","viewer.guide.shortcuts":"Additional keyboard shortcuts","viewer.guide.shortcut.export":"Export","viewer.guide.shortcut.theme":"Theme","viewer.guide.shortcut.style":"Style","viewer.guide.shortcut.layout":"Stage / Split / Dock","viewer.guide.shortcut.lens":"Semantic Lens","viewer.guide.shortcut.reset":"Reset","viewer.guide.shortcut.zoomIn":"Zoom in","viewer.guide.shortcut.zoomOut":"Zoom out","viewer.guide.shortcut.close":"Close","viewer.guide.credit":"Find Archify useful? A star on GitHub helps","viewer.guide.star":"Star","viewer.feedback.label":"Feedback and support","viewer.feedback.tagline":"Turn anything you want to understand, plan, or share into an interactive visual.","viewer.feedback.trigger":"Feedback","viewer.feedback.issue":"Open an issue","viewer.feedback.issueHint":"Bug report or suggestion","viewer.feedback.email":"Send email","viewer.feedback.copyEmail":"Copy email address","viewer.feedback.starPrompt":"If Archify helped you","viewer.feedback.star":"Star","viewer.feedback.starLabel":"Star Archify on GitHub","viewer.feedback.starTitle":"Support Archify on GitHub","viewer.feedback.starBody":"Every star helps us keep building and sharing it openly.","viewer.guide.facts":"{nodes} · {relationships}","viewer.guide.fact.node.one":"{count} semantic node","viewer.guide.fact.node.other":"{count} semantic nodes","viewer.guide.fact.relationship.one":"{count} relationship","viewer.guide.fact.relationship.other":"{count} relationships","viewer.guide.open":"Open diagram guide","viewer.finder.title":"Find a node","viewer.finder.close":"Close node finder","viewer.finder.placeholder":"Search labels or IDs","viewer.finder.search":"Search diagram nodes","viewer.finder.results":"Diagram nodes","viewer.finder.empty":"No matching nodes","viewer.finder.result.focus":"Focus {label}","viewer.finder.result.routeStart":"Choose {label} as route start","viewer.finder.result.routeTarget":"Choose {label} as route destination, {links}","viewer.finder.status.empty":"No matching nodes","viewer.finder.status.count.one":"{count} matching node","viewer.finder.status.count.other":"{count} matching nodes","viewer.finder.noun.nodes":"nodes","viewer.finder.link.one":"{count} link","viewer.finder.link.other":"{count} links","viewer.finder.result.focus.one":"Focus {label}, {count} related connection","viewer.finder.result.focus.other":"Focus {label}, {count} related connections","viewer.finder.status.filtered":"{visible} of {available} {noun}","viewer.finder.status.all":"{available} {noun}","viewer.passport.eyebrow":"Semantic passport","viewer.passport.metadata":"Node metadata","viewer.passport.evidence":"Verified source evidence","viewer.passport.verified":"Verified source","viewer.passport.verificationScope":"Verified against local Git at the pinned revision. Remote access has not been checked.","viewer.passport.payload":"Payload","viewer.passport.payload.role.request":"Request","viewer.passport.payload.role.response":"Response","viewer.passport.payload.role.flow":"Flow","viewer.passport.payload.diff":"{added} added · {removed} removed · {modified} changed · {unchanged} unchanged","viewer.passport.payload.unchanged":"{count} unchanged fields","viewer.passport.payload.sample":"Sample payload (read-only)","viewer.passport.payload.after":"Payload after this change (read-only)","viewer.passport.payload.before":"Payload before this change (read-only)","viewer.passport.payload.field.added":"Added {path}: {after}","viewer.passport.payload.field.removed":"Removed {path}: {before}","viewer.passport.payload.field.modified":"Changed {path}: {before} → {after}","viewer.passport.payload.field.unchanged":"{path}: {after}","viewer.passport.reach":"Authored reach","viewer.passport.reach.trace":"Trace authored reachability","viewer.passport.upstream":"Upstream","viewer.passport.downstream":"Downstream","viewer.passport.upstream.trace":"Trace upstream authored reachability","viewer.passport.downstream.trace":"Trace downstream authored reachability","viewer.passport.close":"Close semantic passport","viewer.passport.move":"Move semantic passport. Drag, use arrow keys, or press Home to reset.","viewer.passport.copy":"Copy link","viewer.passport.copy.focus":"Copy link to focused node","viewer.passport.relations":"Relations","viewer.passport.relations.show":"Show connected relationships","viewer.passport.relations.hide":"Hide connected relationships","viewer.passport.relations.list":"Connected relationships","viewer.passport.copyRelation":"Copy relation","viewer.passport.copyNode":"Copy node","viewer.passport.copyPinned":"Copy link to pinned relationship","viewer.passport.copySource":"Copy link to source node","viewer.passport.copy.focused.success":"Focused node link copied","viewer.passport.copy.pinned.success":"Pinned relationship link copied","viewer.passport.copy.focused.failed":"Could not copy focused node link","viewer.passport.copy.pinned.failed":"Could not copy pinned relationship link","viewer.passport.relationship.none":"No connected relationships","viewer.passport.relationship.count.one":"{count} relation","viewer.passport.relationship.count.other":"{count} relations","viewer.passport.relationship.show.one":"Show {count} connected relationship","viewer.passport.relationship.show.other":"Show {count} connected relationships","viewer.passport.relationship.summary":"{out} outgoing · {in} incoming{loops}","viewer.passport.relationship.loops":" · {count} loop","viewer.passport.relationship.explorer":"Direct relationship explorer","viewer.passport.relationship.help":"Use arrow keys to explore relationships. Press Enter or Space to pin details; Escape clears.","viewer.passport.relationship.loopsBack":"loops back","viewer.passport.relationship.connectsTo":"connects to","viewer.passport.relationship.connectsFrom":"connects from","viewer.passport.relationship.pinned":"Pinned relationship · {from} → {to} · {label}","viewer.passport.relationship.inspect":"Inspect relationship {index} of {total}: {from} to {to}, {label}. Press Enter for details.","viewer.passport.relationship.group.out":"Outgoing","viewer.passport.relationship.group.in":"Incoming","viewer.passport.relationship.group.loop":"Self loops","viewer.passport.relationship.row":"{group}: {relationship}, {neighbor}","viewer.passport.relationship.direction.out":"OUT →","viewer.passport.relationship.direction.in":"← IN","viewer.passport.relationship.direction.loop":"LOOP","viewer.passport.sourceCount.one":"{count} verified source reference","viewer.passport.sourceCount.other":"{count} verified source references","viewer.passport.repository.open":"Open verified repository revision {revision}","viewer.passport.source.open":"Open verified source {path} at revision {revision}","viewer.passport.source.openLink":"Open ↗","viewer.passport.reach.upstream.one":"Trace {count} upstream authored node","viewer.passport.reach.upstream.other":"Trace {count} upstream authored nodes","viewer.passport.reach.downstream.one":"Trace {count} downstream authored node","viewer.passport.reach.downstream.other":"Trace {count} downstream authored nodes","viewer.passport.reach.noUpstream":"No upstream authored nodes","viewer.passport.reach.noDownstream":"No downstream authored nodes","viewer.passport.reach.status":"{direction} · {nodes} nodes · {links} links · max {hops} hops","viewer.route.eyebrow":"Path","viewer.route.start":"Click where the path starts","viewer.route.start.find":"Find start","viewer.route.start.find.aria":"Find a route start","viewer.route.copy":"Copy link","viewer.route.copy.aria":"Copy link to traced route","viewer.route.clear":"Clear","viewer.route.clear.aria":"Clear route probe","viewer.route.traced":"Path","viewer.route.pickTwo":"Click two nodes on the diagram","viewer.route.pickOne":"Click a node on the diagram","viewer.route.controls":"Route journey controls","viewer.route.previous":"Previous route position","viewer.route.play":"Play route journey","viewer.route.pause":"Pause route journey","viewer.route.replay":"Replay route journey","viewer.route.next":"Next route position","viewer.route.journey":"Journey","viewer.route.pause.label":"Pause","viewer.route.replay.label":"Replay","viewer.route.overview":"Overview","viewer.route.overview.aria":"Show complete route overview","viewer.route.instructions":"Click a start, then an end. Paths follow the arrows.","viewer.route.destination":"Where does the path from {label} end?","viewer.route.destination.find":"Find target","viewer.route.destination.find.aria":"Find a reachable route destination","viewer.route.differentDestination":"Choose a different destination","viewer.route.distinct":"Pick two different nodes.","viewer.route.unreachable":"Cannot reach {label} from here","viewer.route.unreachable.detail":"{target} cannot be reached from {source} along the arrows. Pick a highlighted node.","viewer.route.start.instructions":"Next, pick the end. Only nodes you can reach will light up.","viewer.route.copy.success":"Traced route link copied","viewer.route.copy.failed":"Could not copy traced route link","viewer.route.position":"Route position {index} of {total}: {label}","viewer.route.step":"Step {index} of {total} · {phase} · {label}","viewer.route.motionRequired":"Automatic journey requires Live motion","viewer.route.trigger.clear":"Clear traced route","viewer.route.overview.status":"{nodes} · {hops} · shortest path","viewer.route.overview.node.one":"{count} node","viewer.route.overview.node.other":"{count} nodes","viewer.route.overview.hop.one":"{count} step","viewer.route.overview.hop.other":"{count} steps","viewer.route.phase.playing":"Playing","viewer.route.phase.complete":"Complete","viewer.route.phase.inspecting":"Inspecting","viewer.route.destination.count.one":"{count} reachable node is highlighted. Click it.","viewer.route.destination.count.other":"{count} reachable nodes are highlighted. Click one.","viewer.route.noOutgoing":"No arrows lead out of this node. Clear it and pick another start.","viewer.route.result.title":"{source} to {target}","viewer.route.finder.source.title":"Choose route start","viewer.route.finder.source.placeholder":"Search route sources","viewer.route.finder.source.empty":"No matching route sources","viewer.route.finder.source.results":"Nodes that can start a route","viewer.route.finder.source.noun":"route sources","viewer.route.finder.source.badge":"start","viewer.route.finder.target.title":"Destination from {label}","viewer.route.finder.target.placeholder":"Search reachable destinations","viewer.route.finder.target.empty":"No matching reachable destinations","viewer.route.finder.target.results":"Reachable route destinations","viewer.route.finder.target.noun":"reachable destinations","viewer.route.hop.one":"{count} hop","viewer.route.hop.other":"{count} hops","viewer.lens.eyebrow":"Semantic lens","viewer.lens.title":"Compare system roles","viewer.lens.close":"Close semantic lens","viewer.lens.instruction":"Choose up to two semantic kinds. One reveals its real traffic; two compare only direct authored relationships.","viewer.lens.kinds":"Semantic kinds","viewer.lens.choose":"Choose a kind to inspect its nodes and touching relationships.","viewer.lens.copy":"Copy link to semantic lens","viewer.lens.clear":"Clear semantic lens","viewer.lens.open":"Open semantic lens","viewer.lens.openActive":"Open active semantic lens","viewer.lens.legend":"Semantic legend","viewer.lens.legend.inspect.one":"Inspect {label}, {count} node","viewer.lens.legend.inspect.other":"Inspect {label}, {count} nodes","viewer.lens.kind.count.one":"{label}, {count} node","viewer.lens.kind.count.other":"{label}, {count} nodes","viewer.lens.compare.one":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} direct relationship","viewer.lens.compare.other":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} direct relationships","viewer.lens.single":"{nodes} · {relationships} · connected peers remain visible","viewer.lens.node.one":"{count} {label} node","viewer.lens.node.other":"{count} {label} nodes","viewer.lens.relationship.one":"{count} touching relationship","viewer.lens.relationship.other":"{count} touching relationships","viewer.radar.title":"Semantic radar","viewer.radar.building":"Building overview","viewer.radar.openFull":"Open full semantic radar","viewer.radar.open":"Open radar","viewer.radar.close":"Close semantic radar","viewer.radar.surface":"Diagram overview. Click a node to focus it, or use arrow keys to pan.","viewer.radar.click":"Click node","viewer.radar.drag":"Drag to pan","viewer.radar.space":"Semantic radar needs more MAP space.","viewer.radar.nodes":"Semantic diagram radar nodes","viewer.radar.focus":"Focus {label} from Semantic Radar","viewer.radar.status":"{count} nodes · {viewport}","viewer.radar.fullMap":"{count} nodes · full map","viewer.radar.compacted":"Radar compacted to avoid covering the Semantic Passport or MAP controls.","viewer.radar.cancelWaiting":"Cancel semantic radar waiting for more MAP space","viewer.radar.needsSpace":"Semantic radar needs more visible MAP space","viewer.radar.viewport.full":"full map","viewer.radar.viewport.width":"{percent}% width","viewer.radar.viewport.scale":"{percent}% viewport","viewer.nav.controls":"Diagram view controls","viewer.nav.route":"Trace a directed route","viewer.nav.route.title":"Trace route (R)","viewer.nav.route.short":"ROUTE","viewer.nav.radar":"Open semantic radar","viewer.nav.radar.title":"Semantic radar (M)","viewer.nav.radar.short":"MAP","viewer.nav.lens":"Open semantic lens","viewer.nav.lens.title":"Semantic lens (L)","viewer.nav.lens.short":"LENS","viewer.nav.find":"Find a node","viewer.nav.find.title":"Find a node (/)","viewer.outline.title":"Node index","viewer.rail.show":"Notes \u0026 index","viewer.rail.controls":"Side panel","viewer.rail.collapse":"Collapse side panel","viewer.rail.bottom":"Move panel below the diagram","viewer.rail.right":"Move panel beside the diagram","viewer.nav.guide":"Open diagram guide","viewer.nav.guide.title":"Diagram guide (?)","viewer.nav.zoomOut":"Zoom out","viewer.nav.zoomOut.title":"Zoom out (-)","viewer.nav.reset":"Reset diagram view","viewer.nav.reset.title":"Reset view (0)","viewer.nav.read":"READ","viewer.nav.zoomIn":"Zoom in","viewer.nav.zoomIn.title":"Zoom in (+)","viewer.nav.camera":"{hint}. Reset diagram view","viewer.nav.camera.title":"{semantic}{hint} · reset view (0)","viewer.nav.camera.semantic":"Semantic camera active · ","viewer.nav.level.map":"MAP","viewer.nav.level.read":"READ","viewer.nav.level.full":"FULL","viewer.nav.level.auto":"AUTO","viewer.nav.detail.map":"Zoom in to reveal relationship labels and node context","viewer.nav.detail.read":"Zoom in again to reveal tags and annotations","viewer.nav.detail.full":"Full diagram detail","viewer.intent.summary":"{label}. {out} outgoing, {in} incoming{loops}. {total} connections. Press Enter for details.","viewer.intent.loops":", {count} self loop","viewer.common.copied":"Copied","viewer.common.copyFailed":"Copy failed","viewer.common.copyLink":"Copy link","viewer.common.clear":"Clear","viewer.common.close":"Close","viewer.passport.explain":"Explain","viewer.passport.explain.show":"Show the explanation for this node","viewer.passport.explanation":"Explanation","viewer.passport.explanation.back":"{label} explanation. Activate to return to the passport","viewer.passport.explanation.backLink":"Back to passport","viewer.passport.drilldowns":"Child diagrams","viewer.passport.drilldowns.list":"Open a child diagram","viewer.passport.drilldowns.hint":"Ctrl+click or double-click opens the first entry","viewer.passport.drilldowns.open":"Open {label}","viewer.passport.back":"Back to parent","viewer.passport.back.aria":"Return to the parent diagram","viewer.nav.back":"Back","viewer.nav.back.title":"Return to the parent diagram","viewer.story.prev":"← Prev","viewer.story.steps":"Story steps","viewer.story.stepsToggle":"Steps","viewer.story.info":"Story explanation","viewer.story.details":"Details · sources, relationships →","viewer.story.esc":"Esc","viewer.story.captionIndex":"Step {current} / {total}","viewer.story.stepBadge":"Step {n}","viewer.story.hint":"← → step · 1–9 jump · Home / End · Enter open node · Esc close","viewer.story.hintShort":"← → step · 1–9 jump · Esc close","viewer.story.allSteps":"← All steps","viewer.story.notInStep":"Not in this step","viewer.story.nextStep":"Next →","viewer.story.backToExplanation":"← Explain"}}</script>
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / PLATE 04">
@@ -7613,7 +7942,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           </button>
         </div>
         <div class="diagram-guide-shortcuts" aria-label="Additional keyboard shortcuts">
-          <span><kbd>E</kbd> Export</span><span><kbd>T</kbd> Theme</span><span><kbd>S</kbd> Style</span><span><kbd>0</kbd> Reset</span><span><kbd>+</kbd> Zoom in</span><span><kbd>-</kbd> Zoom out</span><span><kbd>Esc</kbd> Close</span>
+          <span><kbd>E</kbd> Export</span><span><kbd>T</kbd> Theme</span><span><kbd>S</kbd> Style</span><span data-story-layout-shortcut=""><kbd>L</kbd> Stage / Split / Dock</span><span data-story-lens-shortcut=""><kbd>L</kbd> Semantic Lens</span><span><kbd>0</kbd> Reset</span><span><kbd>+</kbd> Zoom in</span><span><kbd>-</kbd> Zoom out</span><span><kbd>Esc</kbd> Close</span>
         </div>
         <p class="diagram-guide-feedback" id="diagram-guide-feedback" aria-live="polite"></p>
         <a class="diagram-guide-credit" href="https://github.com/tt-a1i/archify" target="_blank" rel="noopener noreferrer"><span>Find Archify useful? A star on GitHub helps</span><span class="diagram-guide-credit-link"><span class="diagram-guide-star" aria-hidden="true"></span>Star <span aria-hidden="true">&#8599;</span></span></a>
@@ -8022,7 +8351,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       attachToolbarNavigation(
         document.querySelector('.toolbar'),
-        ':scope > .toolbar-group > button, :scope > .toolbar-group > .preset-wrap > #btn-preset, :scope > .analysis-entry, :scope > .export-wrap > #btn-export'
+        ':scope > .toolbar-group > button, :scope > .toolbar-group > .preset-wrap > #btn-preset, :scope > .toolbar-group > .layout-wrap > #btn-layout, :scope > .analysis-entry, :scope > .export-wrap > #btn-export'
       );
       attachToolbarNavigation(document.querySelector('.diagram-nav'), ':scope > button');
       attachToolbarNavigation(document.querySelector('.rail-controls'), ':scope > button');
@@ -8082,6 +8411,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function open(focusLast) {
         if (html.getAttribute('data-embed') === 'true') return false;
         if (Archify.exportMenu && Archify.exportMenu.isOpen()) Archify.exportMenu.close(false);
+        if (Archify.storyView && Archify.storyView.isOpen()) Archify.storyView.close(false);
         menu.classList.add('open');
         btn.setAttribute('aria-expanded', 'true');
         var available = options();
@@ -8144,6 +8474,216 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       });
       return { cycle: cycle, apply: apply, current: current, authored: authored, open: open, close: close, isOpen: isOpen };
+    })();
+
+    /* ============================================================
+       Story page layout — Stage / Split / Dock. The v2 story adapter
+       stays `data-story-layout="stage"`; this switch only rearranges
+       chrome via `data-story-view`. Hidden on static diagrams.
+       ============================================================ */
+    Archify.storyView = (function () {
+      var VIEWS = ['stage', 'split', 'dock'];
+      var STORAGE_KEY = 'archify-story-layout';
+      var html = document.documentElement;
+      var btn = document.getElementById('btn-layout');
+      var label = document.getElementById('layout-label');
+      var menu = document.getElementById('layout-menu');
+      var LABELS = {
+        stage: viewerText('viewer.layout.stage'),
+        split: viewerText('viewer.layout.split'),
+        dock: viewerText('viewer.layout.dock')
+      };
+
+      function options() {
+        return menu ? Array.prototype.slice.call(menu.querySelectorAll('[data-layout-value]')) : [];
+      }
+      function normalize(value) {
+        if (value == null) return null;
+        var view = String(value).toLowerCase();
+        if (view === 'deck') view = 'dock';
+        return VIEWS.indexOf(view) >= 0 ? view : null;
+      }
+      function current() {
+        return normalize(html.getAttribute('data-story-view')) || 'stage';
+      }
+      function storyActive() {
+        return html.getAttribute('data-story-active') === 'true';
+      }
+      function writeStored(view) {
+        try { localStorage.setItem(STORAGE_KEY, view); } catch (_) {}
+      }
+      function syncUi(view) {
+        if (!btn || !label || !menu) return;
+        btn.setAttribute('data-layout-option', view);
+        label.textContent = LABELS[view] || view;
+        btn.setAttribute('aria-label', viewerText('viewer.layout.current', { layout: LABELS[view] || view }));
+        btn.title = viewerText('viewer.layout.choose.title');
+        options().forEach(function (option) {
+          option.setAttribute('aria-checked', String(option.getAttribute('data-layout-value') === view));
+        });
+      }
+      function refitCamera() {
+        requestAnimationFrame(function () {
+          var adapter = Archify.storyLayouts && Archify.storyLayouts.stage;
+          var step = Archify.storyController && typeof Archify.storyController.step === 'function'
+            ? Archify.storyController.step()
+            : null;
+          if (adapter && typeof adapter.frame === 'function' && step) adapter.frame(step);
+        });
+      }
+      function apply(mode, options) {
+        options = options || {};
+        var view = normalize(mode);
+        if (!view) return false;
+        var previous = current();
+        html.setAttribute('data-story-view', view);
+        if (options.persist !== false) writeStored(view);
+        syncUi(view);
+        if (Archify.storyLayouts && Archify.storyLayouts.stage &&
+            typeof Archify.storyLayouts.stage.applyView === 'function') {
+          Archify.storyLayouts.stage.applyView();
+        }
+        if (view !== previous || options.force) {
+          try {
+            document.dispatchEvent(new CustomEvent('archify:story-view-change', {
+              detail: { view: view, previous: previous }
+            }));
+          } catch (_) {}
+        }
+        if (options.refit && storyActive()) refitCamera();
+        if (isOpen()) requestAnimationFrame(placeMenu);
+        return true;
+      }
+      function nextAfter(view) {
+        var index = VIEWS.indexOf(view);
+        return VIEWS[(index + 1) % VIEWS.length];
+      }
+      function cycle() {
+        if (!storyActive()) return false;
+        return apply(nextAfter(current()), { persist: true, refit: true });
+      }
+      function isOpen() { return Boolean(menu && menu.classList.contains('open')); }
+      function placeMenu() {
+        if (!menu || !btn) return;
+        if (!isOpen() || current() !== 'stage' || window.innerWidth < 720) {
+          menu.style.removeProperty('right');
+          return;
+        }
+        var group = btn.closest('.toolbar-group') || btn.closest('.toolbar');
+        if (!group) return;
+        var groupRect = group.getBoundingClientRect();
+        var menuRect = menu.getBoundingClientRect();
+        var menuWidth = Math.max(menuRect.width, 304);
+        var pad = 8;
+        var gap = 12;
+        var defaultLeft = groupRect.right - menuWidth;
+        var desiredLeft = defaultLeft;
+        var card = document.querySelector('.story-card:not([hidden])');
+        if (card) {
+          var cardRect = card.getBoundingClientRect();
+          var menuTop = groupRect.bottom;
+          var menuBottom = menuTop + Math.max(menuRect.height, 200);
+          var overlapsY = menuBottom > cardRect.top && menuTop < cardRect.bottom;
+          if (overlapsY) desiredLeft = Math.min(desiredLeft, cardRect.left - menuWidth - gap);
+        }
+        var maxLeft = Math.min(defaultLeft, window.innerWidth - menuWidth - pad);
+        if (maxLeft < pad) maxLeft = pad;
+        if (desiredLeft < pad) desiredLeft = pad;
+        if (desiredLeft > maxLeft) desiredLeft = maxLeft;
+        menu.style.right = (groupRect.right - (desiredLeft + menuWidth)) + 'px';
+      }
+      function open(focusLast) {
+        if (!storyActive() || html.getAttribute('data-embed') === 'true') return false;
+        if (Archify.preset && Archify.preset.isOpen()) Archify.preset.close(false);
+        if (Archify.exportMenu && Archify.exportMenu.isOpen()) Archify.exportMenu.close(false);
+        menu.classList.add('open');
+        btn.setAttribute('aria-expanded', 'true');
+        placeMenu();
+        requestAnimationFrame(placeMenu);
+        var available = options();
+        var selected = available.find(function (option) { return option.getAttribute('aria-checked') === 'true'; });
+        var target = focusLast ? available[available.length - 1] : (selected || available[0]);
+        if (target) target.focus();
+        return true;
+      }
+      function close(focusTrigger) {
+        if (!menu || !btn) return false;
+        menu.classList.remove('open');
+        menu.style.removeProperty('right');
+        btn.setAttribute('aria-expanded', 'false');
+        if (focusTrigger) btn.focus();
+        return false;
+      }
+      function attach() {
+        if (!btn) return false;
+        if (storyActive()) btn.hidden = false;
+        return apply(current(), { persist: false, refit: false, force: true });
+      }
+
+      apply(current(), { persist: false, refit: false });
+      if (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (!storyActive()) return;
+          if (isOpen()) close(false);
+          else open(false);
+        });
+        btn.addEventListener('keydown', function (e) {
+          if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!isOpen()) open(e.key === 'ArrowUp');
+          }
+        });
+      }
+      document.addEventListener('click', function (e) {
+        if (!menu || !btn) return;
+        if (!menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(false);
+      });
+      window.addEventListener('resize', function () {
+        if (isOpen()) placeMenu();
+      });
+      if (menu) {
+        menu.addEventListener('click', function (e) {
+          var option = e.target.closest('[data-layout-value]');
+          if (!option || !menu.contains(option)) return;
+          if (apply(option.getAttribute('data-layout-value'), { persist: true, refit: true })) close(true);
+        });
+        menu.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
+          if (e.key === 'Tab') { close(false); return; }
+          if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+          var available = options();
+          var active = available.indexOf(document.activeElement);
+          switch (e.key) {
+            case 'ArrowDown':
+              e.preventDefault();
+              if (available.length) available[(active + 1 + available.length) % available.length].focus();
+              break;
+            case 'ArrowUp':
+              e.preventDefault();
+              if (available.length) available[(active - 1 + available.length) % available.length].focus();
+              break;
+            case 'Home':
+              e.preventDefault();
+              if (available[0]) available[0].focus();
+              break;
+            case 'End':
+              e.preventDefault();
+              if (available.length) available[available.length - 1].focus();
+              break;
+          }
+        });
+      }
+      return {
+        apply: apply,
+        cycle: cycle,
+        current: current,
+        attach: attach,
+        open: open,
+        close: close,
+        isOpen: isOpen
+      };
     })();
 
     /* ============================================================
@@ -9587,6 +10127,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function open(focusLast) {
         if (Archify.preset && Archify.preset.isOpen()) Archify.preset.close(false);
+        if (Archify.storyView && Archify.storyView.isOpen()) Archify.storyView.close(false);
         if (Archify.semanticLens && typeof Archify.semanticLens.clearPreview === 'function') Archify.semanticLens.clearPreview();
         if (Archify.semanticLens && Archify.semanticLens.isOpen()) Archify.semanticLens.close({ restoreFocus: false });
         syncRouteShareItem();
@@ -13722,6 +14263,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var CARD_ORDER = ['top-right', 'bottom-left', 'top-left', 'bottom-right'];
 
       var host = null;
+      var pane = null;
+      var paneBody = null;
+      var paneFoot = null;
       var cardEl = null;
       var panelEl = null;
       var calloutEl = null;
@@ -13743,6 +14287,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var pulseOwnerToken = 0;
       var unsubCamera = null;
       var motionObserver = null;
+      var viewObserver = null;
       var lastMotionState = null;
       var cameraSettled = true;
       var frameGeneration = 0;
@@ -13773,6 +14318,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function sheetMode() {
         return window.innerWidth < SHEET;
+      }
+
+      function storyView() {
+        var view = document.documentElement.getAttribute('data-story-view');
+        if (view === 'deck') view = 'dock';
+        return view === 'split' || view === 'dock' ? view : 'stage';
+      }
+
+      function dockedDesktop() {
+        return !sheetMode() && storyView() !== 'stage';
       }
 
       function viewBox() {
@@ -14070,6 +14625,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           left: 24,
           right: 24
         };
+        if (dockedDesktop()) {
+          return { top: 24, bottom: 24, left: 24, right: 24 };
+        }
         if (sheetMode()) {
           insets.top = 24;
           insets.bottom = sheetBottomInset();
@@ -14086,6 +14644,34 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           insets.bottom = Math.max(insets.bottom, STEP_BAR_INSET + Math.round(callout.height * 0.45));
         }
         return insets;
+      }
+
+      function shiftPoseClearingPartialLeft(pose) {
+        var m = metrics();
+        var vb = viewBox();
+        var origin = containerRect();
+        if (!m || !vb || !pose || !svg) return pose;
+        var kinds = svg.querySelectorAll('[data-legend-kind]');
+        if (!kinds.length) return pose;
+        var pad = 16;
+        var shift = 0;
+        Array.prototype.forEach.call(kinds, function (node) {
+          var box = boxOf(node);
+          if (!box) return;
+          var projected = projectBox(box, pose, m, origin, vb);
+          if (projected.right > origin.left + 4 && projected.left < origin.left + pad) {
+            var need = origin.left + pad - projected.left;
+            if (need > shift) shift = need;
+          }
+        });
+        if (shift <= 0) return pose;
+        return {
+          x: pose.x + shift,
+          y: pose.y,
+          scale: pose.scale,
+          mode: pose.mode,
+          overscan: pose.overscan
+        };
       }
 
       function toolbarSlot() {
@@ -14204,10 +14790,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (!m || !vb || !box) return { x: 0, y: 0, scale: 1, mode: 'overview' };
         var content = contentPoint(box, m, vb);
         var padding = Number(insets.padding) > 0 ? Number(insets.padding) : 36;
-        var left = Math.max(0, insets.left - origin.left);
-        var top = Math.max(0, insets.top - origin.top);
-        var right = Math.min(m.width, (window.innerWidth - insets.right) - origin.left);
-        var bottom = Math.min(m.height, (window.innerHeight - insets.bottom) - origin.top);
+        var left;
+        var top;
+        var right;
+        var bottom;
+        if (dockedDesktop()) {
+          var edge = storyView() === 'split' ? 44 : 28;
+          left = edge;
+          top = 24;
+          right = m.width - 24;
+          bottom = m.height - 24;
+        } else {
+          left = Math.max(0, insets.left - origin.left);
+          top = Math.max(0, insets.top - origin.top);
+          right = Math.min(m.width, (window.innerWidth - insets.right) - origin.left);
+          bottom = Math.min(m.height, (window.innerHeight - insets.bottom) - origin.top);
+        }
         if (options.expandTiny !== false) {
           if (right - left < 160) {
             left = 16;
@@ -14322,7 +14920,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         currentAnchor = anchor || 'top-right';
         if (!cardEl) return;
         cardEl.setAttribute('data-story-anchor', currentAnchor);
-        if (sheetMode()) return;
+        if (sheetMode() || dockedDesktop()) {
+          cardEl.style.top = '';
+          cardEl.style.left = '';
+          cardEl.style.right = '';
+          cardEl.style.bottom = '';
+          return;
+        }
         var slot = cardSlot(currentAnchor, measuredCard());
         cardEl.style.top = slot.top + 'px';
         cardEl.style.left = slot.left + 'px';
@@ -14354,15 +14958,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           : null;
         var padding = step && step.camera && step.camera.padding != null ? Number(step.camera.padding) : 36;
         var preferred = preferredAnchor(step);
-        var panelRect = hasPanel && !sheetMode()
-          ? (panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H }))
-          : null;
+        var docked = dockedDesktop();
         var pose;
         var choice;
+        var panelRect = hasPanel && !sheetMode() && !docked
+          ? (panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H }))
+          : null;
         if (sheetMode()) {
           var sheetInsets = usableInsets(preferred, insetOptions);
           sheetInsets.padding = padding;
           pose = poseForBox(union, sheetInsets, zoom);
+          choice = { anchor: preferred, score: 0 };
+        } else if (docked) {
+          var dockInsets = usableInsets(preferred, insetOptions);
+          dockInsets.padding = padding;
+          pose = poseForBox(union, dockInsets, zoom);
+          pose.overscan = false;
+          pose = shiftPoseClearingPartialLeft(pose);
           choice = { anchor: preferred, score: 0 };
         } else {
           pose = pickFraming(union, target.boxes, preferred, hasPanel, hasCallout, zoom, padding, m, origin, vb);
@@ -14370,8 +14982,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if (choice.anchor !== preferred) {
             pose = pickFraming(union, target.boxes, choice.anchor, hasPanel, hasCallout, zoom, padding, m, origin, vb);
           }
+          pose.overscan = true;
         }
-        pose.overscan = true;
+
         applyAnchor(choice.anchor);
         var duration = step && step.camera && step.camera.durationMs != null
           ? Number(step.camera.durationMs)
@@ -14383,7 +14996,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           easing: 'easeInOutCubic',
           instant: options.instant === true || reducedMotion(),
           padding: padding,
-          overscan: true
+          overscan: !docked
         });
         if (transaction && transaction.finished) {
           if (transaction.settled) cameraSettled = true;
@@ -14586,20 +15199,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (!anchor) return;
         var size = calloutSize();
         var gap = 18;
-        var vw = window.innerWidth;
-        var vh = window.innerHeight;
+        var docked = dockedDesktop();
+        var canvas = docked && container ? containerRect() : null;
+        var minLeft = canvas ? canvas.left + 16 : 16;
+        var maxLeft = canvas ? canvas.right - size.width - 16 : window.innerWidth - size.width - 16;
+        var minTop = canvas ? canvas.top + 16 : HEADER_INSET;
+        var maxTop = canvas ? canvas.bottom - size.height - 16 : window.innerHeight - STEP_BAR_INSET - size.height;
         var preferred = callout.side && callout.side !== 'auto' ? callout.side : 'right';
         var order = [preferred, 'right', 'left', 'top', 'bottom'].filter(function (side, index, list) {
           return list.indexOf(side) === index;
         });
-        var chromeObstacles = [cardSlot(currentAnchor, measuredCard()), barSlot()];
-        var panelRect = measuredPanel() ? panelSlot(measuredPanel()) : null;
+        var chromeObstacles = docked ? [] : [cardSlot(currentAnchor, measuredCard()), barSlot()];
+        var panelRect = !docked && measuredPanel() ? panelSlot(measuredPanel()) : null;
         if (panelRect) chromeObstacles.push(panelRect);
         if (anchor.rect) chromeObstacles.push(anchor.rect);
         var nodeObstacles = activeNodeRects(step);
         function clampRect(left, top, side) {
-          left = Math.max(16, Math.min(vw - size.width - 16, left));
-          top = Math.max(HEADER_INSET, Math.min(vh - STEP_BAR_INSET - size.height, top));
+          left = Math.max(minLeft, Math.min(maxLeft, left));
+          top = Math.max(minTop, Math.min(maxTop, top));
           return { left: left, top: top, right: left + size.width, bottom: top + size.height, width: size.width, height: size.height, side: side };
         }
         function rectFor(side) {
@@ -14672,6 +15289,44 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         });
       }
 
+      function applyView() {
+        if (!host || !pane) return;
+        var view = dockedDesktop() ? storyView() : 'stage';
+        pane.setAttribute('data-story-view-pane', view);
+        pane.setAttribute('data-story-panel', panelEl && !panelEl.hidden ? 'true' : 'false');
+        if (view === 'stage') {
+          if (cardEl && cardEl.parentNode !== host) host.insertBefore(cardEl, calloutEl || drawer || bar);
+          if (panelEl && panelEl.parentNode !== host) host.insertBefore(panelEl, calloutEl || drawer || bar);
+          if (bar && bar.parentNode !== host) host.appendChild(bar);
+          if (pane.parentNode) pane.parentNode.removeChild(pane);
+          pane.hidden = true;
+        } else {
+          var root = document.querySelector('.container') || document.body;
+          if (pane.parentNode !== root) root.appendChild(pane);
+          pane.hidden = false;
+          if (cardEl && paneBody) paneBody.appendChild(cardEl);
+          if (panelEl && paneBody) paneBody.appendChild(panelEl);
+          if (bar && paneFoot) paneFoot.appendChild(bar);
+          if (cardEl) {
+            cardEl.style.top = '';
+            cardEl.style.left = '';
+            cardEl.style.right = '';
+            cardEl.style.bottom = '';
+          }
+          if (panelEl) {
+            panelEl.style.top = '';
+            panelEl.style.left = '';
+            panelEl.style.right = '';
+            panelEl.style.bottom = '';
+          }
+        }
+      }
+
+      function onViewChange() {
+        applyView();
+        placeSheet();
+      }
+
       function placeSheet() {
         var mobile = sheetMode();
         sheetModeFlag = mobile;
@@ -14704,6 +15359,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (cardEl) cardEl.hidden = sheetMode() && Boolean(state && state.nodeId);
         if (panelEl) panelEl.hidden = !step.panel || (sheetMode() && Boolean(state && state.nodeId));
         if (calloutEl) calloutEl.hidden = !step.floatingCallout || (sheetMode() && Boolean(state && state.nodeId));
+        applyView();
         applyAnchor(currentAnchor);
         if (sheetMode()) {
           if (calloutEl) {
@@ -14820,6 +15476,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           el('div', { class: 'story-sheet-handle', 'aria-hidden': 'true' }),
           info = el('div', { class: 'story-drawer-body', 'data-story-info-host': '' })
         ]);
+        paneBody = el('div', { class: 'story-view-body', 'data-story-view-body': '' });
+        paneFoot = el('div', { class: 'story-view-foot', 'data-story-view-foot': '' });
+        pane = el('div', {
+          class: 'story-view-pane no-print',
+          'data-story-view-pane': '',
+          hidden: true
+        }, [paneBody, paneFoot]);
         host.appendChild(cardEl);
         host.appendChild(panelEl);
         host.appendChild(calloutEl);
@@ -14837,7 +15500,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (typeof MutationObserver !== 'undefined') {
           motionObserver = new MutationObserver(onMotionChange);
           motionObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] });
+          viewObserver = new MutationObserver(onViewChange);
+          viewObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-story-view'] });
         }
+        document.addEventListener('archify:story-view-change', onViewChange);
+        applyView();
         placeSheet();
         return host;
       }
@@ -14883,6 +15550,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           motionObserver.disconnect();
           motionObserver = null;
         }
+        if (viewObserver) {
+          viewObserver.disconnect();
+          viewObserver = null;
+        }
+        document.removeEventListener('archify:story-view-change', onViewChange);
         if (typeof unsubCamera === 'function') unsubCamera();
         if (calloutRaf) cancelAnimationFrame(calloutRaf);
         if (resizeRaf) cancelAnimationFrame(resizeRaf);
@@ -14893,9 +15565,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         lastMotionState = null;
         stopPulses();
         if (drawer && drawer.parentNode) drawer.parentNode.removeChild(drawer);
+        if (pane && pane.parentNode) pane.parentNode.removeChild(pane);
         if (host && host.parentNode) host.parentNode.removeChild(host);
         document.documentElement.removeAttribute('data-story-sheet-mode');
-        host = cardEl = panelEl = calloutEl = bar = prevBtn = nextBtn = countEl = segments = drawer = info = api = svg = container = null;
+        host = pane = paneBody = paneFoot = cardEl = panelEl = calloutEl = bar = prevBtn = nextBtn = countEl = segments = drawer = info = api = svg = container = null;
       }
 
       function sync(state) {
@@ -14962,6 +15635,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         hideInfo: hideInfo,
         infoHost: function () { return info; },
         frame: frameStep,
+        applyView: applyView,
         inspect: inspect
       };
     })();
@@ -15579,14 +16253,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           panel: null,
           camera: null,
           overlays: null,
-          cameraSettled: true
+          cameraSettled: true,
+          view: null
         };
       },
       goTo: function () { return false; },
       next: function () { return false; },
       prev: function () { return false; },
       inspect: function () { return false; },
-      close: function () { return false; }
+      close: function () { return false; },
+      setView: function () { return false; }
     };
 
     Archify.storyController = (function () {
@@ -15648,6 +16324,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       html.setAttribute('data-story-layout', layoutName);
       html.setAttribute('data-story-active', 'true');
+      if (Archify.storyView && typeof Archify.storyView.attach === 'function') Archify.storyView.attach();
       disableGuidedViews();
 
       adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName])
@@ -15897,7 +16574,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           panel: face === 'details' ? 'passport' : (face === 'explanation' ? 'explanation' : null),
           camera: extras.camera || null,
           overlays: extras.overlays || null,
-          cameraSettled: extras.cameraSettled !== false
+          cameraSettled: extras.cameraSettled !== false,
+          view: (Archify.storyView && typeof Archify.storyView.current === 'function'
+            ? Archify.storyView.current()
+            : (html.getAttribute('data-story-view') === 'split' || html.getAttribute('data-story-view') === 'dock'
+              ? html.getAttribute('data-story-view')
+              : 'stage'))
         };
       }
 
@@ -16050,6 +16732,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return openNode(openNodeId, { face: next });
       }
 
+      function setView(mode) {
+        if (Archify.storyView && typeof Archify.storyView.apply === 'function') {
+          return Archify.storyView.apply(mode, { persist: true, refit: true });
+        }
+        return false;
+      }
+
       function typingTarget(target) {
         if (!target) return false;
         var tag = target.tagName;
@@ -16063,7 +16752,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function storyChromeTarget(target) {
         if (!target || typeof target.closest !== 'function') return false;
-        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card], [data-story-card], [data-story-panel], [data-story-callout], [data-story-stage]'));
+        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card], [data-story-card], [data-story-panel], [data-story-callout], [data-story-stage], [data-story-view-pane]'));
       }
 
       function diagramTarget(target) {
@@ -16136,7 +16825,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           openNode(node.getAttribute('data-node-id'));
           return;
         }
-        if (openNodeId && event.target.closest && !event.target.closest('[data-story-chrome], [data-story-popover], [data-story-drawer], [data-story-sheet], [data-story-card], [data-story-panel], [data-story-callout], .focus-chip')) {
+        if (openNodeId && event.target.closest && !event.target.closest('[data-story-chrome], [data-story-popover], [data-story-drawer], [data-story-sheet], [data-story-card], [data-story-panel], [data-story-callout], [data-story-view-pane], .focus-chip')) {
           if (container && container.contains(event.target)) closeInfo();
         }
       }
@@ -16196,7 +16885,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           last: function () { return goto(steps.length - 1); },
           openNode: function (id) { return openNode(id); },
           closeInfo: closeInfo,
-          setFace: setFace
+          setFace: setFace,
+          setView: setView
         };
       }
 
@@ -16211,7 +16901,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         next: function () { return goto(Math.min(steps.length - 1, stepIndex + 1)); },
         prev: function () { return goto(Math.max(0, stepIndex - 1)); },
         inspect: function (id) { return openNode(id); },
-        close: function () { return closeInfo(); }
+        close: function () { return closeInfo(); },
+        setView: setView
       };
       }
 
@@ -17570,11 +18261,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function clipToViewport(camera) {
         camera = camera || state;
         var stage = false;
-        try { stage = document.documentElement.getAttribute('data-story-layout') === 'stage'; } catch (_) {}
+        var storyView = 'stage';
+        try {
+          stage = document.documentElement.getAttribute('data-story-layout') === 'stage';
+          storyView = document.documentElement.getAttribute('data-story-view') || 'stage';
+        } catch (_) {}
+        if (storyView === 'deck') storyView = 'dock';
+        var docked = stage && (storyView === 'split' || storyView === 'dock');
         // Overscan and the unified story stage paint into the live window.
         // clip-path here is the ordinary-reader contract: keep zoomed SVG
         // paint inside the layout box so it does not spill into padding.
-        if (stage || state.overscan || camera.overscan || camera.scale <= 1.001) {
+        // Split/Dock clip to `.diagram-container` via overflow; a camera-derived
+        // clip-path on the transformed SVG cuts the left legend on step 1.
+        if (stage || (!docked && (state.overscan || camera.overscan || camera.scale <= 1.001))) {
           svg.style.removeProperty('clip-path');
           return;
         }
@@ -18133,8 +18832,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         flowObserver.observe(container);
       }
       if (typeof MutationObserver === 'function') {
-        new MutationObserver(function () { syncPageFlow(sampleRenderedState()); })
-          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-embed', 'data-present', 'data-story-layout'] });
+        new MutationObserver(function () {
+          var rendered = sampleRenderedState();
+          syncPageFlow(rendered);
+          clipToViewport(rendered);
+        })
+          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-embed', 'data-present', 'data-story-layout', 'data-story-view'] });
       }
       var printMedia = window.matchMedia && window.matchMedia('print');
       if (printMedia && printMedia.addEventListener) printMedia.addEventListener('change', function () { syncPageFlow(sampleRenderedState()); });
@@ -21093,7 +21796,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           '/': 'find',
           r: 'route',
           m: 'map',
-          l: 'lens',
+          l: document.documentElement.getAttribute('data-story-active') === 'true' ? null : 'lens',
           f: 'present',
           e: 'export',
           t: 'theme',
@@ -21172,7 +21875,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
        E -> open export menu
          F -> toggle presentation stage
          M -> toggle Semantic Radar
-         L -> toggle Semantic Lens
+         L -> cycle story page layout (Stage/Split/Dock); otherwise Semantic Lens
          R -> start/clear Route Probe
          / -> open node finder or the active route endpoint picker
          + / - -> zoom, 0 -> reset view
@@ -21185,9 +21888,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End')) return;
       if (e.defaultPrevented) return;
       var t = e.target;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
       if (Archify.preset && Archify.preset.isOpen() && e.key !== 'Escape' && e.key !== 's' && e.key !== 'S') {
         Archify.preset.close(false);
+      }
+      if (Archify.storyView && Archify.storyView.isOpen() && e.key !== 'Escape' && e.key !== 'l' && e.key !== 'L') {
+        Archify.storyView.close(false);
       }
       if (e.key === '?') {
         e.preventDefault();
@@ -21212,7 +21918,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         Archify.radar.toggle();
       } else if (e.key === 'l' || e.key === 'L') {
         e.preventDefault();
-        Archify.semanticLens.toggle();
+        if (document.documentElement.getAttribute('data-story-active') === 'true' && Archify.storyView) {
+          Archify.storyView.cycle();
+        } else {
+          Archify.semanticLens.toggle();
+        }
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         Archify.routeProbe.toggle({ focusNode: true });
@@ -21225,6 +21935,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       } else if (e.key === '0') {
         e.preventDefault();
         Archify.view.reset();
+      } else if (e.key === 'Escape' && Archify.storyView && Archify.storyView.isOpen()) {
+        e.preventDefault();
+        Archify.storyView.close(true);
       } else if (e.key === 'Escape' && Archify.preset.isOpen()) {
         e.preventDefault();
         Archify.preset.close(true);

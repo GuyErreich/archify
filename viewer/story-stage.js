@@ -21,6 +21,9 @@
       var CARD_ORDER = ['top-right', 'bottom-left', 'top-left', 'bottom-right'];
 
       var host = null;
+      var pane = null;
+      var paneBody = null;
+      var paneFoot = null;
       var cardEl = null;
       var panelEl = null;
       var calloutEl = null;
@@ -42,6 +45,7 @@
       var pulseOwnerToken = 0;
       var unsubCamera = null;
       var motionObserver = null;
+      var viewObserver = null;
       var lastMotionState = null;
       var cameraSettled = true;
       var frameGeneration = 0;
@@ -72,6 +76,16 @@
 
       function sheetMode() {
         return window.innerWidth < SHEET;
+      }
+
+      function storyView() {
+        var view = document.documentElement.getAttribute('data-story-view');
+        if (view === 'deck') view = 'dock';
+        return view === 'split' || view === 'dock' ? view : 'stage';
+      }
+
+      function dockedDesktop() {
+        return !sheetMode() && storyView() !== 'stage';
       }
 
       function viewBox() {
@@ -369,6 +383,9 @@
           left: 24,
           right: 24
         };
+        if (dockedDesktop()) {
+          return { top: 24, bottom: 24, left: 24, right: 24 };
+        }
         if (sheetMode()) {
           insets.top = 24;
           insets.bottom = sheetBottomInset();
@@ -385,6 +402,34 @@
           insets.bottom = Math.max(insets.bottom, STEP_BAR_INSET + Math.round(callout.height * 0.45));
         }
         return insets;
+      }
+
+      function shiftPoseClearingPartialLeft(pose) {
+        var m = metrics();
+        var vb = viewBox();
+        var origin = containerRect();
+        if (!m || !vb || !pose || !svg) return pose;
+        var kinds = svg.querySelectorAll('[data-legend-kind]');
+        if (!kinds.length) return pose;
+        var pad = 16;
+        var shift = 0;
+        Array.prototype.forEach.call(kinds, function (node) {
+          var box = boxOf(node);
+          if (!box) return;
+          var projected = projectBox(box, pose, m, origin, vb);
+          if (projected.right > origin.left + 4 && projected.left < origin.left + pad) {
+            var need = origin.left + pad - projected.left;
+            if (need > shift) shift = need;
+          }
+        });
+        if (shift <= 0) return pose;
+        return {
+          x: pose.x + shift,
+          y: pose.y,
+          scale: pose.scale,
+          mode: pose.mode,
+          overscan: pose.overscan
+        };
       }
 
       function toolbarSlot() {
@@ -503,10 +548,22 @@
         if (!m || !vb || !box) return { x: 0, y: 0, scale: 1, mode: 'overview' };
         var content = contentPoint(box, m, vb);
         var padding = Number(insets.padding) > 0 ? Number(insets.padding) : 36;
-        var left = Math.max(0, insets.left - origin.left);
-        var top = Math.max(0, insets.top - origin.top);
-        var right = Math.min(m.width, (window.innerWidth - insets.right) - origin.left);
-        var bottom = Math.min(m.height, (window.innerHeight - insets.bottom) - origin.top);
+        var left;
+        var top;
+        var right;
+        var bottom;
+        if (dockedDesktop()) {
+          var edge = storyView() === 'split' ? 44 : 28;
+          left = edge;
+          top = 24;
+          right = m.width - 24;
+          bottom = m.height - 24;
+        } else {
+          left = Math.max(0, insets.left - origin.left);
+          top = Math.max(0, insets.top - origin.top);
+          right = Math.min(m.width, (window.innerWidth - insets.right) - origin.left);
+          bottom = Math.min(m.height, (window.innerHeight - insets.bottom) - origin.top);
+        }
         if (options.expandTiny !== false) {
           if (right - left < 160) {
             left = 16;
@@ -621,7 +678,13 @@
         currentAnchor = anchor || 'top-right';
         if (!cardEl) return;
         cardEl.setAttribute('data-story-anchor', currentAnchor);
-        if (sheetMode()) return;
+        if (sheetMode() || dockedDesktop()) {
+          cardEl.style.top = '';
+          cardEl.style.left = '';
+          cardEl.style.right = '';
+          cardEl.style.bottom = '';
+          return;
+        }
         var slot = cardSlot(currentAnchor, measuredCard());
         cardEl.style.top = slot.top + 'px';
         cardEl.style.left = slot.left + 'px';
@@ -653,15 +716,23 @@
           : null;
         var padding = step && step.camera && step.camera.padding != null ? Number(step.camera.padding) : 36;
         var preferred = preferredAnchor(step);
-        var panelRect = hasPanel && !sheetMode()
-          ? (panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H }))
-          : null;
+        var docked = dockedDesktop();
         var pose;
         var choice;
+        var panelRect = hasPanel && !sheetMode() && !docked
+          ? (panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H }))
+          : null;
         if (sheetMode()) {
           var sheetInsets = usableInsets(preferred, insetOptions);
           sheetInsets.padding = padding;
           pose = poseForBox(union, sheetInsets, zoom);
+          choice = { anchor: preferred, score: 0 };
+        } else if (docked) {
+          var dockInsets = usableInsets(preferred, insetOptions);
+          dockInsets.padding = padding;
+          pose = poseForBox(union, dockInsets, zoom);
+          pose.overscan = false;
+          pose = shiftPoseClearingPartialLeft(pose);
           choice = { anchor: preferred, score: 0 };
         } else {
           pose = pickFraming(union, target.boxes, preferred, hasPanel, hasCallout, zoom, padding, m, origin, vb);
@@ -669,8 +740,9 @@
           if (choice.anchor !== preferred) {
             pose = pickFraming(union, target.boxes, choice.anchor, hasPanel, hasCallout, zoom, padding, m, origin, vb);
           }
+          pose.overscan = true;
         }
-        pose.overscan = true;
+
         applyAnchor(choice.anchor);
         var duration = step && step.camera && step.camera.durationMs != null
           ? Number(step.camera.durationMs)
@@ -682,7 +754,7 @@
           easing: 'easeInOutCubic',
           instant: options.instant === true || reducedMotion(),
           padding: padding,
-          overscan: true
+          overscan: !docked
         });
         if (transaction && transaction.finished) {
           if (transaction.settled) cameraSettled = true;
@@ -885,20 +957,24 @@
         if (!anchor) return;
         var size = calloutSize();
         var gap = 18;
-        var vw = window.innerWidth;
-        var vh = window.innerHeight;
+        var docked = dockedDesktop();
+        var canvas = docked && container ? containerRect() : null;
+        var minLeft = canvas ? canvas.left + 16 : 16;
+        var maxLeft = canvas ? canvas.right - size.width - 16 : window.innerWidth - size.width - 16;
+        var minTop = canvas ? canvas.top + 16 : HEADER_INSET;
+        var maxTop = canvas ? canvas.bottom - size.height - 16 : window.innerHeight - STEP_BAR_INSET - size.height;
         var preferred = callout.side && callout.side !== 'auto' ? callout.side : 'right';
         var order = [preferred, 'right', 'left', 'top', 'bottom'].filter(function (side, index, list) {
           return list.indexOf(side) === index;
         });
-        var chromeObstacles = [cardSlot(currentAnchor, measuredCard()), barSlot()];
-        var panelRect = measuredPanel() ? panelSlot(measuredPanel()) : null;
+        var chromeObstacles = docked ? [] : [cardSlot(currentAnchor, measuredCard()), barSlot()];
+        var panelRect = !docked && measuredPanel() ? panelSlot(measuredPanel()) : null;
         if (panelRect) chromeObstacles.push(panelRect);
         if (anchor.rect) chromeObstacles.push(anchor.rect);
         var nodeObstacles = activeNodeRects(step);
         function clampRect(left, top, side) {
-          left = Math.max(16, Math.min(vw - size.width - 16, left));
-          top = Math.max(HEADER_INSET, Math.min(vh - STEP_BAR_INSET - size.height, top));
+          left = Math.max(minLeft, Math.min(maxLeft, left));
+          top = Math.max(minTop, Math.min(maxTop, top));
           return { left: left, top: top, right: left + size.width, bottom: top + size.height, width: size.width, height: size.height, side: side };
         }
         function rectFor(side) {
@@ -971,6 +1047,44 @@
         });
       }
 
+      function applyView() {
+        if (!host || !pane) return;
+        var view = dockedDesktop() ? storyView() : 'stage';
+        pane.setAttribute('data-story-view-pane', view);
+        pane.setAttribute('data-story-panel', panelEl && !panelEl.hidden ? 'true' : 'false');
+        if (view === 'stage') {
+          if (cardEl && cardEl.parentNode !== host) host.insertBefore(cardEl, calloutEl || drawer || bar);
+          if (panelEl && panelEl.parentNode !== host) host.insertBefore(panelEl, calloutEl || drawer || bar);
+          if (bar && bar.parentNode !== host) host.appendChild(bar);
+          if (pane.parentNode) pane.parentNode.removeChild(pane);
+          pane.hidden = true;
+        } else {
+          var root = document.querySelector('.container') || document.body;
+          if (pane.parentNode !== root) root.appendChild(pane);
+          pane.hidden = false;
+          if (cardEl && paneBody) paneBody.appendChild(cardEl);
+          if (panelEl && paneBody) paneBody.appendChild(panelEl);
+          if (bar && paneFoot) paneFoot.appendChild(bar);
+          if (cardEl) {
+            cardEl.style.top = '';
+            cardEl.style.left = '';
+            cardEl.style.right = '';
+            cardEl.style.bottom = '';
+          }
+          if (panelEl) {
+            panelEl.style.top = '';
+            panelEl.style.left = '';
+            panelEl.style.right = '';
+            panelEl.style.bottom = '';
+          }
+        }
+      }
+
+      function onViewChange() {
+        applyView();
+        placeSheet();
+      }
+
       function placeSheet() {
         var mobile = sheetMode();
         sheetModeFlag = mobile;
@@ -1003,6 +1117,7 @@
         if (cardEl) cardEl.hidden = sheetMode() && Boolean(state && state.nodeId);
         if (panelEl) panelEl.hidden = !step.panel || (sheetMode() && Boolean(state && state.nodeId));
         if (calloutEl) calloutEl.hidden = !step.floatingCallout || (sheetMode() && Boolean(state && state.nodeId));
+        applyView();
         applyAnchor(currentAnchor);
         if (sheetMode()) {
           if (calloutEl) {
@@ -1119,6 +1234,13 @@
           el('div', { class: 'story-sheet-handle', 'aria-hidden': 'true' }),
           info = el('div', { class: 'story-drawer-body', 'data-story-info-host': '' })
         ]);
+        paneBody = el('div', { class: 'story-view-body', 'data-story-view-body': '' });
+        paneFoot = el('div', { class: 'story-view-foot', 'data-story-view-foot': '' });
+        pane = el('div', {
+          class: 'story-view-pane no-print',
+          'data-story-view-pane': '',
+          hidden: true
+        }, [paneBody, paneFoot]);
         host.appendChild(cardEl);
         host.appendChild(panelEl);
         host.appendChild(calloutEl);
@@ -1136,7 +1258,11 @@
         if (typeof MutationObserver !== 'undefined') {
           motionObserver = new MutationObserver(onMotionChange);
           motionObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] });
+          viewObserver = new MutationObserver(onViewChange);
+          viewObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-story-view'] });
         }
+        document.addEventListener('archify:story-view-change', onViewChange);
+        applyView();
         placeSheet();
         return host;
       }
@@ -1182,6 +1308,11 @@
           motionObserver.disconnect();
           motionObserver = null;
         }
+        if (viewObserver) {
+          viewObserver.disconnect();
+          viewObserver = null;
+        }
+        document.removeEventListener('archify:story-view-change', onViewChange);
         if (typeof unsubCamera === 'function') unsubCamera();
         if (calloutRaf) cancelAnimationFrame(calloutRaf);
         if (resizeRaf) cancelAnimationFrame(resizeRaf);
@@ -1192,9 +1323,10 @@
         lastMotionState = null;
         stopPulses();
         if (drawer && drawer.parentNode) drawer.parentNode.removeChild(drawer);
+        if (pane && pane.parentNode) pane.parentNode.removeChild(pane);
         if (host && host.parentNode) host.parentNode.removeChild(host);
         document.documentElement.removeAttribute('data-story-sheet-mode');
-        host = cardEl = panelEl = calloutEl = bar = prevBtn = nextBtn = countEl = segments = drawer = info = api = svg = container = null;
+        host = pane = paneBody = paneFoot = cardEl = panelEl = calloutEl = bar = prevBtn = nextBtn = countEl = segments = drawer = info = api = svg = container = null;
       }
 
       function sync(state) {
@@ -1261,6 +1393,7 @@
         hideInfo: hideInfo,
         infoHost: function () { return info; },
         frame: frameStep,
+        applyView: applyView,
         inspect: inspect
       };
     })();

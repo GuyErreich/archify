@@ -532,6 +532,564 @@ test('v2 stage is full-bleed with no SVG clip-path, and Adaptive Reader zoom cli
   });
 });
 
+const LAYOUT_VIEWS = ['stage', 'split', 'dock'];
+const LAYOUT_LABELS = { stage: 'Stage', split: 'Split', dock: 'Dock' };
+const LAYOUT_DESKTOPS = [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'desktop-wide', width: 1920, height: 1080 },
+];
+const LAYOUT_PHONE = { name: 'phone', width: 390, height: 844 };
+
+const LAYOUT_SHOT_SCRIPT = `(() => {
+  const box = (el) => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+  };
+  const visible = (el) => {
+    if (!el || el.hidden) return false;
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    const r = box(el);
+    return Boolean(r && r.width > 1 && r.height > 1);
+  };
+  const overlapArea = (a, b) => {
+    if (!a || !b) return 0;
+    const x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+    const y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    return x * y;
+  };
+  const html = document.documentElement;
+  const btn = document.getElementById('btn-layout');
+  const menu = document.getElementById('layout-menu');
+  const svg = document.querySelector('.diagram-container > svg');
+  const diagram = document.querySelector('.diagram-container');
+  const pane = document.querySelector('[data-story-view-pane]');
+  const card = document.querySelector('[data-story-card]');
+  const panel = document.querySelector('[data-story-panel]');
+  const diagramBox = box(diagram);
+  const paneBox = visible(pane) ? box(pane) : null;
+  const state = window.ArchifyStory ? ArchifyStory.state() : null;
+  const inViewport = (el) => {
+    const r = visible(el) ? box(el) : null;
+    if (!r) return false;
+    return r.left >= -1 && r.top >= -1 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1;
+  };
+  let stored = null;
+  try { stored = localStorage.getItem('archify-story-layout'); } catch (_) {}
+  return {
+    layout: html.getAttribute('data-story-layout'),
+    viewAttr: html.getAttribute('data-story-view'),
+    view: state ? state.view : null,
+    step: state ? state.step : null,
+    highlighted: state ? [...(state.highlighted || [])] : [],
+    camera: state ? state.camera : null,
+    cameraSettled: state ? state.cameraSettled : null,
+    viewScale: window.Archify && Archify.view && typeof Archify.view.state === 'function'
+      ? Archify.view.state().scale
+      : null,
+    btnHidden: btn ? btn.hidden : true,
+    btnDisplay: btn ? getComputedStyle(btn).display : 'none',
+    btnLabel: document.getElementById('layout-label')?.textContent || '',
+    btnOption: btn ? btn.getAttribute('data-layout-option') : null,
+    btnExpanded: btn ? btn.getAttribute('aria-expanded') : null,
+    wrapDisplay: (() => {
+      const wrap = document.querySelector('.layout-wrap');
+      return wrap ? getComputedStyle(wrap).display : 'none';
+    })(),
+    menuOpen: Boolean(menu && menu.classList.contains('open')),
+    menuDisplay: menu ? getComputedStyle(menu).display : 'none',
+    menuHelp: menu ? (menu.querySelector('.preset-menu-shortcut')?.textContent || '') : '',
+    menuKbd: menu ? (menu.querySelector('kbd')?.textContent || '') : '',
+    menuBox: menu && visible(menu) ? box(menu) : null,
+    options: [...(menu ? menu.querySelectorAll('[data-layout-value]') : [])].map((el) => ({
+      value: el.getAttribute('data-layout-value'),
+      checked: el.getAttribute('aria-checked'),
+      label: el.querySelector('strong')?.textContent || '',
+    })),
+    svgSame: Boolean(window.__storySvg) && svg === window.__storySvg,
+    stepAttr: svg ? svg.getAttribute('data-story-step') : null,
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    diagram: diagramBox,
+    pane: paneBox,
+    paneHidden: pane ? pane.hidden : true,
+    paneDisplay: pane ? getComputedStyle(pane).display : 'none',
+    overlap: overlapArea(diagramBox, paneBox),
+    cardInPane: Boolean(pane && card && pane.contains(card) && visible(card)),
+    panelInPane: Boolean(pane && panel && !panel.hidden && pane.contains(panel) && visible(panel)),
+    clipPath: svg ? svg.style.clipPath : '',
+    computedClipPath: svg ? getComputedStyle(svg).clipPath : '',
+    svgOverflow: svg ? getComputedStyle(svg).overflow : '',
+    diagramOverflow: diagram ? getComputedStyle(diagram).overflow : '',
+    stored,
+    lensOpen: Boolean(window.Archify && Archify.semanticLens && Archify.semanticLens.isOpen()),
+    lensHidden: document.getElementById('semantic-lens')?.hidden ?? true,
+    scrollWidth: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    bodyOverflow: getComputedStyle(document.body).overflow,
+    prevInViewport: inViewport(document.querySelector('[data-story-action="prev"]')),
+    nextInViewport: inViewport(document.querySelector('[data-story-action="next"]')),
+    cardInViewport: inViewport(card),
+    panelInViewport: inViewport(panel),
+  };
+})()`;
+
+test('v2 stage live page layout switcher keeps the SVG, camera, and chrome contracts', {
+  skip: skipStoryChrome(chrome),
+}, async (t) => {
+  const dir = createScratchDirectory(path.join(os.tmpdir(), 'archify-story-v2-layout-browser-'));
+  const compiled = compileV2StageWalkthrough(dir, {
+    revision: gitHeadRevision(repoRoot),
+    repoRoot,
+  });
+  const native = renderArchitectureHtml(dir, browserArchitectureDiagram(), { repoRoot });
+  const session = await createStoryBrowserSession(chrome);
+  t.after(() => session.browser.close());
+  const { run, clickDom, wait, send } = session;
+
+  async function settle(description) {
+    await wait('ArchifyStory.state().cameraSettled === true', description);
+  }
+
+  async function frames() {
+    await run(`(() => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    }))()`);
+  }
+
+  async function waitView(view, description) {
+    await wait(
+      `document.documentElement.getAttribute('data-story-view') === ${JSON.stringify(view)} && ArchifyStory.state().view === ${JSON.stringify(view)}`,
+      description,
+    );
+    await frames();
+    await settle(`${description} camera`);
+  }
+
+  async function goTo(index, description) {
+    const current = await run('ArchifyStory.state().step');
+    if (current !== index) {
+      const moved = await run(`ArchifyStory.goTo(${index})`);
+      assert.equal(moved, true, description);
+      await wait(`ArchifyStory.state().step === ${index}`, description);
+    }
+    await settle(`${description} camera`);
+  }
+
+  async function markSvg() {
+    await run(`window.__storySvg = document.querySelector('.diagram-container > svg')`);
+  }
+
+  async function shot() {
+    return run(LAYOUT_SHOT_SCRIPT);
+  }
+
+  async function pressLetter(letter) {
+    const key = letter;
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key,
+      code: 'KeyL',
+      windowsVirtualKeyCode: 76,
+      nativeVirtualKeyCode: 76,
+      text: letter.toLowerCase() === letter ? letter : undefined,
+    });
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key,
+      code: 'KeyL',
+      windowsVirtualKeyCode: 76,
+      nativeVirtualKeyCode: 76,
+    });
+  }
+
+  async function guideShortcuts() {
+    return run(`(() => {
+      const visible = (el) => {
+        if (!el) return false;
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      };
+      const layout = document.querySelector('[data-story-layout-shortcut]');
+      const lens = document.querySelector('[data-story-lens-shortcut]');
+      return {
+        open: Boolean(window.Archify && Archify.guide && Archify.guide.isOpen()),
+        layoutVisible: visible(layout),
+        layoutText: (layout?.textContent || '').replace(/\\s+/g, ' ').trim(),
+        lensVisible: visible(lens),
+        lensText: (lens?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      };
+    })()`);
+  }
+
+  async function openGuide(description) {
+    const opened = await run('Archify.guide.open()');
+    assert.equal(opened, true, description);
+    await wait('Archify.guide.isOpen() === true', description);
+  }
+
+  async function closeGuide(description) {
+    await run('Archify.guide.close({ restoreFocus: false })');
+    await wait('Archify.guide.isOpen() === false', description);
+  }
+
+  async function loadStory(file, {
+    width = 1440,
+    height = 900,
+    theme = 'dark',
+    reducedMotion = true,
+    layout,
+  } = {}) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: width < 720,
+    });
+    await send('Emulation.setEmulatedMedia', { features: [
+      { name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' },
+      { name: 'prefers-color-scheme', value: theme },
+    ] });
+    const loaded = session.browser.cdp.waitFor('Page.loadEventFired', session.session);
+    const params = new URLSearchParams({ theme, storyt: String(Date.now()) });
+    if (layout != null) params.set('layout', layout);
+    const navigated = await send('Page.navigate', { url: `${pathToFileURL(file).href}?${params}` });
+    assert.equal(navigated.errorText, undefined, navigated.errorText);
+    await loaded;
+    await run('document.fonts.ready');
+    await run(`storyWait(() => document.documentElement.getAttribute('data-story-ready') === 'true' && window.ArchifyStory && ArchifyStory.state().stepCount > 0, 'interactive story boot')`);
+    await run(`(async () => {
+      if (Archify.viewerChromeLayout && typeof Archify.viewerChromeLayout.whenStable === 'function') {
+        await Archify.viewerChromeLayout.whenStable();
+      }
+      if (Archify.readerLayout && typeof Archify.readerLayout.whenStable === 'function') {
+        await Archify.readerLayout.whenStable();
+      }
+    })()`);
+    assert.deepEqual(await run('storyTestErrors'), []);
+  }
+
+  async function loadPlain(file, { width = 1440, height = 900, theme = 'dark', reducedMotion = true } = {}) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: width < 720,
+    });
+    await send('Emulation.setEmulatedMedia', { features: [
+      { name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' },
+      { name: 'prefers-color-scheme', value: theme },
+    ] });
+    const loaded = session.browser.cdp.waitFor('Page.loadEventFired', session.session);
+    const navigated = await send('Page.navigate', {
+      url: `${pathToFileURL(file).href}?theme=${theme}&t=${Date.now()}`,
+    });
+    assert.equal(navigated.errorText, undefined, navigated.errorText);
+    await loaded;
+    await run('document.fonts.ready');
+    await run(`storyWait(() => Boolean(window.Archify && Archify.view && document.querySelector('.diagram-container > svg')), 'plain diagram boot')`);
+    await run(`(async () => {
+      if (Archify.viewerChromeLayout && typeof Archify.viewerChromeLayout.whenStable === 'function') {
+        await Archify.viewerChromeLayout.whenStable();
+      }
+      if (Archify.readerLayout && typeof Archify.readerLayout.whenStable === 'function') {
+        await Archify.readerLayout.whenStable();
+      }
+    })()`);
+    await wait('Archify.view.settled()', 'plain diagram camera');
+    assert.deepEqual(await run('storyTestErrors'), []);
+  }
+
+  function assertChrome(record, view, description) {
+    assert.equal(record.layout, 'stage', `${description} data-story-layout`);
+    assert.equal(record.viewAttr, view, `${description} data-story-view`);
+    assert.equal(record.view, view, `${description} ArchifyStory.state().view`);
+    assert.equal(record.btnLabel, LAYOUT_LABELS[view], `${description} button label`);
+    assert.equal(record.btnOption, view, `${description} data-layout-option`);
+    assert.equal(record.btnHidden, false, `${description} layout button shown`);
+    assert.notEqual(record.btnDisplay, 'none', `${description} layout button display`);
+    assert.deepEqual(
+      record.options.map((option) => [option.value, option.checked, option.label]),
+      LAYOUT_VIEWS.map((name) => [name, String(name === view), LAYOUT_LABELS[name]]),
+      `${description} aria-checked`,
+    );
+  }
+
+  await t.test('menu switching updates view chrome without rebuilding the SVG', async () => {
+    await loadStory(compiled.file, { width: 1440, height: 900, layout: 'stage' });
+    await settle('boot menu stage');
+    await goTo(V2_STAGE_STEPS.codeDiff.index, 'menu park on code-diff');
+    await markSvg();
+    const before = await shot();
+    assertChrome(before, 'stage', 'boot');
+    assert.equal(before.svgSame, true);
+    assert.equal(before.step, V2_STAGE_STEPS.codeDiff.index);
+    assert.ok(before.highlighted.length > 0, 'code-diff must expose highlights to preserve');
+
+    await clickDom('#btn-layout');
+    await wait(`document.getElementById('layout-menu').classList.contains('open') && document.getElementById('btn-layout').getAttribute('aria-expanded') === 'true'`, 'layout menu open');
+    const open = await shot();
+    assert.equal(open.menuOpen, true);
+    assert.equal(open.menuDisplay, 'block');
+    assert.equal(open.menuKbd, 'L');
+    assert.match(open.menuHelp, /to cycle/);
+    assert.ok(open.menuBox, 'open menu must be measurable');
+    assert.ok(open.menuBox.left >= -1, `menu left ${open.menuBox.left}`);
+    assert.ok(open.menuBox.top >= -1, `menu top ${open.menuBox.top}`);
+    assert.ok(open.menuBox.right <= open.viewport.width + 1, `menu right ${open.menuBox.right}`);
+    assert.ok(open.menuBox.bottom <= open.viewport.height + 1, `menu bottom ${open.menuBox.bottom}`);
+
+    for (const view of ['split', 'dock', 'stage']) {
+      if (!(await run(`document.getElementById('layout-menu').classList.contains('open')`))) {
+        await clickDom('#btn-layout');
+        await wait(`document.getElementById('layout-menu').classList.contains('open')`, `reopen for ${view}`);
+      }
+      await clickDom(`[data-layout-value="${view}"]`);
+      await wait(`!document.getElementById('layout-menu').classList.contains('open')`, `${view} menu closed`);
+      await waitView(view, `menu ${view}`);
+      const after = await shot();
+      assertChrome(after, view, `menu ${view}`);
+      assert.equal(after.menuOpen, false, `menu ${view} closed`);
+      assert.equal(after.svgSame, true, `menu ${view} must keep the same SVG node`);
+      assert.equal(after.step, before.step, `menu ${view} step`);
+      assert.equal(after.stepAttr, before.stepAttr, `menu ${view} step attr`);
+      assert.deepEqual(after.highlighted, before.highlighted, `menu ${view} highlights`);
+      assert.equal(after.stored, view, `menu ${view} localStorage`);
+    }
+    assert.deepEqual(await run('storyTestErrors'), []);
+  });
+
+  await t.test('L cycles stage → split → dock → stage, and opens Semantic Lens on a plain diagram', async () => {
+    await loadStory(compiled.file, { width: 1440, height: 900, layout: 'stage' });
+    await settle('boot keyboard stage');
+    await openGuide('story ? guide');
+    const storyGuide = await guideShortcuts();
+    assert.equal(storyGuide.open, true);
+    assert.equal(storyGuide.layoutVisible, true, 'story guide must show L as page layout');
+    assert.match(storyGuide.layoutText, /^L\s/);
+    assert.match(storyGuide.layoutText, /Stage \/ Split \/ Dock|Page layout/i);
+    assert.equal(storyGuide.lensVisible, false, 'story guide must hide Semantic Lens for L');
+    await closeGuide('story ? guide closed');
+    await goTo(V2_STAGE_STEPS.codeDiff.index, 'keyboard park on code-diff');
+    await markSvg();
+    const parked = await shot();
+
+    const cycle = [
+      { key: 'l', view: 'split' },
+      { key: 'L', view: 'dock' },
+      { key: 'l', view: 'stage' },
+    ];
+    for (const row of cycle) {
+      await run(`(() => {
+        if (Archify.storyView && Archify.storyView.isOpen()) Archify.storyView.close(false);
+        document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      })()`);
+      await pressLetter(row.key);
+      await waitView(row.view, `key ${row.key} → ${row.view}`);
+      const after = await shot();
+      assertChrome(after, row.view, `key ${row.key}`);
+      assert.equal(after.lensOpen, false, `story ${row.key} must not open Semantic Lens`);
+      assert.equal(after.svgSame, true, `key ${row.key} SVG identity`);
+      assert.equal(after.step, parked.step, `key ${row.key} step`);
+      assert.deepEqual(after.highlighted, parked.highlighted, `key ${row.key} highlights`);
+    }
+
+    await loadPlain(native, { width: 1440, height: 900 });
+    const plain = await shot();
+    assert.equal(plain.btnHidden, true, 'plain diagram hides #btn-layout');
+    assert.equal(plain.btnDisplay, 'none');
+    assert.equal(plain.wrapDisplay, 'none');
+    assert.equal(plain.lensOpen, false);
+    await openGuide('plain ? guide');
+    const plainGuide = await guideShortcuts();
+    assert.equal(plainGuide.open, true);
+    assert.equal(plainGuide.layoutVisible, false, 'plain guide must hide page-layout L');
+    assert.equal(plainGuide.lensVisible, true, 'plain guide must show L as Semantic Lens');
+    assert.match(plainGuide.lensText, /^L\s/);
+    assert.match(plainGuide.lensText, /Semantic Lens/);
+    await closeGuide('plain ? guide closed');
+    await pressLetter('L');
+    await wait('Archify.semanticLens.isOpen() === true', 'plain L opens Semantic Lens');
+    const lens = await shot();
+    assert.equal(lens.lensOpen, true);
+    assert.equal(lens.lensHidden, false);
+    assert.equal(lens.btnHidden, true);
+    assert.equal(lens.viewAttr, 'stage');
+    assert.deepEqual(await run('storyTestErrors'), []);
+  });
+
+  await t.test('URL boot and localStorage persistence, with ?layout= winning over storage', async () => {
+    const boots = [
+      { query: 'split', view: 'split' },
+      { query: 'dock', view: 'dock' },
+      { query: 'deck', view: 'dock' },
+    ];
+    for (const row of boots) {
+      await loadStory(compiled.file, { width: 1440, height: 900, layout: row.query });
+      await settle(`boot ?layout=${row.query}`);
+      const record = await shot();
+      assertChrome(record, row.view, `?layout=${row.query}`);
+    }
+
+    await loadStory(compiled.file, { width: 1440, height: 900, layout: 'stage' });
+    await settle('reset storage writer');
+    await clickDom('#btn-layout');
+    await wait(`document.getElementById('layout-menu').classList.contains('open')`, 'open to persist split');
+    await clickDom('[data-layout-value="split"]');
+    await waitView('split', 'persist split');
+    assert.equal((await shot()).stored, 'split');
+
+    await loadStory(compiled.file, { width: 1440, height: 900 });
+    await settle('reload without layout param');
+    const restored = await shot();
+    assertChrome(restored, 'split', 'localStorage restore');
+    assert.equal(restored.stored, 'split');
+
+    await loadStory(compiled.file, { width: 1440, height: 900, layout: 'dock' });
+    await settle('URL override');
+    const overridden = await shot();
+    assertChrome(overridden, 'dock', '?layout= overrides localStorage');
+    assert.equal(overridden.stored, 'split', 'URL override must not rewrite stored layout on boot');
+    assert.deepEqual(await run('storyTestErrors'), []);
+  });
+
+  for (const viewport of LAYOUT_DESKTOPS) {
+    await t.test(`camera refit and pane clipping at ${viewport.width}×${viewport.height}`, async () => {
+      await loadStory(compiled.file, {
+        width: viewport.width,
+        height: viewport.height,
+        layout: 'stage',
+      });
+      await settle(`boot ${viewport.name} layout clip`);
+      await goTo(V2_STAGE_STEPS.codeDiff.index, `${viewport.name} zoomed code-diff`);
+      let previousCamera = null;
+
+      for (const view of LAYOUT_VIEWS) {
+        const applied = await run(`ArchifyStory.setView(${JSON.stringify(view)})`);
+        assert.equal(applied, true, `${viewport.name} setView ${view}`);
+        await waitView(view, `${viewport.name} ${view}`);
+        const record = await shot();
+        assertChrome(record, view, `${viewport.name} ${view}`);
+        assert.equal(record.cameraSettled, true, `${viewport.name} ${view} cameraSettled`);
+        assert.equal(record.step, V2_STAGE_STEPS.codeDiff.index);
+        if (previousCamera) {
+          assert.notDeepEqual(
+            record.camera,
+            previousCamera,
+            `${viewport.name} ${view} camera must refit after the pane change`,
+          );
+        }
+        previousCamera = record.camera;
+
+        if (view === 'stage') {
+          assert.equal(Math.round(record.diagram.left), 0, `${viewport.name} stage left`);
+          assert.equal(
+            Math.round(record.diagram.width),
+            record.viewport.width,
+            `${viewport.name} stage width ${record.diagram.width}`,
+          );
+          assert.equal(record.clipPath, '', `${viewport.name} stage clip-path`);
+          assert.equal(record.computedClipPath, 'none', `${viewport.name} stage computed clip-path`);
+          assert.equal(record.paneDisplay, 'none', `${viewport.name} stage pane hidden`);
+          assert.equal(record.cardInPane, false);
+        }
+
+        if (view === 'split') {
+          assert.equal(Math.round(record.diagram.left), 0, `${viewport.name} split diagram left`);
+          assert.ok(record.pane, `${viewport.name} split pane`);
+          assert.ok(
+            record.diagram.width < record.viewport.width - 80,
+            `${viewport.name} split diagram width ${record.diagram.width}`,
+          );
+          assert.ok(
+            Math.round(record.pane.left) >= Math.round(record.diagram.right) - 1,
+            `${viewport.name} split pane left ${record.pane.left} vs diagram right ${record.diagram.right}`,
+          );
+          assert.equal(Math.round(record.pane.right), record.viewport.width, `${viewport.name} split pane right`);
+          assert.ok(record.overlap < 1, `${viewport.name} split overlap ${record.overlap}`);
+          assert.equal(record.cardInPane, true, `${viewport.name} split card in rail`);
+          assert.equal(record.panelInPane, true, `${viewport.name} split panel in rail`);
+        }
+
+        if (view === 'dock') {
+          assert.equal(Math.round(record.diagram.left), 0, `${viewport.name} dock diagram left`);
+          assert.equal(
+            Math.round(record.diagram.width),
+            record.viewport.width,
+            `${viewport.name} dock diagram width`,
+          );
+          assert.ok(record.pane, `${viewport.name} dock pane`);
+          assert.ok(
+            record.diagram.height < record.viewport.height - 80,
+            `${viewport.name} dock diagram height ${record.diagram.height}`,
+          );
+          assert.ok(
+            Math.round(record.pane.top) >= Math.round(record.diagram.bottom) - 1,
+            `${viewport.name} dock pane top ${record.pane.top} vs diagram bottom ${record.diagram.bottom}`,
+          );
+          assert.equal(Math.round(record.pane.left), 0, `${viewport.name} dock pane left`);
+          assert.equal(Math.round(record.pane.width), record.viewport.width, `${viewport.name} dock pane width`);
+          assert.ok(record.overlap < 1, `${viewport.name} dock overlap ${record.overlap}`);
+          assert.equal(record.cardInPane, true, `${viewport.name} dock card in tray`);
+          assert.equal(record.panelInPane, true, `${viewport.name} dock panel in tray`);
+        }
+
+        if (view !== 'stage') {
+          if (!(record.viewScale > 1.001)) {
+            await run('Archify.view.zoomIn()');
+            await wait(
+              `Archify.view.settled() && Archify.view.state().scale > 1.001`,
+              `${viewport.name} ${view} zoom clip`,
+            );
+          }
+          const clipped = await shot();
+          assert.ok(clipped.viewScale > 1.001, `${viewport.name} ${view} zoomed scale ${clipped.viewScale}`);
+          assert.equal(clipped.clipPath, '', `${viewport.name} ${view} must not use camera clip-path ${clipped.clipPath}`);
+          assert.equal(clipped.computedClipPath, 'none', `${viewport.name} ${view} computed clip-path`);
+          assert.match(clipped.svgOverflow, /hidden/, `${viewport.name} ${view} svg overflow`);
+          assert.match(clipped.diagramOverflow, /hidden/, `${viewport.name} ${view} diagram overflow`);
+          assert.ok(clipped.overlap < 1, `${viewport.name} ${view} zoomed overlap ${clipped.overlap}`);
+        }
+      }
+      assert.deepEqual(await run('storyTestErrors'), []);
+    });
+  }
+
+  await t.test('390×844 stacked reader stays inside the viewport in split and dock', async () => {
+    await loadStory(compiled.file, {
+      width: LAYOUT_PHONE.width,
+      height: LAYOUT_PHONE.height,
+      layout: 'stage',
+    });
+    await settle('boot phone layout');
+    await goTo(V2_STAGE_STEPS.codeDiff.index, 'phone code-diff');
+
+    for (const view of ['split', 'dock']) {
+      const applied = await run(`ArchifyStory.setView(${JSON.stringify(view)})`);
+      assert.equal(applied, true, `phone setView ${view}`);
+      await waitView(view, `phone ${view}`);
+      const record = await shot();
+      assert.equal(record.layout, 'stage', `phone ${view} layout`);
+      assert.equal(record.viewAttr, view, `phone ${view} data-story-view`);
+      assert.equal(record.view, view, `phone ${view} state().view`);
+      assert.equal(record.paneDisplay, 'none', `phone ${view} must not open a desktop rail`);
+      assert.equal(record.cardInPane, false, `phone ${view} card stays in the stacked host`);
+      assert.equal(Math.round(record.diagram.left), 0, `phone ${view} diagram left`);
+      assert.equal(
+        Math.round(record.diagram.width),
+        record.viewport.width,
+        `phone ${view} diagram width ${record.diagram.width}`,
+      );
+      assert.match(record.bodyOverflow, /hidden/, `phone ${view} body overflow ${record.bodyOverflow}`);
+      assert.ok(record.scrollWidth <= record.viewport.width + 1, `phone ${view} overflow-x ${record.scrollWidth}`);
+      assert.equal(record.prevInViewport, true, `phone ${view} Prev in viewport`);
+      assert.equal(record.nextInViewport, true, `phone ${view} Next in viewport`);
+      assert.equal(record.cardInViewport, true, `phone ${view} card in viewport`);
+      assert.equal(record.panelInViewport, true, `phone ${view} panel in viewport`);
+    }
+    assert.deepEqual(await run('storyTestErrors'), []);
+  });
+});
+
 const CORNER_AWARE_VIEWPORTS = STAGE_CLIP_VIEWPORTS;
 
 // Dual-overlay steps: top-right explanation card + bottom-left typed panel.
