@@ -29,6 +29,7 @@ const DIRECTOR_BOOT = `(() => {
       from: event.detail && event.detail.from,
       to: event.detail && event.detail.to,
       instant: !!(event.detail && event.detail.instant),
+      preset: event.detail && event.detail.preset,
     });
   });
   document.addEventListener('archify:state-settled', (event) => {
@@ -38,6 +39,7 @@ const DIRECTOR_BOOT = `(() => {
       from: event.detail && event.detail.from,
       to: event.detail && event.detail.to,
       instant: !!(event.detail && event.detail.instant),
+      preset: event.detail && event.detail.preset,
     });
   });
   window.directorWait = (predicate, description) => new Promise((resolve, reject) => {
@@ -71,6 +73,15 @@ const KEYS = {
   '[': { key: '[', code: 'BracketLeft', windowsVirtualKeyCode: 219 },
   ']': { key: ']', code: 'BracketRight', windowsVirtualKeyCode: 221 },
 };
+
+const TRANSITION_PRESETS = [
+  'standard',
+  'insert-between',
+  'swap-in-place',
+  'expand-fanout',
+  'collapse-merge',
+  'instant',
+];
 
 function architecture({ title, output, components, connections }) {
   return {
@@ -410,6 +421,32 @@ test('ArchifyDirector Phase 1 viewer runtime and switcher in real Chrome', {
     );
   }
 
+  async function snapGoTo(id, options = {}) {
+    return run(`(() => {
+      const originalRaf = window.requestAnimationFrame;
+      let scheduled = 0;
+      window.requestAnimationFrame = function (cb) {
+        scheduled += 1;
+        return originalRaf.call(this, cb);
+      };
+      try {
+        directorEvents.change.length = 0;
+        directorEvents.settled.length = 0;
+        const moved = ArchifyDirector.goTo(${JSON.stringify(id)}, ${JSON.stringify(options)});
+        return {
+          moved,
+          state: ArchifyDirector.state(),
+          change: directorEvents.change.slice(),
+          settled: directorEvents.settled.slice(),
+          errors: directorTestErrors.slice(),
+          rafScheduled: scheduled,
+        };
+      } finally {
+        window.requestAnimationFrame = originalRaf;
+      }
+    })()`);
+  }
+
   async function pressedStates() {
     return run(`[...document.querySelectorAll('[data-director-switcher] [data-director-state]')]
       .filter((btn) => btn.getAttribute('aria-pressed') === 'true')
@@ -470,6 +507,92 @@ test('ArchifyDirector Phase 1 viewer runtime and switcher in real Chrome', {
     assert.ok(spec, `unknown key ${name}`);
     await send('Input.dispatchKeyEvent', { type: 'keyDown', ...spec });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...spec });
+  }
+
+  function assertFiniteBox(box, label) {
+    assert.equal(box && typeof box, 'object', label);
+    assert.equal(typeof box.id, 'string', `${label}.id`);
+    for (const key of ['x', 'y', 'width', 'height']) {
+      assert.equal(typeof box[key], 'number', `${label}.${key}`);
+      assert.equal(Number.isFinite(box[key]), true, `${label}.${key}=${box[key]}`);
+    }
+  }
+
+  function assertBoxMapsMatch(actual, expected, label) {
+    assert.equal(actual && typeof actual, 'object', label);
+    assert.ok(actual.nodes && !Array.isArray(actual.nodes), `${label}.nodes`);
+    assert.ok(actual.frames && !Array.isArray(actual.frames), `${label}.frames`);
+    assert.deepEqual(Object.keys(actual.nodes).sort(), Object.keys(expected.nodes).sort(), `${label}.nodes ids`);
+    assert.deepEqual(Object.keys(actual.frames).sort(), Object.keys(expected.frames).sort(), `${label}.frames ids`);
+    for (const [id, box] of Object.entries(expected.nodes)) {
+      assertFiniteBox(actual.nodes[id], `${label}.nodes.${id}`);
+      assert.equal(actual.nodes[id].id, id, `${label}.nodes.${id}.id`);
+      assert.equal(actual.nodes[id].x, box.x, `${label}.nodes.${id}.x`);
+      assert.equal(actual.nodes[id].y, box.y, `${label}.nodes.${id}.y`);
+      assert.equal(actual.nodes[id].width, box.width, `${label}.nodes.${id}.width`);
+      assert.equal(actual.nodes[id].height, box.height, `${label}.nodes.${id}.height`);
+    }
+    for (const [id, box] of Object.entries(expected.frames)) {
+      assertFiniteBox(actual.frames[id], `${label}.frames.${id}`);
+      assert.equal(actual.frames[id].id, id, `${label}.frames.${id}.id`);
+      assert.equal(actual.frames[id].x, box.x, `${label}.frames.${id}.x`);
+      assert.equal(actual.frames[id].y, box.y, `${label}.frames.${id}.y`);
+      assert.equal(actual.frames[id].width, box.width, `${label}.frames.${id}.width`);
+      assert.equal(actual.frames[id].height, box.height, `${label}.frames.${id}.height`);
+    }
+  }
+
+  function assertPresetEvents(events, { from, to, preset, instant, name }) {
+    assert.deepEqual(events.errors, [], name);
+    assert.equal(events.change.length, 1, `${name} change ${JSON.stringify(events)}`);
+    assert.equal(events.settled.length, 1, `${name} settled ${JSON.stringify(events)}`);
+    assert.equal(events.change[0].from, from, name);
+    assert.equal(events.change[0].to, to, name);
+    assert.equal(events.settled[0].from, from, name);
+    assert.equal(events.settled[0].to, to, name);
+    assert.equal(events.change[0].preset, preset, `${name} change.preset`);
+    assert.equal(events.settled[0].preset, preset, `${name} settled.preset`);
+    assert.equal(events.change[0].instant, instant, `${name} change.instant`);
+    assert.equal(events.settled[0].instant, instant, `${name} settled.instant`);
+  }
+
+  async function edgeFamilySnapshot() {
+    return run(`(() => {
+      const paint = (node) => {
+        if (!node || !node.getBoundingClientRect) return null;
+        const style = getComputedStyle(node);
+        const opacity = style.opacity === '' ? '1' : style.opacity;
+        return {
+          tag: node.tagName,
+          role: node.getAttribute && node.getAttribute('data-graph-role'),
+          director: node.getAttribute && node.getAttribute('data-director-el'),
+          opacity,
+          visibility: style.visibility,
+          display: style.display,
+          pointerEvents: style.pointerEvents,
+        };
+      };
+      const isHidden = (view) => view
+        && (view.opacity === '0' || view.visibility === 'hidden' || view.display === 'none')
+        && view.pointerEvents === 'none';
+      return [...document.querySelectorAll('[data-director-el="edge"]')].map((el) => {
+        const host = el.parentNode;
+        const svg = el.ownerSVGElement;
+        const grouped = host && host !== svg;
+        const kids = grouped ? [...host.querySelectorAll('path, line, polyline')] : [el];
+        const members = (kids.length ? kids : [el]).map(paint);
+        const hostView = grouped ? paint(host) : null;
+        return {
+          key: el.getAttribute('data-director-key'),
+          states: (el.getAttribute('data-director-states') || '').split(/\\s+/).filter(Boolean),
+          hostRole: grouped && host.getAttribute ? host.getAttribute('data-graph-role') : null,
+          host: hostView,
+          hostHidden: hostView ? isHidden(hostView) : null,
+          members,
+          membersHidden: members.every(isHidden),
+        };
+      });
+    })()`);
   }
 
   await t.test('mounts the switcher on compiled director diagrams and not on a plain diagram', async () => {
@@ -577,24 +700,28 @@ test('ArchifyDirector Phase 1 viewer runtime and switcher in real Chrome', {
     ];
     for (const row of cases) {
       await load(diffFile, { reducedMotion: row.reducedMotion, motion: row.motion });
-      await resetEvents();
-      const started = await run(`performance.now()`);
-      await goTo('after', row.options);
-      const events = await snapshotEvents();
+      const instant = !!(row.options.instant || row.motion === 'still');
+      let events;
+      if (instant) {
+        const snap = await snapGoTo('after', row.options);
+        assert.equal(snap.moved, true, row.name);
+        assert.equal(snap.state.current, 'after', row.name);
+        assert.equal(snap.state.settled, true, row.name);
+        assert.equal(snap.state.transitioning, false, row.name);
+        assert.equal(snap.rafScheduled, 0, `${row.name} rAF ${snap.rafScheduled}`);
+        events = { change: snap.change, settled: snap.settled, errors: snap.errors };
+      } else {
+        await resetEvents();
+        await goTo('after', row.options);
+        events = await snapshotEvents();
+      }
       assert.equal(events.change.length, 1, `${row.name} change ${JSON.stringify(events)}`);
       assert.equal(events.settled.length, 1, `${row.name} settled ${JSON.stringify(events)}`);
       assert.equal(events.change[0].to, 'after', row.name);
       assert.equal(events.settled[0].to, 'after', row.name);
       assert.equal(events.change[0].from, 'before', row.name);
-      if (row.options.instant || row.motion === 'still') {
-        assert.equal(events.change[0].instant, true, row.name);
-        assert.equal(events.settled[0].instant, true, row.name);
-        assert.ok(events.settled[0].t - events.change[0].t < 16, `${row.name} ${events.settled[0].t - events.change[0].t}`);
-        assert.ok(events.settled[0].t - started < 50, `${row.name} wall ${events.settled[0].t - started}`);
-      } else {
-        assert.equal(events.change[0].instant, false, row.name);
-        assert.equal(events.settled[0].instant, false, row.name);
-      }
+      assert.equal(events.change[0].instant, instant, row.name);
+      assert.equal(events.settled[0].instant, instant, row.name);
       await resetEvents();
       const again = await run(`ArchifyDirector.goTo('after')`);
       assert.equal(again, true, row.name);
@@ -771,21 +898,175 @@ test('ArchifyDirector Phase 1 viewer runtime and switcher in real Chrome', {
       { name: 'prefers-reduced-motion', reducedMotion: true, motion: 'still' },
     ]) {
       await load(diffFile, { reducedMotion: row.reducedMotion, motion: row.motion });
-      await resetEvents();
-      const started = await run('performance.now()');
-      await goTo('after');
-      const events = await snapshotEvents();
-      assert.equal(events.change.length, 1, row.name);
-      assert.equal(events.settled.length, 1, row.name);
-      assert.equal(events.change[0].instant, true, row.name);
-      assert.equal(events.settled[0].instant, true, row.name);
-      assert.ok(events.settled[0].t - events.change[0].t < 16, `${row.name} ${events.settled[0].t - events.change[0].t}`);
-      assert.ok(events.settled[0].t - started < 50, `${row.name} wall`);
-      const state = await run('ArchifyDirector.state()');
-      assert.equal(state.current, 'after', row.name);
-      assert.equal(state.settled, true, row.name);
-      assert.equal(state.transitioning, false, row.name);
-      assert.deepEqual(events.errors, [], row.name);
+      const snap = await snapGoTo('after');
+      assert.equal(snap.moved, true, row.name);
+      assert.equal(snap.state.current, 'after', row.name);
+      assert.equal(snap.state.settled, true, row.name);
+      assert.equal(snap.state.transitioning, false, row.name);
+      assert.equal(snap.change.length, 1, `${row.name} change ${JSON.stringify(snap)}`);
+      assert.equal(snap.settled.length, 1, `${row.name} settled ${JSON.stringify(snap)}`);
+      assert.equal(snap.change[0].instant, true, row.name);
+      assert.equal(snap.settled[0].instant, true, row.name);
+      assert.equal(snap.rafScheduled, 0, `${row.name} rAF ${snap.rafScheduled}`);
+      assert.deepEqual(snap.errors, [], row.name);
     }
+  });
+
+  await t.test('all six transition presets emit matching detail.preset and settle without errors', async () => {
+    const motionRows = [
+      { name: 'live', reducedMotion: false, motion: 'live', forceInstant: false },
+      { name: 'still', reducedMotion: false, motion: 'still', forceInstant: true },
+      {
+        name: 'prefers-reduced-motion',
+        reducedMotion: true,
+        motion: 'still',
+        forceInstant: true,
+        isolateReducedMotion: true,
+      },
+    ];
+    for (const row of motionRows) {
+      await load(diffFile, { reducedMotion: row.reducedMotion, motion: row.motion, theme: 'dark' });
+      if (row.isolateReducedMotion) {
+        await run(`document.documentElement.setAttribute('data-motion', 'live')`);
+        assert.equal(await run(`document.documentElement.getAttribute('data-motion')`), 'live', row.name);
+        assert.equal(await run(`window.matchMedia('(prefers-reduced-motion: reduce)').matches`), true, row.name);
+      } else {
+        assert.equal(
+          await run(`document.documentElement.getAttribute('data-motion')`),
+          row.motion === 'live' ? 'live' : 'still',
+          row.name,
+        );
+      }
+      let current = 'before';
+      for (const preset of TRANSITION_PRESETS) {
+        const target = current === 'before' ? 'after' : 'before';
+        const name = `${row.name} ${preset} ${current}→${target}`;
+        const instant = row.forceInstant || preset === 'instant';
+        let events;
+        let state;
+        if (instant) {
+          const snap = await snapGoTo(target, { transition: preset });
+          assert.equal(snap.moved, true, name);
+          assert.equal(snap.rafScheduled, 0, `${name} rAF ${snap.rafScheduled}`);
+          events = { change: snap.change, settled: snap.settled, errors: snap.errors };
+          state = snap.state;
+        } else {
+          await resetEvents();
+          await goTo(target, { transition: preset });
+          events = await snapshotEvents();
+          state = await run('ArchifyDirector.state()');
+        }
+        assertPresetEvents(events, { from: current, to: target, preset, instant, name });
+        assert.equal(state.current, target, name);
+        assert.equal(state.settled, true, name);
+        assert.equal(state.transitioning, false, name);
+        assert.deepEqual(await run('directorTestErrors'), [], name);
+        current = target;
+      }
+    }
+  });
+
+  await t.test('getStateBoxes returns compiled boxes for active and target states', async () => {
+    await load(diffFile, { reducedMotion: false, motion: 'live', theme: 'dark' });
+    const report = await run(`(() => {
+      const payload = JSON.parse(document.getElementById('archify-states-data').textContent);
+      const expected = Object.fromEntries(payload.states.map((state) => [state.id, {
+        nodes: state.nodes,
+        frames: state.frames,
+      }]));
+      const boxes = Object.fromEntries(payload.states.map((state) => [state.id, ArchifyDirector.getStateBoxes(state.id)]));
+      return {
+        current: ArchifyDirector.state().current,
+        ids: payload.states.map((state) => state.id),
+        boxes,
+        expected,
+        unknown: {
+          missing: ArchifyDirector.getStateBoxes('not-a-state'),
+          empty: ArchifyDirector.getStateBoxes(''),
+          none: ArchifyDirector.getStateBoxes(),
+        },
+      };
+    })()`);
+    assert.equal(report.current, 'before');
+    assert.deepEqual(report.ids, ['before', 'after']);
+    assert.equal(report.unknown.missing, null);
+    assert.equal(report.unknown.empty, null);
+    assert.equal(report.unknown.none, null);
+    for (const id of report.ids) {
+      assertBoxMapsMatch(report.boxes[id], report.expected[id], `settled ${id}`);
+    }
+    assert.ok(Object.keys(report.boxes.after.nodes).length >= 1, JSON.stringify(report.boxes.after));
+
+    const mid = await run(`(() => {
+      const expected = JSON.parse(document.getElementById('archify-states-data').textContent)
+        .states.find((state) => state.id === 'after');
+      const beforeGoTo = ArchifyDirector.getStateBoxes('after');
+      ArchifyDirector.goTo('after', { transition: 'standard' });
+      const during = ArchifyDirector.getStateBoxes('after');
+      const state = ArchifyDirector.state();
+      return { beforeGoTo, during, expected: { nodes: expected.nodes, frames: expected.frames }, state };
+    })()`);
+    assert.equal(mid.state.current, 'after');
+    assert.equal(mid.state.transitioning, true);
+    assert.equal(mid.state.settled, false);
+    assertBoxMapsMatch(mid.beforeGoTo, mid.expected, 'pre-morph after');
+    assertBoxMapsMatch(mid.during, mid.expected, 'same-frame after');
+    await waitForFunction(
+      `ArchifyDirector.state().current === 'after' && ArchifyDirector.state().settled === true && ArchifyDirector.state().transitioning === false`,
+      'settle after getStateBoxes probe',
+    );
+    const afterSettle = await run(`ArchifyDirector.getStateBoxes('after')`);
+    assertBoxMapsMatch(afterSettle, mid.expected, 'settled after');
+    assert.deepEqual(await run('directorTestErrors'), []);
+  });
+
+  await t.test('dark-mode removed-edge family strokes hide then restore', async () => {
+    await load(diffFile, { reducedMotion: false, motion: 'live', theme: 'dark' });
+    assert.equal(await run(`document.documentElement.getAttribute('data-theme')`), 'dark');
+    const before = await edgeFamilySnapshot();
+    const removedKeys = before
+      .filter((edge) => edge.states.includes('before') && !edge.states.includes('after'))
+      .map((edge) => edge.key);
+    assert.ok(removedKeys.length >= 1, `diff fixture needs a removed edge ${JSON.stringify(before)}`);
+    const beforeByKey = Object.fromEntries(before.map((edge) => [edge.key, edge]));
+    for (const key of removedKeys) {
+      const edge = beforeByKey[key];
+      assert.equal(edge.membersHidden, false, JSON.stringify(edge));
+      assert.ok(edge.members.length >= 1, JSON.stringify(edge));
+      if (edge.hostRole === 'automatic-crossover') assert.equal(edge.hostHidden, false, JSON.stringify(edge));
+    }
+
+    await goTo('after');
+    const after = await edgeFamilySnapshot();
+    const afterByKey = Object.fromEntries(after.map((edge) => [edge.key, edge]));
+    for (const key of removedKeys) {
+      const edge = afterByKey[key];
+      assert.ok(edge, key);
+      assert.equal(edge.membersHidden, true, JSON.stringify(edge));
+      assert.equal(edge.members.length, beforeByKey[key].members.length, key);
+      if (edge.host) assert.equal(edge.hostHidden, true, JSON.stringify(edge));
+    }
+
+    await goTo('before');
+    const restored = await edgeFamilySnapshot();
+    const restoredByKey = Object.fromEntries(restored.map((edge) => [edge.key, edge]));
+    for (const key of removedKeys) {
+      const edge = restoredByKey[key];
+      assert.ok(edge, key);
+      assert.equal(edge.membersHidden, false, JSON.stringify(edge));
+      const original = beforeByKey[key];
+      assert.equal(edge.members.length, original.members.length, key);
+      for (const [index, member] of edge.members.entries()) {
+        assert.notEqual(member.opacity, '0', JSON.stringify(member));
+        assert.notEqual(member.visibility, 'hidden', JSON.stringify(member));
+        assert.notEqual(member.display, 'none', JSON.stringify(member));
+        assert.equal(member.pointerEvents, original.members[index].pointerEvents, JSON.stringify({ member, original: original.members[index] }));
+      }
+      if (edge.host) {
+        assert.equal(edge.hostHidden, false, JSON.stringify(edge));
+        assert.equal(edge.host.pointerEvents, original.host.pointerEvents, JSON.stringify(edge.host));
+      }
+    }
+    assert.deepEqual(await run('directorTestErrors'), []);
   });
 });
