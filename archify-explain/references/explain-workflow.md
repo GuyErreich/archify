@@ -27,40 +27,21 @@ node <archify-explain-root>/bin/archify-explain.mjs story interactive <native.ht
 node <archify-explain-root>/bin/archify-explain.mjs finalize <type> <diagram.json> <out.html>
 ```
 
-Compile with the default unified `'stage'` layout. Do not pass `--layout` and do not ask the reader to pick a layout. `stage` is the sole unified layout; `stepper`, `popover`, and `rail` are deprecated aliases the compiler still accepts for backward compatibility only.
+Compile with the default unified `'stage'` layout. Do not pass `--layout` and do not ask the reader to pick a layout. `stage` is the sole unified compile layout; `stepper`, `popover`, and `rail` are deprecated aliases the compiler still accepts for backward compatibility only.
+
+Default visual preset is `classic`. Honor an explicit style, theme, or layout already named in the prompt. Do not guess a style and never ask about `--layout`.
+
+Once the HTML story is open, the viewer toolbar can live-switch visual identity (`S`), page layout Stage / Split / Deck (`L`), and light/dark theme (`T`).
 
 The wrapper never downloads or installs anything. If it exits with `archify-explain/core-skill-missing`, report that diagnostic and the suggested `npx -y skills add tt-a1i/archify --skill archify --global --copy --yes` command. Never auto-install.
 
-## Hard Gate 1 — Style selection
-
-**STOP** unless the user's prompt already named both a visual preset and a theme. Do not propose an outline, write diagram JSON, or compile until this gate passes.
-
-Layout is always unified `'stage'`. Never ask about `--layout`.
-
-Ask for the missing style choice, then **Wait for explicit approval**:
-
-| Choice | Allowed values | Notes |
-| --- | --- | --- |
-| Preset | `classic`, `signal-flow`, `blueprint`, `editorial` | `meta.visual_preset` and choreography `preset`. These four names are the only valid values. |
-| Theme | `light`, `dark` | Independent of preset. Choreography `theme` also accepts `both`. |
-
-Preset feel, from the core schema:
-
-- `classic` — stable default
-- `signal-flow` — luminous motion-forward presentation
-- `blueprint` — high-contrast engineering review
-- `editorial` — warm publication-style design review and documentation
-
-Do not invent other preset names. Do not default to `classic` to skip this gate. If the prompt named only a preset or only a theme, ask for the other piece, then **STOP**.
-
-## Hard Gate 2 — First-idea proposal
+## Hard Gate — First-idea proposal
 
 Present a concise first-idea outline, then **STOP** and **Wait for explicit approval**. Do not write the full choreography JSON and do not run `story interactive` until the user approves.
 
 ### First-idea proposal template
 
 ```text
-Preset / theme: <classic|signal-flow|blueprint|editorial> / <light|dark|both>
 Diagram type: <architecture|workflow|sequence|dataflow|lifecycle|erd|class|tree|timeline|waterfall>
 Key nodes: <id — one-line role; 4–8 nodes>
 Key transitions: <from → to (verb label); the hops the story traces>
@@ -69,9 +50,10 @@ Step arc (3–7, max 9):
   2. …
   N. See the whole path — overview, explanation card only
 Planned overlays: <per step: none | panel:code-diff | panel:precedence | panel:data | floatingCallout>
+Live viewer controls: visual identity (S), page layout Stage/Split/Deck (L), and light/dark theme (T) are live-switchable in the toolbar once opened.
 ```
 
-Keep the outline short. After explicit approval, set `meta.visual_preset` and choreography `preset`/`theme` to the approved values, then build the base diagram, author the full choreography, and compile.
+Keep the outline short. After explicit approval, omit `meta.visual_preset` unless the prompt named `classic`, `signal-flow`, `blueprint`, or `editorial`, then build the base diagram, author the full choreography, and compile.
 
 ## Choreography fields that matter
 
@@ -470,7 +452,7 @@ Bottom-line first. No filler such as "This component is responsible for…".
 
 ## Quality gate before delivery
 
-0. Confirm Hard Gate 1 (preset + theme) and Hard Gate 2 (first-idea outline) both received explicit approval. Do not compile without them.
+0. Confirm the first-idea Hard Gate received explicit approval. Do not compile without it.
 1. Compile with the wrapper (`story interactive`) using default unified `'stage'` layout. Do not pass `--layout`.
 2. Confirm exit status 0.
 3. Confirm stderr has **zero** `MISSING_EXPLANATION` warnings.
