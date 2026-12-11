@@ -147,6 +147,7 @@ test('instant is explicit-only and authored presets override inference', () => {
   assert.equal(transitions['before>after'].preset, 'instant');
   const byState = buildTransitions([insertFrom, insertTo], { states: new Map([['after', 'swap-in-place']]) });
   assert.equal(byState['before>after'].preset, 'swap-in-place');
+  assert.equal(byState['after>before'].preset, 'standard');
 });
 
 for (const frame of FRAMES) {
