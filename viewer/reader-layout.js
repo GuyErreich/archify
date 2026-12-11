@@ -134,6 +134,7 @@
           window.innerWidth >= MIN_DESKTOP_WIDTH &&
           html.getAttribute('data-embed') !== 'true' &&
           html.getAttribute('data-present') !== 'true' &&
+          html.getAttribute('data-story-layout') !== 'stage' &&
           (!window.matchMedia || !window.matchMedia('print').matches)
         );
       }
@@ -453,7 +454,7 @@
       if (typeof MutationObserver === 'function') {
         var contentObserver = new MutationObserver(schedule);
         if (cards) contentObserver.observe(cards, { attributes: true, childList: true, subtree: true });
-        contentObserver.observe(html, { attributes: true, attributeFilter: ['data-embed', 'data-present'] });
+        contentObserver.observe(html, { attributes: true, attributeFilter: ['data-embed', 'data-present', 'data-story-layout'] });
       }
       // Reader choices persist across artifacts; a resize-style remeasure
       // applies them without reloading.

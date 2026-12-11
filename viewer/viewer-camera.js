@@ -139,7 +139,12 @@
       }
       function clipToViewport(camera) {
         camera = camera || state;
-        if (camera.scale <= 1.001) {
+        var stage = false;
+        try { stage = document.documentElement.getAttribute('data-story-layout') === 'stage'; } catch (_) {}
+        // Overscan and the unified story stage paint into the live window.
+        // clip-path here is the ordinary-reader contract: keep zoomed SVG
+        // paint inside the layout box so it does not spill into padding.
+        if (stage || state.overscan || camera.overscan || camera.scale <= 1.001) {
           svg.style.removeProperty('clip-path');
           return;
         }
@@ -170,6 +175,7 @@
         var html = document.documentElement;
         return html.getAttribute('data-embed') !== 'true' &&
           html.getAttribute('data-present') !== 'true' &&
+          html.getAttribute('data-story-layout') !== 'stage' &&
           (!window.matchMedia || !window.matchMedia('print').matches);
       }
       function syncPageFlow(camera) {
@@ -698,7 +704,7 @@
       }
       if (typeof MutationObserver === 'function') {
         new MutationObserver(function () { syncPageFlow(sampleRenderedState()); })
-          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-embed', 'data-present'] });
+          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-embed', 'data-present', 'data-story-layout'] });
       }
       var printMedia = window.matchMedia && window.matchMedia('print');
       if (printMedia && printMedia.addEventListener) printMedia.addEventListener('change', function () { syncPageFlow(sampleRenderedState()); });
