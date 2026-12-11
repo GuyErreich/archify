@@ -19,7 +19,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const wrapper = path.join(repoRoot, 'archify-explain', 'bin', 'archify-explain.mjs');
 const coreCli = path.join(repoRoot, 'archify', 'bin', 'archify.mjs');
 const fixtureDir = path.join(repoRoot, 'test', 'fixtures', 'archify-explain');
-const layouts = ['stepper', 'popover', 'rail'];
+const layouts = ['stage', 'stepper', 'popover', 'rail'];
 const explainFiles = [
   'LICENSE',
   'SKILL.md',
@@ -99,20 +99,7 @@ function inventory(dir) {
 }
 
 function schemaCompatibleChoreography(spec) {
-  return {
-    schema_version: spec.schema_version,
-    kind: spec.kind,
-    id: spec.id,
-    title: spec.title,
-    views: spec.views,
-    steps: spec.steps.map((step) => ({
-      title: step.title,
-      body: step.body,
-      view: step.view,
-      focus: step.focus,
-      ...(step.trace ? { trace: step.trace } : {}),
-    })),
-  };
+  return spec;
 }
 
 function verbLabel(label) {
@@ -251,7 +238,10 @@ for (const row of compileCases) {
 
     const { document, warnings } = compileInteractiveStory(spec, { layout: row.layout });
     assert.equal(warnings.filter((warning) => warning.code === 'MISSING_EXPLANATION').length, 0);
-    assert.equal(document.layout, row.layout);
+    assert.equal(document.layout, 'stage');
+    if (row.layout !== 'stage') {
+      assert.equal(warnings.some((warning) => warning.code === 'DEPRECATED_LAYOUT' && warning.layout === row.layout), true);
+    }
     assert.equal(storyDocument(document), true, JSON.stringify(storyDocument.errors));
 
     const dir = createScratchDirectory(path.join(os.tmpdir(), `archify-explain-${row.name}-${row.layout}-`));
@@ -269,9 +259,9 @@ for (const row of compileCases) {
     assert.doesNotMatch(compiled.stderr, /MISSING_EXPLANATION/);
     const receipt = JSON.parse(compiled.stdout);
     assert.equal(receipt.ok, true);
-    assert.equal(receipt.layout, row.layout);
+    assert.equal(receipt.layout, 'stage');
     const html = fs.readFileSync(out, 'utf8');
     assert.match(html, /<script type="application\/json" id="archify-story-data">/);
-    assert.match(html, new RegExp(`data-story-layout="${row.layout}"`));
+    assert.match(html, /data-story-layout="stage"/);
   });
 }

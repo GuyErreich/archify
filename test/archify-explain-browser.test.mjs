@@ -31,6 +31,9 @@ function compileConceptualWalkthrough(dir) {
   assert.equal(result.status, 0, result.stderr + result.stdout);
   assert.doesNotMatch(result.stderr, /MISSING_EXPLANATION/);
   assert.equal(fs.existsSync(out), true);
+  const receipt = JSON.parse(result.stdout);
+  assert.equal(receipt.layout, 'stage');
+  assert.match(fs.readFileSync(out, 'utf8'), /\bdata-story-layout="stage"/);
   return out;
 }
 
@@ -45,6 +48,7 @@ test('archify-explain conceptual walkthrough steps, explains, and closes without
 
   await load(file, { width: 1440, height: 900 });
   const boot = await run('ArchifyStory.state()');
+  // main Viewer does not know layout "stage" yet; it remaps unknown layouts to stepper.
   assert.equal(boot.layout, 'stepper');
   assert.equal(boot.step, 0);
   assert.ok(boot.stepCount >= 4);

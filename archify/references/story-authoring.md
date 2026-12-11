@@ -98,3 +98,22 @@ SVG publication uses recoverable, no-clobber writes. If the process stops during
 When `story svg` catches an error while rendering or publishing a later SVG, it attempts to roll back earlier writes. If restoration is incomplete, the command retains available recovery copies in a temporary directory. Both plain and JSON diagnostics identify each copy, the requested output, and its resolved destination. Inspect these paths before retrying.
 
 Playback controls are locked during a Stage video export and restored, with the reader's position, on success, failure, or cancellation. Existing `story scan|draft|attach` commands remain available independently of choreography.
+
+## 3. Interactive Viewer story (`interactive`)
+
+```sh
+node bin/archify.mjs story interactive <choreography.json> <out.html> [--layout stage] [--json]
+node bin/archify.mjs story interactive <native.html> <brief.json> <out.html> [--layout stage] [--json]
+```
+
+`story interactive` compiles a `schema_version: 1` choreography (or native HTML + brief) into Viewer HTML with a `story-document` payload. Default `layout` is `stage`. `stepper`, `popover`, and `rail` remain accepted deprecated aliases and compile as `stage`.
+
+Keep `body` as the step explanation. `callouts` stays the per-node badge map. Optional v2 step fields:
+
+- `trace.pulse` (defaults to `true` when `trace.edges` is non-empty)
+- `camera` (`mode`, `targets`, `zoom` clamped to 0.6–2.2, `padding`, `durationMs`)
+- `card.anchor`
+- `panel` (`code-diff` | `precedence` | `data`)
+- `floatingCallout` (one edge or node callout: `targetType`, `targetId`, `heading`, `summary`, optional `routeLabel`, `chips`, `side`)
+
+A step may include `panel` or `floatingCallout`, not both.

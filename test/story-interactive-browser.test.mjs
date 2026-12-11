@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { compileInteractiveFixtures } from './helpers/interactive-story.mjs';
@@ -20,8 +21,10 @@ test('interactive story stepper boots, steps, isolates keyboard, and keeps expla
   skip: skipStoryChrome(chrome),
 }, async (t) => {
   const dir = createScratchDirectory(path.join(os.tmpdir(), 'archify-story-interactive-browser-'));
-  const { files } = compileInteractiveFixtures(dir, ['stepper']);
-  const file = files.stepper;
+  const { files, documents } = compileInteractiveFixtures(dir, ['stage']);
+  const file = files.stage;
+  assert.equal(documents.stage.layout, 'stage');
+  assert.match(fs.readFileSync(file, 'utf8'), /\bdata-story-layout="stage"/);
   const session = await createStoryBrowserSession(chrome);
   t.after(() => session.browser.close());
   const { run, click, clickDom, clickNode, load, key, wait, send } = session;
@@ -71,6 +74,7 @@ test('interactive story stepper boots, steps, isolates keyboard, and keeps expla
   await t.test('initial boot and stepping update ArchifyStory state and chrome', async () => {
     await load(file, { width: 1440, height: 900 });
     const boot = await state();
+    // main Viewer does not know layout "stage" yet; it remaps unknown layouts to stepper.
     assert.equal(boot.layout, 'stepper');
     assert.equal(boot.step, 0);
     assert.equal(boot.stepCount, 5);

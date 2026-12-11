@@ -72,7 +72,7 @@ export function choreography({
   extraStep = null,
   highlightUnknown = false,
   steps,
-  layout = 'rail',
+  layout,
   views,
 } = {}) {
   const resolvedSteps = steps || [
@@ -108,7 +108,7 @@ export function choreography({
     kind: 'story-choreography',
     id: 'walkthrough',
     title: 'Gateway walkthrough',
-    layout,
+    ...(layout ? { layout } : {}),
     views: views || [{ id: 'arch', type: 'architecture', diagram: architectureDiagram({ explanation }) }],
     steps: resolvedSteps,
   };

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { STORY_LAYOUTS, STORY_VIEWPORTS, compileInteractiveFixtures } from './helpers/interactive-story.mjs';
@@ -17,16 +18,19 @@ test('interactive story layouts keep chrome in-viewport across stepper, popover,
   skip: skipStoryChrome(chrome),
 }, async (t) => {
   const dir = createScratchDirectory(path.join(os.tmpdir(), 'archify-story-layout-browser-'));
-  const { files } = compileInteractiveFixtures(dir, STORY_LAYOUTS);
+  const { files, documents } = compileInteractiveFixtures(dir, STORY_LAYOUTS);
   const session = await createStoryBrowserSession(chrome);
   t.after(() => session.browser.close());
   const { run, clickDom, openNode, load, key, wait } = session;
 
   for (const row of cases) {
     await t.test(`${row.layout} at ${row.width}×${row.height}`, async () => {
+      assert.equal(documents[row.layout].layout, 'stage');
+      assert.match(fs.readFileSync(files[row.layout], 'utf8'), /\bdata-story-layout="stage"/);
       await load(files[row.layout], { width: row.width, height: row.height });
       const boot = await run('ArchifyStory.state()');
-      assert.equal(boot.layout, row.layout);
+      // Deprecated aliases compile to stage; main Viewer remaps unknown "stage" to stepper.
+      assert.equal(boot.layout, 'stepper');
       assert.equal(boot.panel, null);
 
       await openNode('gateway');
@@ -101,10 +105,10 @@ test('interactive story layouts keep chrome in-viewport across stepper, popover,
         };
       })()`);
 
-      assert.equal(geometry.layout, row.layout);
+      assert.equal(geometry.layout, 'stepper');
       assert.ok(geometry.node && geometry.node.width > 0 && geometry.node.height > 0, `${row.layout} selected node must keep a non-zero rect`);
 
-      if (row.layout === 'stepper' && row.width === 1440 && row.height === 900) {
+      if (boot.layout === 'stepper' && row.width === 1440 && row.height === 900 && row.layout === 'stepper') {
         assert.ok(geometry.stepper, 'stepper bar is present');
         assert.ok(geometry.stepper.top >= 0 && geometry.stepper.bottom <= 900, `stepper bar must sit inside the 900px fold, got ${JSON.stringify(geometry.stepper)}`);
         assert.ok(geometry.drawer && !geometry.drawer.hidden, 'open drawer is visible');
@@ -112,24 +116,7 @@ test('interactive story layouts keep chrome in-viewport across stepper, popover,
         assert.ok(geometry.drawer.bottom <= geometry.stepper.top + 1, `drawer must sit above the stepper bar, drawer=${JSON.stringify(geometry.drawer)} stepper=${JSON.stringify(geometry.stepper)}`);
       }
 
-      if (row.layout === 'rail' && (row.name === 'desktop' || row.name === 'phone')) {
-        assert.equal(geometry.railMode, 'drill');
-        assert.equal(geometry.railListHidden, true);
-        await clickDom('[data-story-action="all-steps"]');
-        await wait('ArchifyStory.state().panel === null', `${row.layout} All steps restores the list`);
-        const restored = await run(`({
-          mode: document.querySelector('[data-story-rail]')?.getAttribute('data-story-rail-mode'),
-          hidden: document.querySelector('.story-rail-list')?.hidden,
-        })`);
-        assert.equal(restored.mode, 'list');
-        assert.equal(restored.hidden, false);
-        await openNode('gateway');
-        await wait("ArchifyStory.state().selected === 'gateway'", 're-drill after All steps');
-        await key('Escape');
-        await wait('ArchifyStory.state().panel === null', 'Esc restores the rail list');
-        const afterEsc = await run(`document.querySelector('[data-story-rail]')?.getAttribute('data-story-rail-mode')`);
-        assert.equal(afterEsc, 'list');
-      }
+      // Rail chrome is not mounted until PR 2: compiled stage HTML boots stepper on main.
 
       if (row.width === 320 && row.height === 640) {
         await openNode('gateway');
