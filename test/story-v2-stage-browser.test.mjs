@@ -1,0 +1,363 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { compileV2StageWalkthrough, V2_STAGE_STEPS } from './helpers/interactive-story.mjs';
+import {
+  createStoryBrowserSession,
+  resolveStoryChrome,
+  skipStoryChrome,
+} from './helpers/interactive-story-browser.mjs';
+import { createScratchDirectory } from './helpers/scratch-directory.mjs';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const chrome = resolveStoryChrome();
+const VIEWPORTS = [
+  { name: 'desktop-wide', width: 1920, height: 1080 },
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'tablet', width: 768, height: 1024 },
+  { name: 'phone', width: 390, height: 844 },
+];
+
+function gitHeadRevision(cwd) {
+  const result = spawnSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const revision = result.stdout.trim();
+  assert.match(revision, /^[a-f0-9]{40}$/i);
+  return revision;
+}
+
+const GEOMETRY_SCRIPT = `(() => {
+  const box = (el) => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+  };
+  const visibleBox = (el) => {
+    if (!el || el.hidden) return null;
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return null;
+    const r = box(el);
+    return r && r.width > 1 && r.height > 1 ? r : null;
+  };
+  const overlapArea = (a, b) => {
+    if (!a || !b) return 0;
+    const x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+    const y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    return x * y;
+  };
+  const state = ArchifyStory.state();
+  const card = visibleBox(document.querySelector('[data-story-card]'));
+  const panel = visibleBox(document.querySelector('[data-story-panel]'));
+  const callout = visibleBox(document.querySelector('[data-story-callout]'));
+  const bar = visibleBox(document.querySelector('[data-story-stepper]'));
+  const header = visibleBox(document.querySelector('.toolbar'));
+  const title = document.querySelector('[data-story-caption-title]');
+  const body = document.querySelector('[data-story-card-body]');
+  const diffBody = document.querySelector('.story-diff-code-body');
+  const counter = document.querySelector('[data-story-counter]');
+  const prev = document.querySelector('[data-story-action="prev"]');
+  const next = document.querySelector('[data-story-action="next"]');
+  const activePill = document.querySelector('[data-story-active-step] .story-step-segment-n');
+  const nodes = (state.highlighted || []).map((id) => {
+    const el = document.querySelector('.diagram-container > svg [data-node-id="' + id + '"]');
+    const shape = el && (el.querySelector('[data-animate="node"], rect, ellipse, circle') || el);
+    return { id, box: visibleBox(shape) };
+  });
+  const collisions = [];
+  const named = [
+    ['card', card],
+    ['panel', panel],
+    ['callout', callout],
+    ['bar', bar],
+    ['header', header],
+  ];
+  for (const [leftName, left] of named) {
+    for (const [rightName, right] of named) {
+      if (leftName >= rightName) continue;
+      const area = overlapArea(left, right);
+      if (area >= 1) collisions.push({ pair: leftName + '/' + rightName, area });
+    }
+  }
+  for (const node of nodes) {
+    for (const [name, chromeBox] of [['card', card], ['panel', panel], ['callout', callout], ['bar', bar], ['header', header]]) {
+      if (name === 'callout' && window.innerWidth < 720) continue;
+      const area = overlapArea(node.box, chromeBox);
+      if (area < 1) continue;
+      if (window.innerWidth < 720 && node.box && chromeBox && (name === 'card' || name === 'panel' || name === 'callout')) {
+        const overlapH = Math.max(0, Math.min(node.box.bottom, chromeBox.bottom) - Math.max(node.box.top, chromeBox.top));
+        if (node.box.top < chromeBox.top && overlapH < node.box.height / 2) continue;
+      }
+      collisions.push({ pair: 'node:' + node.id + '/' + name, area, node: node.box, chrome: chromeBox });
+    }
+  }
+  const titleStyle = title ? getComputedStyle(title) : null;
+  const bodyStyle = body ? getComputedStyle(body) : null;
+  const diffStyle = diffBody ? getComputedStyle(diffBody) : null;
+  const calloutEl = document.querySelector('[data-story-callout]');
+  const calloutStyle = calloutEl && !calloutEl.hidden ? getComputedStyle(calloutEl) : null;
+  const inViewport = (el) => {
+    const r = visibleBox(el);
+    if (!r) return false;
+    return r.left >= -1 && r.top >= -1 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1;
+  };
+  return {
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    sheetMode: document.documentElement.hasAttribute('data-story-sheet-mode'),
+    step: state.step,
+    stepId: state.stepId,
+    highlighted: state.highlighted,
+    camera: state.camera,
+    cameraSettled: state.cameraSettled,
+    overlays: state.overlays,
+    collisions,
+    titleSize: titleStyle ? parseFloat(titleStyle.fontSize) : null,
+    bodySize: bodyStyle ? parseFloat(bodyStyle.fontSize) : null,
+    panelType: panel ? document.querySelector('[data-story-panel]').getAttribute('data-story-panel-type') : null,
+    panelHidden: document.querySelector('[data-story-panel]')?.hidden ?? true,
+    calloutHidden: document.querySelector('[data-story-callout]')?.hidden ?? true,
+    calloutPointerEvents: calloutStyle ? calloutStyle.pointerEvents : null,
+    calloutText: {
+      heading: document.querySelector('.story-callout-heading')?.textContent || '',
+      summary: document.querySelector('.story-callout-summary')?.textContent || '',
+      route: document.querySelector('.story-callout-route')?.textContent || '',
+      chips: [...document.querySelectorAll('.story-callout-chips span')].map((el) => el.textContent),
+    },
+    diffOverflowX: diffStyle ? diffStyle.overflowX : null,
+    diffScrolls: diffBody ? diffBody.scrollWidth > diffBody.clientWidth + 1 : false,
+    counterWhiteSpace: counter ? getComputedStyle(counter).whiteSpace : null,
+    counterText: counter?.textContent || '',
+    prevInViewport: inViewport(prev),
+    nextInViewport: inViewport(next),
+    prevText: prev?.textContent || '',
+    nextText: next?.textContent || '',
+    activePill: activePill?.textContent || '',
+    pulsePresent: Boolean(document.querySelector('.story-pulse-overlay')),
+    nodeCount: nodes.filter((node) => node.box).length,
+  };
+})()`;
+
+test('v2 stage visual contract covers typography, geometry, camera, and overlays', {
+  skip: skipStoryChrome(chrome),
+}, async (t) => {
+  const dir = createScratchDirectory(path.join(os.tmpdir(), 'archify-story-v2-stage-browser-'));
+  const compiled = compileV2StageWalkthrough(dir, {
+    revision: gitHeadRevision(repoRoot),
+    repoRoot,
+  });
+  assert.equal(compiled.document.layout, 'stage');
+  assert.equal(compiled.warnings.filter((warning) => warning.code === 'MISSING_EXPLANATION').length, 0);
+  for (const [name, meta] of Object.entries(V2_STAGE_STEPS)) {
+    assert.equal(compiled.document.steps[meta.index].id, meta.id, name);
+  }
+  const file = compiled.file;
+  const session = await createStoryBrowserSession(chrome);
+  t.after(() => session.browser.close());
+  const { run, clickDom, load, key, wait } = session;
+
+  async function settle(description) {
+    await wait('ArchifyStory.state().cameraSettled === true', description);
+  }
+
+  async function goTo(index, description) {
+    const current = await run('ArchifyStory.state().step');
+    if (current !== index) {
+      const moved = await run(`ArchifyStory.goTo(${index})`);
+      assert.equal(moved, true, description);
+      await wait(`ArchifyStory.state().step === ${index}`, description);
+    }
+    await settle(`${description} camera`);
+  }
+
+  async function geometry() {
+    return run(GEOMETRY_SCRIPT);
+  }
+
+  await t.test('typography floor at 1920×1080 and 1440×900', async () => {
+    await load(file, { width: 1920, height: 1080 });
+    await settle('boot 1920');
+    const wide = await geometry();
+    assert.equal(wide.titleSize, 28);
+    assert.equal(wide.bodySize, 20);
+    assert.deepEqual(await run('storyTestErrors'), []);
+
+    await load(file, { width: 1440, height: 900 });
+    await settle('boot 1440');
+    const desktop = await geometry();
+    assert.ok(desktop.titleSize >= 22, `title font-size ${desktop.titleSize}`);
+    assert.ok(desktop.bodySize >= 17, `body font-size ${desktop.bodySize}`);
+    assert.deepEqual(await run('storyTestErrors'), []);
+  });
+
+  for (const viewport of VIEWPORTS) {
+    await t.test(`zero-overlap and safe-zone geometry at ${viewport.width}×${viewport.height}`, async () => {
+      await load(file, { width: viewport.width, height: viewport.height });
+      await settle(`boot ${viewport.name}`);
+      const phone = viewport.width < 720;
+
+      for (const meta of Object.values(V2_STAGE_STEPS)) {
+        await goTo(meta.index, `${viewport.name} step ${meta.id}`);
+        const shot = await geometry();
+        assert.equal(shot.step, meta.index, meta.id);
+        assert.equal(shot.collisions.length, 0, `${viewport.name} ${meta.id} overlap ${JSON.stringify(shot.collisions)}`);
+        assert.equal(shot.counterWhiteSpace, 'nowrap');
+        assert.match(shot.counterText, /^\d{2} \/ \d{2}$/);
+        assert.equal(shot.activePill, String(meta.index + 1).padStart(2, '0'));
+        if (phone) {
+          assert.equal(shot.prevInViewport, true, `${viewport.name} Prev stays in-viewport`);
+          assert.equal(shot.nextInViewport, true, `${viewport.name} Next stays in-viewport`);
+          assert.equal(shot.prevText, '← Prev');
+          assert.equal(shot.nextText, 'Next →');
+        }
+        if (meta.id === V2_STAGE_STEPS.codeDiff.id) {
+          assert.equal(shot.panelType, 'code-diff');
+          assert.equal(shot.diffOverflowX, 'auto');
+          assert.equal(shot.diffScrolls, true, 'code-diff long line must scroll instead of clipping');
+        }
+        if (meta.id === V2_STAGE_STEPS.precedence.id) {
+          assert.equal(shot.panelType, 'precedence');
+        }
+        if (meta.id === V2_STAGE_STEPS.data.id) {
+          assert.equal(shot.panelType, 'data');
+        }
+        if (meta.id === V2_STAGE_STEPS.callout.id) {
+          assert.equal(shot.calloutHidden, false);
+          assert.equal(shot.calloutText.heading, 'Embed contract');
+          assert.match(shot.calloutText.summary, /StoryDocument/);
+          assert.equal(shot.calloutText.route, 'embeds story payload');
+          assert.deepEqual(shot.calloutText.chips, ['stage', 'json']);
+          if (phone) {
+            assert.equal(shot.sheetMode, true);
+          } else {
+            assert.equal(shot.calloutPointerEvents, 'none');
+          }
+        }
+        if (meta.id === V2_STAGE_STEPS.overview.id) {
+          assert.equal(shot.panelHidden, true);
+          assert.equal(shot.calloutHidden, true);
+          assert.equal(shot.nodeCount, 5);
+        }
+      }
+      assert.deepEqual(await run('storyTestErrors'), []);
+    });
+  }
+
+  await t.test('camera, overview, overlays, and pulses follow Live/Still without errors', async () => {
+    await load(file, { width: 1440, height: 900, reducedMotion: false });
+    await settle('boot live camera');
+    await run('Archify.motionGovernor.setMode("live", { persist: false })');
+    await wait(`document.documentElement.getAttribute('data-motion') === 'live'`, 'Motion Live');
+
+    const bootCam = await run('ArchifyStory.state().camera');
+    const stepped = await run(`(() => {
+      const advanced = ArchifyStory.next();
+      const current = ArchifyStory.state();
+      return { advanced, step: current.step, cameraSettled: current.cameraSettled };
+    })()`);
+    assert.equal(stepped.advanced, true);
+    assert.equal(stepped.step, V2_STAGE_STEPS.codeDiff.index);
+    assert.equal(stepped.cameraSettled, false);
+    await settle('focus camera after Next');
+    const focusCam = await run('ArchifyStory.state().camera');
+    assert.notEqual(focusCam.scale, bootCam.scale);
+
+    await clickDom('[data-story-action="prev"]');
+    await wait(`ArchifyStory.state().step === ${V2_STAGE_STEPS.auto.index}`, 'Prev button');
+    await settle('camera after Prev');
+
+    await clickDom(`[data-story-step-index="${V2_STAGE_STEPS.overview.index}"]`);
+    await wait(`ArchifyStory.state().step === ${V2_STAGE_STEPS.overview.index}`, 'overview pill');
+    await settle('overview camera');
+    const overview = await geometry();
+    assert.equal(overview.overlays.panel, null);
+    assert.equal(overview.overlays.floatingCallout, null);
+    assert.equal(overview.nodeCount, 5);
+    assert.ok(overview.camera.scale < focusCam.scale, `overview scale ${overview.camera.scale} should fit more than focus ${focusCam.scale}`);
+
+    await run(`(() => {
+      const svg = document.querySelector('.diagram-container svg');
+      svg.setAttribute('tabindex', '0');
+      svg.focus({ preventScroll: true });
+    })()`);
+    await key('Home');
+    await wait(`ArchifyStory.state().step === 0`, 'Home from diagram');
+    await settle('camera after Home');
+    await key('ArrowRight');
+    await wait(`ArchifyStory.state().step === 1`, 'ArrowRight from diagram');
+    await settle('camera after ArrowRight');
+
+    async function overlayShot() {
+      return run(`(() => {
+        const panel = document.querySelector('[data-story-panel]');
+        const callout = document.querySelector('[data-story-callout]');
+        const overlay = document.querySelector('.story-pulse-overlay');
+        const motion = document.documentElement.getAttribute('data-motion');
+        const label = document.getElementById('motion-label')?.textContent || '';
+        const style = overlay ? getComputedStyle(overlay) : null;
+        const visible = Boolean(overlay && style.display !== 'none' && style.visibility !== 'hidden' && overlay.childElementCount > 0);
+        return {
+          panelType: panel && !panel.hidden ? panel.getAttribute('data-story-panel-type') : null,
+          callout: Boolean(callout && !callout.hidden),
+          pulse: { present: Boolean(overlay), visible, children: overlay ? overlay.childElementCount : 0, motion, label },
+        };
+      })()`);
+    }
+
+    const overlayCases = [
+      { index: V2_STAGE_STEPS.codeDiff.index, panel: 'code-diff', callout: false, pulse: true },
+      { index: V2_STAGE_STEPS.precedence.index, panel: 'precedence', callout: false, pulse: true },
+      { index: V2_STAGE_STEPS.data.index, panel: 'data', callout: false, pulse: true },
+      { index: V2_STAGE_STEPS.callout.index, panel: null, callout: true, pulse: true },
+      { index: V2_STAGE_STEPS.overview.index, panel: null, callout: false, pulse: false },
+    ];
+    let previous = null;
+    for (const row of overlayCases) {
+      await goTo(row.index, `overlay step ${row.index}`);
+      if (row.pulse) {
+        await wait(`document.documentElement.getAttribute('data-motion') === 'live' && (() => {
+          const overlay = document.querySelector('.story-pulse-overlay');
+          if (!overlay) return false;
+          const style = getComputedStyle(overlay);
+          return style.display !== 'none' && overlay.childElementCount > 0;
+        })()`, `pulse mounts on step ${row.index}`);
+      } else {
+        await wait(`!document.querySelector('.story-pulse-overlay')`, `pulse unmounts on step ${row.index}`);
+      }
+      const shot = await overlayShot();
+      assert.equal(shot.panelType, row.panel, `panel on step ${row.index}`);
+      assert.equal(shot.callout, row.callout, `callout on step ${row.index}`);
+      assert.equal(shot.pulse.visible, row.pulse, `pulse visibility on step ${row.index}: ${JSON.stringify(shot.pulse)}`);
+      if (previous && previous.panel && previous.panel !== row.panel) {
+        assert.notEqual(shot.panelType, previous.panel, `previous panel ${previous.panel} must unmount`);
+      }
+      if (previous && previous.callout && !row.callout) {
+        assert.equal(shot.callout, false, 'previous callout must unmount');
+      }
+      previous = row;
+    }
+
+    await goTo(V2_STAGE_STEPS.callout.index, 'return to pulsed callout');
+    await wait(`Boolean(document.querySelector('.story-pulse-overlay'))`, 'pulse present before Still');
+    await clickDom('#btn-motion');
+    await wait(`document.documentElement.getAttribute('data-motion') === 'still'`, 'Motion Still');
+    const still = await overlayShot();
+    assert.equal(still.pulse.motion, 'still');
+    assert.equal(still.pulse.label, 'Still');
+    assert.equal(still.pulse.visible, false);
+    await clickDom('#btn-motion');
+    await wait(`document.documentElement.getAttribute('data-motion') === 'live' && (() => {
+      const overlay = document.querySelector('.story-pulse-overlay');
+      if (!overlay) return false;
+      const style = getComputedStyle(overlay);
+      return style.display !== 'none' && overlay.childElementCount > 0;
+    })()`, 'Motion Live restores pulses');
+    const live = await overlayShot();
+    assert.equal(live.pulse.motion, 'live');
+    assert.equal(live.pulse.label, 'Live');
+    assert.equal(live.pulse.visible, true);
+    assert.deepEqual(await run('storyTestErrors'), []);
+  });
+});

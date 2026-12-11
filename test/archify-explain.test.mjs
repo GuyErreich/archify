@@ -31,11 +31,25 @@ const fixtureCases = [
     name: 'conceptual-walkthrough',
     file: 'conceptual-walkthrough.json',
     cited: false,
+    minSteps: 4,
+    maxSteps: 5,
+    v2: false,
   },
   {
     name: 'codebase-walkthrough',
     file: 'codebase-walkthrough.json',
     cited: true,
+    minSteps: 4,
+    maxSteps: 5,
+    v2: false,
+  },
+  {
+    name: 'v2-stage-walkthrough',
+    file: 'v2-stage-walkthrough.json',
+    cited: true,
+    minSteps: 6,
+    maxSteps: 7,
+    v2: true,
   },
 ];
 
@@ -250,6 +264,13 @@ test('core skill staging enumerates only archify/ and never packages archify-exp
   const paths = listed.stdout.split('\0').filter(Boolean);
   assert.ok(paths.some((name) => name.startsWith('archify/')));
   assert.equal(paths.some((name) => name.startsWith('archify-explain/')), false);
+
+  const zipPath = path.join(repoRoot, 'archify.zip');
+  const archive = process.platform === 'win32'
+    ? spawnSync('tar', ['-tf', path.basename(zipPath)], { cwd: path.dirname(zipPath), encoding: 'utf8' })
+    : spawnSync('unzip', ['-l', zipPath], { encoding: 'utf8' });
+  assert.equal(archive.status, 0, archive.error?.message || archive.stderr);
+  assert.doesNotMatch(String(archive.stdout || '').replaceAll('\\', '/'), /archify-explain/);
 });
 
 const compileCases = fixtureCases.flatMap((fixture) => layouts.map((layout) => ({ ...fixture, layout })));
@@ -278,10 +299,36 @@ for (const row of compileCases) {
     for (const edge of diagram.connections) {
       assert.ok(verbLabel(edge.label), `edge ${edge.id} needs a verb-bearing label`);
     }
-    assert.ok(spec.steps.length >= 4 && spec.steps.length <= 5);
-    for (const step of spec.steps.slice(1)) {
+    assert.ok(
+      spec.steps.length >= row.minSteps && spec.steps.length <= row.maxSteps,
+      `${row.name} expected ${row.minSteps}-${row.maxSteps} steps, got ${spec.steps.length}`,
+    );
+    for (const step of spec.steps.slice(1, row.v2 ? -1 : undefined)) {
       assert.ok(step.trace?.edges?.length, `${step.id} must trace a connection`);
       assert.ok(step.storyNotes && Object.keys(step.storyNotes).length > 0, `${step.id} needs storyNotes`);
+    }
+    if (row.v2) {
+      assert.equal(spec.layout, 'stage');
+      const modes = new Set(spec.steps.map((step) => step.camera?.mode).filter(Boolean));
+      assert.ok(modes.has('auto') && modes.has('focus') && modes.has('overview'), 'v2 fixture needs every camera mode');
+      assert.ok(spec.steps.some((step) => step.camera?.targets?.length && step.camera?.zoom && step.camera?.durationMs));
+      const anchors = new Set(spec.steps.map((step) => step.card?.anchor).filter(Boolean));
+      assert.ok(anchors.has('top-right') && anchors.has('bottom-left') && anchors.has('auto'));
+      const panelTypes = new Set(spec.steps.map((step) => step.panel?.type).filter(Boolean));
+      assert.deepEqual([...panelTypes].sort(), ['code-diff', 'data', 'precedence']);
+      const diff = spec.steps.find((step) => step.panel?.type === 'code-diff');
+      assert.ok(diff.panel.lines.some((line) => line.kind === 'ctx'));
+      assert.ok(diff.panel.lines.some((line) => line.kind === 'add'));
+      assert.ok(diff.panel.lines.some((line) => line.kind === 'del'));
+      const callout = spec.steps.find((step) => step.floatingCallout);
+      assert.equal(callout.floatingCallout.side, 'auto');
+      assert.ok(callout.floatingCallout.heading && callout.floatingCallout.summary);
+      assert.ok(callout.floatingCallout.routeLabel && callout.floatingCallout.chips?.length);
+      assert.ok(spec.steps.some((step) => step.trace?.pulse === true));
+      const overview = spec.steps.at(-1);
+      assert.equal(overview.camera?.mode, 'overview');
+      assert.equal(overview.panel, undefined);
+      assert.equal(overview.floatingCallout, undefined);
     }
 
     const { document, warnings } = compileInteractiveStory(spec, { layout: row.layout });

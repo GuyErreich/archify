@@ -570,11 +570,15 @@ test('compileInteractiveStory clamps camera.zoom to [0.6, 2.2] and warns', () =>
   assert.equal(low.warnings.some((warning) => warning.code === 'CAMERA_ZOOM_CLAMPED'), true);
 });
 
-test('compileInteractiveStory preserves card.anchor', () => {
-  const { document } = compileInteractiveStory(v2Spec({ card: { anchor: 'top-left' } }));
-  assert.deepEqual(document.steps[0].card, { anchor: 'top-left' });
-  assert.equal(validateStoryDocument(document), true, JSON.stringify(validateStoryDocument.errors));
-});
+const cardAnchors = ['top-right', 'bottom-left', 'auto', 'top-left', 'bottom-right'];
+
+for (const anchor of cardAnchors) {
+  test(`compileInteractiveStory preserves card.anchor ${anchor}`, () => {
+    const { document } = compileInteractiveStory(v2Spec({ card: { anchor } }));
+    assert.deepEqual(document.steps[0].card, { anchor });
+    assert.equal(validateStoryDocument(document), true, JSON.stringify(validateStoryDocument.errors));
+  });
+}
 
 test('compileInteractiveStory defaults trace.pulse to true when edges are present', () => {
   const implicit = compileInteractiveStory(v2Spec({ trace: { edges: ['c_req'] } }));
@@ -677,6 +681,114 @@ const compileV2Rejections = [
 for (const row of compileV2Rejections) {
   test(`compileInteractiveStory rejects ${row.name}`, () => {
     assert.throws(() => compileInteractiveStory(v2Spec(row.fields)), row.pattern);
+  });
+}
+
+const xssProbe = '</script><img src=x onerror=alert(1)><!--';
+
+const xssSurfaces = [
+  {
+    name: 'code-diff lines',
+    fields: {
+      panel: {
+        type: 'code-diff',
+        title: xssProbe,
+        file: 'src/dispatch.ts',
+        badge: xssProbe.slice(0, 24),
+        lines: [
+          { num: 10, kind: 'ctx', text: xssProbe },
+          { num: 11, kind: 'add', text: xssProbe },
+          { num: 12, kind: 'del', text: xssProbe },
+        ],
+      },
+    },
+    inspect(document) {
+      const panel = document.steps[0].panel;
+      assert.equal(panel.title, xssProbe);
+      assert.deepEqual(panel.lines.map((line) => line.text), [xssProbe, xssProbe, xssProbe]);
+    },
+  },
+  {
+    name: 'precedence labels and tags',
+    fields: {
+      panel: {
+        type: 'precedence',
+        title: xssProbe,
+        subtitle: xssProbe,
+        items: [
+          { rank: 1, label: xssProbe, detail: xssProbe, badge: 'win', tone: 'accent' },
+          { rank: 2, label: xssProbe, badge: xssProbe.slice(0, 24) },
+        ],
+      },
+    },
+    inspect(document) {
+      const panel = document.steps[0].panel;
+      assert.equal(panel.title, xssProbe);
+      assert.equal(panel.items[0].label, xssProbe);
+      assert.equal(panel.items[0].detail, xssProbe);
+      assert.equal(panel.items[1].badge, xssProbe.slice(0, 24));
+    },
+  },
+  {
+    name: 'data rows',
+    fields: {
+      panel: {
+        type: 'data',
+        title: xssProbe,
+        subtitle: xssProbe,
+        rows: [
+          { key: xssProbe.slice(0, 80), value: xssProbe.slice(0, 160), badge: xssProbe.slice(0, 24), tone: 'accent' },
+          { key: 'path', value: xssProbe.slice(0, 160) },
+        ],
+      },
+    },
+    inspect(document) {
+      const panel = document.steps[0].panel;
+      assert.equal(panel.rows[0].key, xssProbe.slice(0, 80));
+      assert.equal(panel.rows[0].value, xssProbe.slice(0, 160));
+      assert.equal(panel.rows[1].value, xssProbe.slice(0, 160));
+    },
+  },
+  {
+    name: 'floatingCallout heading, summary, and chips',
+    fields: {
+      floatingCallout: {
+        targetType: 'node',
+        targetId: 'gateway',
+        heading: xssProbe.slice(0, 80),
+        summary: xssProbe,
+        routeLabel: xssProbe.slice(0, 80),
+        chips: [xssProbe.slice(0, 32), 'safe'],
+        side: 'auto',
+      },
+    },
+    inspect(document) {
+      const callout = document.steps[0].floatingCallout;
+      assert.equal(callout.heading, xssProbe.slice(0, 80));
+      assert.equal(callout.summary, xssProbe);
+      assert.equal(callout.routeLabel, xssProbe.slice(0, 80));
+      assert.deepEqual(callout.chips, [xssProbe.slice(0, 32), 'safe']);
+    },
+  },
+];
+
+for (const row of xssSurfaces) {
+  test(`buildInteractiveStoryHtml sanitizes XSS on ${row.name}`, () => {
+    const { document } = compileInteractiveStory(v2Spec(row.fields));
+    row.inspect(document);
+    assert.equal(validateStoryDocument(document), true, JSON.stringify(validateStoryDocument.errors));
+    const html = buildInteractiveStoryHtml(
+      '<!DOCTYPE html><html lang="en" data-theme="dark"><body><p>native</p></body></html>',
+      document,
+    );
+    const payload = /<script type="application\/json" id="archify-story-data">([\s\S]*?)<\/script>/.exec(html)[1];
+    assert.doesNotMatch(payload, /<\/script>/i);
+    assert.doesNotMatch(payload, /<!--/);
+    assert.equal(payload.includes('<'), false);
+    assert.ok(payload.includes('\\u003c'));
+    const parsed = JSON.parse(payload);
+    row.inspect(parsed);
+    assert.equal(html.split('<script').length - 1, 1);
   });
 }
 

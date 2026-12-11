@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -195,14 +196,27 @@ test('companion explain skill keeps the core prerequisite, v2 stage workflow, gr
   assert.match(explainSkill, /4\.\s+\*\*Set per-step camera focus & card anchor\*\*/);
   assert.match(explainSkill, /5\.\s+\*\*Attach at most one secondary overlay\*\*/);
   assert.match(explainSkill, /6\.\s+\*\*Compile & pass the v2 gate\*\*/);
-  for (const field of ['floatingCallout', 'panel', 'camera', 'card', 'trace.pulse', 'body']) {
+  for (const field of ['floatingCallout', 'panel', 'camera', 'card.anchor', 'trace.pulse', 'body']) {
     assert.match(explainDocumentation, new RegExp(field.replace('.', '\\.')), `missing v2 field ${field}`);
   }
+  for (const mode of ['auto', 'focus', 'overview']) {
+    assert.match(explainDocumentation, new RegExp(`mode[^\n]*${mode}|${mode}[^\n]*mode`), `missing camera mode ${mode}`);
+  }
+  for (const anchor of ['top-right', 'bottom-left', 'auto']) {
+    assert.match(explainDocumentation, new RegExp(anchor), `missing card.anchor ${anchor}`);
+  }
+  assert.match(explainDocumentation, /unified `'stage'` layout|sole unified layout/);
   assert.match(explainDocumentation, /Never put `explanation` on a step/);
   assert.match(explainDocumentation, /`panel` XOR `floatingCallout`|panel or `floatingCallout`, never both/);
   assert.match(explainSkill, /panel: code-diff/);
   assert.match(explainSkill, /panel: precedence/);
   assert.match(explainSkill, /panel: data/);
+  const zipPath = path.join(repositoryRoot, 'archify.zip');
+  const zip = process.platform === 'win32'
+    ? spawnSync('tar', ['-tf', path.basename(zipPath)], { cwd: path.dirname(zipPath), encoding: 'utf8' })
+    : spawnSync('unzip', ['-l', zipPath], { encoding: 'utf8' });
+  assert.equal(zip.status, 0, zip.error?.message || zip.stderr);
+  assert.doesNotMatch(String(zip.stdout || '').replaceAll('\\', '/'), /archify-explain/);
   for (const subject of ['ideas', 'concepts', 'mental models', 'logic', 'architecture', 'workflows', 'codebases']) {
     assert.match(explainDocumentation, new RegExp(subject, 'i'), `missing subject ${subject}`);
   }
