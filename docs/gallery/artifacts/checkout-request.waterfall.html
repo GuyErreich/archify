@@ -13675,6 +13675,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     Archify.storyLayouts.stage = (function () {
       var HEADER_INSET = 92;
       var STEP_BAR_INSET = 88;
+      var OVERLAY_GAP = 20;
+      var REGION_MIN = 80;
       var ZOOM_MIN = 0.6;
       var ZOOM_MAX = 2.2;
       var SHEET = 720;
@@ -13875,6 +13877,42 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return w > 0 && h > 0 ? w * h : 0;
       }
 
+      function makeRect(left, top, right, bottom) {
+        return {
+          left: left,
+          top: top,
+          right: right,
+          bottom: bottom,
+          width: right - left,
+          height: bottom - top
+        };
+      }
+
+      function growRect(box, gap) {
+        if (!box) return null;
+        return makeRect(box.left - gap, box.top - gap, box.right + gap, box.bottom + gap);
+      }
+
+      function visibleRect(node) {
+        if (!node || node.hidden) return null;
+        try {
+          if (getComputedStyle(node).display === 'none') return null;
+        } catch (_) { return null; }
+        var r = node.getBoundingClientRect();
+        if (r.width < 8 || r.height < 8) return null;
+        return makeRect(r.left, r.top, r.right, r.bottom);
+      }
+
+      function uniqueSorted(values) {
+        var copy = values.filter(function (value) { return Number.isFinite(value); });
+        copy.sort(function (a, b) { return a - b; });
+        var out = [];
+        copy.forEach(function (value) {
+          if (!out.length || value - out[out.length - 1] > 0.5) out.push(value);
+        });
+        return out;
+      }
+
       function cardSlot(anchor, size) {
         var vw = window.innerWidth;
         var vh = window.innerHeight;
@@ -14004,11 +14042,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           insets.bottom = sheetBottomInset();
           return insets;
         }
-        if (anchor === 'top-right') insets.right += card.width + 20;
-        if (anchor === 'top-left') insets.left += card.width + 20;
-        if (anchor === 'bottom-right') insets.right += card.width + 20;
-        if (anchor === 'bottom-left' && !panel) insets.left += card.width + 20;
-        if (panel) insets.left += panel.width + 20;
+        if (anchor === 'top-right') insets.right += card.width + OVERLAY_GAP;
+        if (anchor === 'top-left') insets.left += card.width + OVERLAY_GAP;
+        if (anchor === 'bottom-right') insets.right += card.width + OVERLAY_GAP;
+        if (anchor === 'bottom-left' && !panel) insets.left += card.width + OVERLAY_GAP;
+        if (panel) insets.left += panel.width + OVERLAY_GAP;
         if (hasCallout) {
           var callout = calloutSize();
           insets.top = Math.max(insets.top, HEADER_INSET + 16);
@@ -14017,7 +14055,116 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return insets;
       }
 
-      function poseForBox(box, insets, zoom) {
+      function toolbarSlot() {
+        var live = visibleRect(document.querySelector('.toolbar'));
+        if (live) return live;
+        return makeRect(window.innerWidth - 280, 12, window.innerWidth - 12, HEADER_INSET);
+      }
+
+      function cardRectFor(anchor) {
+        var live = visibleRect(cardEl);
+        if (live && anchor === currentAnchor) return live;
+        return cardSlot(anchor, measuredCard());
+      }
+
+      function panelRectFor() {
+        var live = visibleRect(panelEl);
+        if (live) return live;
+        var size = measuredPanel();
+        return size ? panelSlot(size) : null;
+      }
+
+      function safeViewport(hasCallout) {
+        var bar = barSlot();
+        var top = 16;
+        var bottom = Math.min(window.innerHeight - STEP_BAR_INSET, bar.top - 12);
+        if (hasCallout) {
+          var callout = calloutSize();
+          top = Math.max(top, 24);
+          bottom = Math.min(bottom, window.innerHeight - STEP_BAR_INSET - Math.round(callout.height * 0.45));
+        }
+        if (bottom - top < REGION_MIN) {
+          top = 16;
+          bottom = window.innerHeight - STEP_BAR_INSET;
+        }
+        return makeRect(16, top, window.innerWidth - 16, bottom);
+      }
+
+      function chromeRects(anchor, hasPanel) {
+        var rects = [
+          growRect(cardRectFor(anchor), OVERLAY_GAP),
+          growRect(toolbarSlot(), 12),
+          growRect(barSlot(), 12)
+        ];
+        if (hasPanel) {
+          var panel = panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H });
+          if (panel) rects.push(growRect(panel, OVERLAY_GAP));
+        }
+        return rects.filter(Boolean);
+      }
+
+      function regionClear(region, obstacles) {
+        if (!region || region.width < REGION_MIN || region.height < REGION_MIN) return false;
+        var i;
+        for (i = 0; i < obstacles.length; i += 1) {
+          if (obstacles[i] && overlapArea(region, obstacles[i]) > 1) return false;
+        }
+        return true;
+      }
+
+      function pushRegion(list, left, top, right, bottom, safe, obstacles) {
+        var region = makeRect(
+          Math.max(left, safe.left),
+          Math.max(top, safe.top),
+          Math.min(right, safe.right),
+          Math.min(bottom, safe.bottom)
+        );
+        if (regionClear(region, obstacles)) list.push(region);
+      }
+
+      function candidateRegions(anchor, hasPanel, hasCallout) {
+        var safe = safeViewport(hasCallout);
+        var card = growRect(cardRectFor(anchor), OVERLAY_GAP);
+        var panel = null;
+        if (hasPanel) {
+          panel = growRect(panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H }), OVERLAY_GAP);
+        }
+        var toolbar = growRect(toolbarSlot(), 12);
+        var obstacles = [card, panel, toolbar].filter(Boolean);
+        var regions = [];
+        pushRegion(regions, safe.left, safe.top, safe.right, safe.bottom, safe, obstacles);
+        var xs = uniqueSorted([safe.left, safe.right].concat(obstacles.map(function (box) { return box.left; }), obstacles.map(function (box) { return box.right; })));
+        var ys = uniqueSorted([safe.top, safe.bottom].concat(obstacles.map(function (box) { return box.top; }), obstacles.map(function (box) { return box.bottom; })));
+        xs = xs.filter(function (value) { return value >= safe.left && value <= safe.right; });
+        ys = ys.filter(function (value) { return value >= safe.top && value <= safe.bottom; });
+        var i;
+        var j;
+        var k;
+        var l;
+        for (i = 0; i < xs.length; i += 1) {
+          for (j = i + 1; j < xs.length; j += 1) {
+            for (k = 0; k < ys.length; k += 1) {
+              for (l = k + 1; l < ys.length; l += 1) {
+                pushRegion(regions, xs[i], ys[k], xs[j], ys[l], safe, obstacles);
+              }
+            }
+          }
+        }
+        return regions.length ? regions : [safe];
+      }
+
+      function insetsFromRegion(region, padding) {
+        return {
+          left: region.left,
+          top: region.top,
+          right: window.innerWidth - region.right,
+          bottom: window.innerHeight - region.bottom,
+          padding: padding
+        };
+      }
+
+      function poseForBox(box, insets, zoom, options) {
+        options = options || {};
         var m = metrics();
         var vb = viewBox();
         var origin = containerRect();
@@ -14028,25 +14175,77 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var top = Math.max(0, insets.top - origin.top);
         var right = Math.min(m.width, (window.innerWidth - insets.right) - origin.left);
         var bottom = Math.min(m.height, (window.innerHeight - insets.bottom) - origin.top);
-        if (right - left < 160) {
-          left = 16;
-          right = m.width - 16;
-        }
-        if (bottom - top < 160) {
-          top = Math.max(16, bottom - 220);
+        if (options.expandTiny !== false) {
+          if (right - left < 160) {
+            left = 16;
+            right = m.width - 16;
+          }
           if (bottom - top < 160) {
-            bottom = Math.min(m.height - 16, top + 220);
+            top = Math.max(16, bottom - 220);
+            if (bottom - top < 160) {
+              bottom = Math.min(m.height - 16, top + 220);
+            }
           }
         }
-        var fit = Math.min((right - left) / (content.width + padding * 2), (bottom - top) / (content.height + padding * 2));
+        var availW = Math.max(1, right - left);
+        var availH = Math.max(1, bottom - top);
+        var fit = Math.min(availW / (content.width + padding * 2), availH / (content.height + padding * 2));
+        if (!Number.isFinite(fit) || fit <= 0) fit = ZOOM_MIN;
         var scale = zoom != null ? zoom : fit;
         scale = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, scale));
-        return {
-          x: (left + right) / 2 - (content.x + content.width / 2) * scale,
-          y: (top + bottom) / 2 - (content.y + content.height / 2) * scale,
-          scale: scale,
-          mode: 'semantic'
-        };
+        var cx = content.x + content.width / 2;
+        var cy = content.y + content.height / 2;
+        var x = (left + right) / 2 - cx * scale;
+        var y = (top + bottom) / 2 - cy * scale;
+        if (options.centerViewport) {
+          var desiredX = window.innerWidth / 2 - origin.left - cx * scale;
+          var desiredY = window.innerHeight / 2 - origin.top - cy * scale;
+          var minX = left + padding - content.x * scale;
+          var maxX = right - padding - (content.x + content.width) * scale;
+          var minY = top + padding - content.y * scale;
+          var maxY = bottom - padding - (content.y + content.height) * scale;
+          if (Number.isFinite(minX) && Number.isFinite(maxX) && minX <= maxX) x = Math.max(minX, Math.min(maxX, desiredX));
+          if (Number.isFinite(minY) && Number.isFinite(maxY) && minY <= maxY) y = Math.max(minY, Math.min(maxY, desiredY));
+        }
+        return { x: x, y: y, scale: scale, mode: 'semantic' };
+      }
+
+      function scoreFraming(pose, union, m, origin, vb) {
+        var projected = projectBox(union, pose, m, origin, vb);
+        var dx = projected.left + projected.width / 2 - window.innerWidth / 2;
+        var dy = projected.top + projected.height / 2 - window.innerHeight / 2;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (!Number.isFinite(dist)) dist = 0;
+        return pose.scale * 1000 - dist * 0.55;
+      }
+
+      function pickFraming(union, nodeBoxes, anchor, hasPanel, hasCallout, zoom, padding, m, origin, vb) {
+        var chrome = chromeRects(anchor, hasPanel);
+        var regions = candidateRegions(anchor, hasPanel, hasCallout);
+        var best = null;
+        var bestScore = -1e12;
+        regions.forEach(function (region) {
+          var pose = poseForBox(union, insetsFromRegion(region, padding), zoom, {
+            expandTiny: false,
+            centerViewport: true
+          });
+          pose.overscan = true;
+          if (overlayHit(pose, nodeBoxes, chrome, m, origin, vb) > 1) return;
+          var score = scoreFraming(pose, union, m, origin, vb);
+          if (score > bestScore) {
+            bestScore = score;
+            best = pose;
+          }
+        });
+        if (best) return best;
+        var insets = usableInsets(anchor, { hasPanel: hasPanel, hasCallout: hasCallout });
+        insets.padding = padding;
+        var fallback = poseForBox(union, insets, zoom);
+        fallback.overscan = true;
+        if (overlayHit(fallback, nodeBoxes, chrome, m, origin, vb) > 1) {
+          fallback = biasPose(fallback, chrome, nodeBoxes, m, origin, vb);
+        }
+        return fallback;
       }
 
       function overlayHit(pose, nodeBoxes, overlayRects, m, origin, vb) {
@@ -14121,27 +14320,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Number(step.camera.zoom)))
           : null;
         var padding = step && step.camera && step.camera.padding != null ? Number(step.camera.padding) : 36;
-        var firstInsets = usableInsets(preferredAnchor(step), insetOptions);
-        firstInsets.padding = padding;
-        var pose = poseForBox(union, firstInsets, zoom);
+        var preferred = preferredAnchor(step);
         var panelRect = hasPanel && !sheetMode()
-          ? panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H })
+          ? (panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H }))
           : null;
-        var choice = sheetMode()
-          ? { anchor: preferredAnchor(step), score: 0 }
-          : chooseAnchor(step, pose, target.boxes, panelRect, m, origin, vb);
-        var insets = usableInsets(choice.anchor, insetOptions);
-        insets.padding = padding;
-        pose = poseForBox(union, insets, zoom);
+        var pose;
+        var choice;
+        if (sheetMode()) {
+          var sheetInsets = usableInsets(preferred, insetOptions);
+          sheetInsets.padding = padding;
+          pose = poseForBox(union, sheetInsets, zoom);
+          choice = { anchor: preferred, score: 0 };
+        } else {
+          pose = pickFraming(union, target.boxes, preferred, hasPanel, hasCallout, zoom, padding, m, origin, vb);
+          choice = chooseAnchor(step, pose, target.boxes, panelRect, m, origin, vb);
+          if (choice.anchor !== preferred) {
+            pose = pickFraming(union, target.boxes, choice.anchor, hasPanel, hasCallout, zoom, padding, m, origin, vb);
+          }
+        }
         pose.overscan = true;
-        var overlayRects = [];
-        if (!sheetMode()) {
-          overlayRects.push(cardSlot(choice.anchor, measuredCard()));
-          if (panelRect) overlayRects.push(panelRect);
-        }
-        if (overlayHit(pose, target.boxes, overlayRects, m, origin, vb) > 1) {
-          pose = biasPose(pose, overlayRects, target.boxes, m, origin, vb);
-        }
         applyAnchor(choice.anchor);
         var duration = step && step.camera && step.camera.durationMs != null
           ? Number(step.camera.durationMs)
