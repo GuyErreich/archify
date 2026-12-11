@@ -18,6 +18,7 @@ against one of the schemas in this folder before any layout work happens.
 | `timeline.schema.json` | `diagram_type: "timeline"` | `events` (`lanes` optional) |
 | `waterfall.schema.json` | `diagram_type: "waterfall"` | `spans` (each with optional `parent`) |
 | `common.schema.json` | shared `$defs` only (no top-level document) | — |
+| `states.schema.json` | compiled ArchifyDirector payload (`archify director`), not a typed diagram IR | `states`, optional `transitions` |
 
 Every diagram schema requires `schema_version`, `diagram_type`, and
 `meta.title`. Timeline and Waterfall also require `meta.evidence`. Each mode's

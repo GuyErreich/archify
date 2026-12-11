@@ -24,6 +24,7 @@ export const viewerCssSources = [
   'css/15-motion.css',
   'css/16-explanation.css',
   'css/17-story-interactive.css',
+  'css/18-director.css',
 ];
 // A CSS marker occupies its own line. Its indent (zero for verbatim fonts)
 // applies to non-empty lines. Script markers preserve the surrounding shell.
@@ -49,6 +50,7 @@ const fragments = [
   ['/* ARCHIFY:STORY_LAYOUT_POPOVER */', 'story-layout-popover.js', undefined, { optional: true }],
   ['/* ARCHIFY:STORY_LAYOUT_RAIL */', 'story-layout-rail.js', undefined, { optional: true }],
   ['/* ARCHIFY:STORY_CONTROLLER */', 'story-controller.js', undefined, { optional: true }],
+  ['/* ARCHIFY:DIRECTOR */', 'director.js', undefined, { optional: true }],
   ['/* ARCHIFY:INTENT_TRACE */', 'intent-trace.js'],
   ['/* ARCHIFY:SEMANTIC_LENS */', 'semantic-lens.js'],
   ['/* ARCHIFY:ROUTE_PROBE */', 'route-probe.js'],

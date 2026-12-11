@@ -30,6 +30,10 @@
             if (layoutParam === 'deck') layoutParam = 'dock';
             if (layoutParam === 'stage' || layoutParam === 'split' || layoutParam === 'dock') view = layoutParam;
           }
+          var stateParam = params.get('state');
+          if (stateParam && /^[a-zA-Z][a-zA-Z0-9_-]*$/.test(stateParam)) {
+            document.documentElement.setAttribute('data-director-state', stateParam);
+          }
         } catch (_) {}
         if (!theme) {
           try { theme = localStorage.getItem('archify-theme'); } catch (_) {}
@@ -1402,6 +1406,8 @@
 /* ARCHIFY:STORY_LAYOUT_RAIL */
 
 /* ARCHIFY:STORY_CONTROLLER */
+
+/* ARCHIFY:DIRECTOR */
 
 /* ARCHIFY:INTENT_TRACE */
 

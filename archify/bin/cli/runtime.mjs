@@ -37,6 +37,10 @@ const COMMAND_USAGE = {
     'interactive <choreography.json|native.html brief.json> <out.html> [--layout stage|stepper|popover|rail] [--repo-root path] [--json]',
   ],
   render: '<type> <input.json> [output.html] [--quality standard|showcase] [--repo-root path]',
+  director: [
+    '<states.json> [output.html] [--mode diff|switch] [--quality standard|showcase] [--repo-root path]',
+    '[type] --before <file> --after <file> [output.html] [--mode diff|switch] [--quality standard|showcase] [--repo-root path]',
+  ],
   compare: 'architecture <base.json> <head.json> [output.html] [--receipt path] [--json] [--quality standard|showcase] [--repo-root path]',
   deliver: '<type> <input.json> [output.html] [--json] [--open] [--no-update-notice] [--quality standard|showcase] [--repo-root path]',
   patch: 'explainer <artifact.html> <panel-id> <replacement-file> <output.html> [--json] [--quality standard|showcase] [--repo-root path]',

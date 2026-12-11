@@ -29,6 +29,18 @@ unsupported URL templates make copying fail without accessing the clipboard.
 This seam changes copied addresses only, not query parsing, history, permissions,
 embedding isolation or authored geometry. It adds no network or storage surface.
 
+## Multi-state Director
+
+`archify director` compiles two or more native diagrams into one Viewer. The
+page mounts a top-left frosted switcher only when `#archify-states-data` is
+present; ordinary single-diagram artifacts stay unchanged. `?state=<id>`
+selects the opening state before paint. `D` cycles forward; `[` / `]` step
+backward and forward. `window.ArchifyDirector` exposes `goTo`, `next`, `prev`,
+`replay`, and `state()` (`settled` is true when no tween is in flight). Diff
+mode can show `+` / `~` / `−` badges; switch mode uses neutral option accents.
+Still and `prefers-reduced-motion: reduce` snap instantly. Export captures the
+currently visible state.
+
 ## Motion and presentation
 
 For a narrated walkthrough with camera framing, explanations, captions and
