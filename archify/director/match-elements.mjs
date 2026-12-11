@@ -238,7 +238,6 @@ export function resolveTransitionPreset(fromState, toState, match, authored = {}
   const key = `${fromState.id}>${toState.id}`;
   return authored.pairs?.get(key)
     || authored.states?.get(toState.id)
-    || authored.states?.get(fromState.id)
     || inferTransitionPreset(fromState, toState, match);
 }
 
