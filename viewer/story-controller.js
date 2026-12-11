@@ -5,7 +5,18 @@
        ============================================================ */
     window.ArchifyStory = {
       state: function () {
-        return { step: -1, stepCount: 0, visible: [], highlighted: [], selected: null, layout: null, panel: null };
+        return {
+          step: -1,
+          stepCount: 0,
+          visible: [],
+          highlighted: [],
+          selected: null,
+          layout: null,
+          panel: null,
+          camera: null,
+          overlays: null,
+          cameraSettled: true
+        };
       },
       goTo: function () { return false; },
       next: function () { return false; },
@@ -52,7 +63,8 @@
       var adapter = null;
       var badges = [];
       var writingHash = false;
-      var LAYOUTS = { stepper: true, popover: true, rail: true };
+      var LAYOUTS = { stage: true, stepper: true, popover: true, rail: true };
+      var LEGACY_LAYOUTS = { stepper: true, popover: true, rail: true };
 
       try { documentPayload = JSON.parse(dataNode.textContent || '{}'); } catch (_) { documentPayload = null; }
       if (!documentPayload || !Array.isArray(documentPayload.steps) || !documentPayload.steps.length) {
@@ -61,7 +73,10 @@
 
       layoutName = LAYOUTS[html.getAttribute('data-story-layout')]
         ? html.getAttribute('data-story-layout')
-        : (LAYOUTS[documentPayload.layout] ? documentPayload.layout : 'stepper');
+        : (LAYOUTS[documentPayload.layout] ? documentPayload.layout : 'stage');
+      if (LEGACY_LAYOUTS[layoutName] && !(Archify.storyLayouts && Archify.storyLayouts[layoutName])) {
+        layoutName = 'stage';
+      }
       steps = documentPayload.steps;
       elements = documentPayload.elements && typeof documentPayload.elements === 'object'
         ? documentPayload.elements
@@ -71,7 +86,10 @@
       html.setAttribute('data-story-active', 'true');
       disableGuidedViews();
 
-      adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName]) || (Archify.storyLayouts && Archify.storyLayouts.stepper) || null;
+      adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName])
+        || (Archify.storyLayouts && Archify.storyLayouts.stage)
+        || (Archify.storyLayouts && Archify.storyLayouts.stepper)
+        || null;
       if (adapter && typeof adapter.mount === 'function') adapter.mount(publicApi(), document);
 
       var boot = readHash(0);
@@ -252,6 +270,7 @@
         });
         markTrace(step);
         drawBadges(highlighted, stepIndex);
+        if (layoutName === 'stage') return;
         if (Archify.focusHandoff && typeof Archify.focusHandoff.beginHandoff === 'function' && !options.instant) {
           Archify.focusHandoff.beginHandoff(previous, visible.length ? visible : highlighted, {
             reason: 'story-step',
@@ -303,6 +322,7 @@
 
       function storyState() {
         var step = currentStep();
+        var extras = adapter && typeof adapter.inspect === 'function' ? adapter.inspect() : {};
         return {
           step: stepIndex,
           stepCount: steps.length,
@@ -310,7 +330,10 @@
           highlighted: highlightIds(step).filter(function (id) { return findNode(id); }),
           selected: openNodeId,
           layout: layoutName,
-          panel: face === 'details' ? 'passport' : (face === 'explanation' ? 'explanation' : null)
+          panel: face === 'details' ? 'passport' : (face === 'explanation' ? 'explanation' : null),
+          camera: extras.camera || null,
+          overlays: extras.overlays || null,
+          cameraSettled: extras.cameraSettled !== false
         };
       }
 
@@ -338,6 +361,10 @@
       function restoreStepView(options) {
         options = options || {};
         applyStep(currentStep(), { instant: options.instant !== false });
+        if (layoutName === 'stage' && adapter && typeof adapter.frame === 'function') {
+          adapter.frame(currentStep(), { instant: true });
+          return;
+        }
         if (Archify.focusHandoff && typeof Archify.focusHandoff.restoreView === 'function') {
           Archify.focusHandoff.restoreView({ reason: 'story-restore', instant: true });
         }
@@ -472,7 +499,7 @@
 
       function storyChromeTarget(target) {
         if (!target || typeof target.closest !== 'function') return false;
-        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card]'));
+        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card], [data-story-card], [data-story-panel], [data-story-callout], [data-story-stage]'));
       }
 
       function diagramTarget(target) {
@@ -545,7 +572,7 @@
           openNode(node.getAttribute('data-node-id'));
           return;
         }
-        if (openNodeId && event.target.closest && !event.target.closest('[data-story-chrome], [data-story-popover], [data-story-drawer], [data-story-sheet], .focus-chip')) {
+        if (openNodeId && event.target.closest && !event.target.closest('[data-story-chrome], [data-story-popover], [data-story-drawer], [data-story-sheet], [data-story-card], [data-story-panel], [data-story-callout], .focus-chip')) {
           if (container && container.contains(event.target)) closeInfo();
         }
       }

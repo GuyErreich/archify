@@ -73,7 +73,7 @@ export async function createStoryBrowserSession(chrome) {
     return result.result?.value;
   };
   const click = await createViewerClick({ send, run, timeout: 10000 });
-  async function load(file, { width = 1440, height = 900, hash = '', theme = 'dark' } = {}) {
+  async function load(file, { width = 1440, height = 900, hash = '', theme = 'dark', reducedMotion = true } = {}) {
     await send('Emulation.setDeviceMetricsOverride', {
       width,
       height,
@@ -81,7 +81,7 @@ export async function createStoryBrowserSession(chrome) {
       mobile: width < 720,
     });
     await send('Emulation.setEmulatedMedia', { features: [
-      { name: 'prefers-reduced-motion', value: 'reduce' },
+      { name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' },
       { name: 'prefers-color-scheme', value: theme },
     ] });
     const loaded = browser.cdp.waitFor('Page.loadEventFired', session);

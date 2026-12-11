@@ -244,6 +244,7 @@ export function browserChoreography({ layout = 'stepper' } = {}) {
         highlight: ['client'],
         visible: ['gateway', 'client', 'cache'],
         trace: { edges: ['c_req'] },
+        camera: { durationMs: 800 },
       },
       {
         id: 'revisit',

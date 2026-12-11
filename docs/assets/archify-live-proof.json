@@ -13,7 +13,7 @@
     {
       "id": "signal-flow",
       "artifact": "docs/gallery/artifacts/agent-tool-call.workflow.html",
-      "artifactSha256": "f2b9bf9ec0437e6d98f55d27d6954f21b4c92d7143bb8aa9a3375aeb77bd371e",
+      "artifactSha256": "1551d337c621c91946d294230ad9b65e44ec9704901d88432487495c8979a825",
       "hash": "#focus=planner&reach=downstream",
       "eyebrow": "WORKFLOW · SIGNAL FLOW",
       "title": "Agent Tool Call",
@@ -22,7 +22,7 @@
     {
       "id": "blueprint",
       "artifact": "docs/gallery/artifacts/production-deployment.architecture.html",
-      "artifactSha256": "d7742b743c57d91940c66c3e0a9790f1e8454aa80acd5ffa9accc5e5b4d00ea9",
+      "artifactSha256": "1d5c1d394356edd7cae29ae7434f79098f8a1f3ecc008f1c0d510b3b927d1dc0",
       "hash": "#lens=backend~database",
       "eyebrow": "ARCHITECTURE · BLUEPRINT",
       "title": "Production Deployment",
@@ -31,7 +31,7 @@
     {
       "id": "classic",
       "artifact": "docs/gallery/artifacts/cache-miss.sequence.html",
-      "artifactSha256": "9045f2907513e2a531f85b4aeba55e07072a9621df67fe3f8788f8b9049ce360",
+      "artifactSha256": "ec202b3458e6147b89bfda4fdf4b29b2cbfe9f1e14def5bbdaab0b5c8d03a538",
       "hash": "#route=web~db",
       "eyebrow": "SEQUENCE · CLASSIC",
       "title": "Cache Miss Request",

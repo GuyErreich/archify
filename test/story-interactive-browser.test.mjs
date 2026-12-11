@@ -74,8 +74,7 @@ test('interactive story stepper boots, steps, isolates keyboard, and keeps expla
   await t.test('initial boot and stepping update ArchifyStory state and chrome', async () => {
     await load(file, { width: 1440, height: 900 });
     const boot = await state();
-    // main Viewer does not know layout "stage" yet; it remaps unknown layouts to stepper.
-    assert.equal(boot.layout, 'stepper');
+    assert.equal(boot.layout, 'stage');
     assert.equal(boot.step, 0);
     assert.equal(boot.stepCount, 5);
     assert.equal(boot.selected, null);
@@ -299,5 +298,85 @@ test('interactive story stepper boots, steps, isolates keyboard, and keeps expla
     assert.equal(guided.hidden, true);
     assert.equal(guided.display, 'none');
     if (guided.present) assert.equal(guided.disabled, true);
+  });
+
+  await t.test('motion-enabled camera transitions and pulse overlay follow Live/Still', async () => {
+    assert.equal(documents.stage.steps[1].camera.durationMs, 800);
+    assert.deepEqual(documents.stage.steps[1].trace.edges, ['c_req']);
+
+    await load(file, { width: 1440, height: 900, reducedMotion: false });
+    const boot = await state();
+    assert.equal(boot.layout, 'stage');
+    await wait('ArchifyStory.state().cameraSettled === true', 'boot camera is settled');
+
+    await run('Archify.motionGovernor.setMode("live", { persist: false })');
+    await wait(`document.documentElement.getAttribute('data-motion') === 'live'`, 'Motion Live before the traced step');
+
+    const stepped = await run(`(() => {
+      const advanced = ArchifyStory.next();
+      const current = ArchifyStory.state();
+      return {
+        advanced,
+        step: current.step,
+        cameraSettled: current.cameraSettled,
+      };
+    })()`);
+    assert.equal(stepped.advanced, true);
+    assert.equal(stepped.step, 1);
+    assert.equal(stepped.cameraSettled, false, 'cameraSettled is false during a non-zero durationMs transition');
+    await wait('ArchifyStory.state().cameraSettled === true', 'camera transition completes');
+    assert.equal((await state()).cameraSettled, true);
+
+    async function pulseOverlay() {
+      return run(`(() => {
+        const overlay = document.querySelector('.story-pulse-overlay');
+        const motion = document.documentElement.getAttribute('data-motion');
+        const label = document.getElementById('motion-label')?.textContent || '';
+        if (!overlay) {
+          return { present: false, visible: false, children: 0, motion, label };
+        }
+        const style = getComputedStyle(overlay);
+        const visible = style.display !== 'none' && style.visibility !== 'hidden' && overlay.childElementCount > 0;
+        return {
+          present: true,
+          visible,
+          children: overlay.childElementCount,
+          display: style.display,
+          motion,
+          label,
+        };
+      })()`);
+    }
+
+    await wait(`document.documentElement.getAttribute('data-motion') === 'live' && (() => {
+      const overlay = document.querySelector('.story-pulse-overlay');
+      if (!overlay) return false;
+      const style = getComputedStyle(overlay);
+      return style.display !== 'none' && style.visibility !== 'hidden' && overlay.childElementCount > 0;
+    })()`, 'pulse overlay is active under Motion Live');
+    const livePulse = await pulseOverlay();
+    assert.equal(livePulse.motion, 'live');
+    assert.equal(livePulse.label, 'Live');
+    assert.equal(livePulse.visible, true, `expected a visible pulse overlay, got ${JSON.stringify(livePulse)}`);
+    assert.ok(livePulse.children > 0);
+
+    await clickDom('#btn-motion');
+    await wait(`document.documentElement.getAttribute('data-motion') === 'still'`, 'Motion Still hides pulses');
+    const stillPulse = await pulseOverlay();
+    assert.equal(stillPulse.motion, 'still');
+    assert.equal(stillPulse.label, 'Still');
+    assert.equal(stillPulse.visible, false, `Motion Still must hide or pause the pulse overlay, got ${JSON.stringify(stillPulse)}`);
+
+    await clickDom('#btn-motion');
+    await wait(`document.documentElement.getAttribute('data-motion') === 'live' && (() => {
+      const overlay = document.querySelector('.story-pulse-overlay');
+      if (!overlay) return false;
+      const style = getComputedStyle(overlay);
+      return style.display !== 'none' && style.visibility !== 'hidden' && overlay.childElementCount > 0;
+    })()`, 'Motion Live restores the pulse overlay');
+    const restored = await pulseOverlay();
+    assert.equal(restored.motion, 'live');
+    assert.equal(restored.label, 'Live');
+    assert.equal(restored.visible, true, `toggling back to Live must restore the pulse overlay, got ${JSON.stringify(restored)}`);
   });
 });

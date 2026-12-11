@@ -570,6 +570,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     html[data-embed="true"] .story-chrome,
     html[data-embed="true"] .story-popover,
     html[data-embed="true"] .story-drawer,
+    html[data-embed="true"] .story-stage,
+    html[data-embed="true"] .story-card,
+    html[data-embed="true"] .story-panel,
+    html[data-embed="true"] .story-callout,
     html[data-embed="true"] .route-probe,
     html[data-embed="true"] .semantic-lens,
     html[data-embed="true"] .diagram-guide,
@@ -6146,7 +6150,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     html[data-story-active] #guided-views,
     html[data-embed="true"] .story-chrome,
     html[data-embed="true"] .story-popover,
-    html[data-embed="true"] .story-drawer { display: none !important; }
+    html[data-embed="true"] .story-drawer,
+    html[data-embed="true"] .story-stage,
+    html[data-embed="true"] .story-card,
+    html[data-embed="true"] .story-panel,
+    html[data-embed="true"] .story-callout { display: none !important; }
     html[data-story-layout="rail"] .focus-chip { display: none !important; }
 
     .story-chrome,
@@ -6654,6 +6662,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .story-nav-btn { min-height: 1.7rem; padding-inline: 0.4rem; font-size: 0.68rem; }
       .story-info-title { font-size: 0.82rem; }
       .story-stepper-row { flex-wrap: wrap; }
+      .story-stage .story-stepper-row { flex-wrap: nowrap; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -6669,6 +6678,548 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     html[data-preset="blueprint"] .story-rail,
     html[data-preset="blueprint"] .story-stepper,
     html[data-preset="blueprint"] .story-step-caption { border-radius: 0.2rem; }
+
+    /* Unified full-canvas stage. Overlays sit on the diagram and never
+       capture the empty canvas; interactive chrome re-enables pointers. */
+    html[data-story-layout="stage"]:not([data-embed="true"]) body {
+      height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+    }
+    html[data-story-layout="stage"]:not([data-embed="true"]) .container {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      width: 100%;
+      height: calc(100dvh - var(--archify-page-top) - 2rem);
+      max-height: calc(100dvh - var(--archify-page-top) - 2rem);
+      min-height: 0;
+    }
+    html[data-story-layout="stage"]:not([data-embed="true"]) .header {
+      flex: none;
+      margin-bottom: 0;
+    }
+    html[data-story-layout="stage"]:not([data-embed="true"]) .diagram-container {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      overflow: hidden;
+    }
+    html[data-story-layout="stage"]:not([data-embed="true"]) .diagram-container > svg {
+      flex: 1 1 auto;
+      height: 100%;
+      width: 100%;
+      min-height: 0;
+      min-width: 0;
+    }
+    html[data-story-layout="stage"]:not([data-embed="true"]) .reader-rail,
+    html[data-story-layout="stage"]:not([data-embed="true"]) .rail-reveal,
+    html[data-story-layout="stage"]:not([data-embed="true"]) .diagram-nav,
+    html[data-story-layout="stage"]:not([data-embed="true"]) [data-reader-legend-corner] {
+      display: none;
+    }
+
+    .story-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 16;
+      pointer-events: none;
+    }
+    .story-stage > * { pointer-events: auto; }
+    .story-stage > .story-callout { pointer-events: none; }
+    .story-stage .story-drawer:not([data-story-sheet]) {
+      position: fixed;
+      left: 50%;
+      bottom: 118px;
+      z-index: 20;
+      width: min(28rem, calc(100vw - 48px));
+      max-height: min(40vh, 22rem);
+      overflow: auto;
+      transform: translateX(-50%);
+    }
+
+    .story-card,
+    .story-panel,
+    .story-callout {
+      position: fixed;
+      z-index: 18;
+      color: var(--text);
+      background: color-mix(in srgb, var(--toolbar-menu-bg) 94%, transparent);
+      border: 1px solid color-mix(in srgb, var(--frontend-stroke) 55%, var(--toolbar-border));
+      border-radius: 18px;
+      box-shadow: 0 20px 60px color-mix(in srgb, #000 42%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--text) 4%, transparent);
+      backdrop-filter: blur(14px);
+    }
+    .story-card[hidden],
+    .story-panel[hidden],
+    .story-callout[hidden] { display: none; }
+
+    .story-card {
+      width: min(490px, calc(100vw - 48px));
+      padding: 22px 26px 26px;
+      top: 112px;
+      right: 30px;
+    }
+    .story-card[data-story-anchor="top-left"] { left: 30px; right: auto; top: 112px; }
+    .story-card[data-story-anchor="bottom-left"] { left: 40px; right: auto; top: auto; bottom: 118px; }
+    .story-card[data-story-anchor="bottom-right"] { left: auto; right: 30px; top: auto; bottom: 118px; }
+    .story-card-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .story-card-step {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--frontend-stroke);
+      padding: 5px 11px;
+      border-radius: 7px;
+      background: color-mix(in srgb, var(--frontend-stroke) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--frontend-stroke) 40%, transparent);
+    }
+    .story-card-dots { display: flex; gap: 6px; }
+    .story-card-dots b {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: color-mix(in srgb, var(--text-dim) 70%, transparent);
+    }
+    .story-card-dots b.on {
+      background: var(--frontend-stroke);
+      box-shadow: 0 0 8px var(--frontend-stroke);
+    }
+    .story-card-title {
+      margin: 0 0 10px;
+      color: var(--text);
+      font-size: clamp(22px, 1.7vw, 28px);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+    }
+    .story-card-body {
+      margin: 0;
+      color: var(--text);
+      font-size: clamp(17px, 1.25vw, 20px);
+      line-height: 1.45;
+    }
+
+    .story-panel {
+      left: 40px;
+      bottom: 118px;
+      width: min(490px, calc(100vw - 64px));
+      overflow: hidden;
+    }
+    .story-panel[data-story-panel-type="code-diff"] {
+      border-color: color-mix(in srgb, var(--backend-stroke) 55%, var(--toolbar-border));
+      min-width: 0;
+    }
+    .story-panel[data-story-panel-type="precedence"] {
+      border-color: color-mix(in srgb, var(--backend-stroke) 60%, var(--toolbar-border));
+    }
+    .story-panel-hd {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 14px 18px;
+      border-bottom: 1px solid color-mix(in srgb, var(--toolbar-border) 85%, transparent);
+      background: color-mix(in srgb, var(--panel) 55%, var(--toolbar-menu-bg));
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--backend-stroke);
+    }
+    .story-panel-sub,
+    .story-panel-badge {
+      font-style: normal;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: none;
+      color: var(--text-muted);
+    }
+    .story-diff-code-body {
+      font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
+      font-size: 17px;
+      line-height: 27px;
+      padding: 10px 0 12px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      max-width: 100%;
+      min-width: 0;
+      -webkit-overflow-scrolling: touch;
+    }
+    .story-diff-line {
+      display: flex;
+      padding: 0 18px;
+      white-space: pre;
+      min-width: min-content;
+    }
+    .story-diff-code {
+      flex: none;
+      white-space: pre;
+    }
+    .story-diff-n { width: 34px; color: var(--text-dim); flex: none; }
+    .story-diff-m { width: 22px; flex: none; color: var(--text-muted); }
+    .story-diff-add { background: color-mix(in srgb, var(--backend-stroke) 18%, transparent); }
+    .story-diff-add .story-diff-m { color: var(--backend-stroke); }
+    .story-diff-del { background: color-mix(in srgb, var(--security-stroke) 18%, transparent); }
+    .story-diff-del .story-diff-m { color: var(--security-stroke); }
+    .story-syn-key { color: var(--frontend-stroke); }
+    .story-syn-str { color: var(--cloud-stroke); }
+    .story-syn-num,
+    .story-syn-kw { color: var(--database-stroke); }
+    .story-syn-cmt { color: var(--text-dim); }
+    .story-syn-punc,
+    .story-syn-id,
+    .story-syn-plain { color: var(--text-muted); }
+
+    .story-rank,
+    .story-data-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 12px 16px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--panel) 70%, var(--toolbar-menu-bg));
+      border: 1px solid var(--toolbar-border);
+    }
+    .story-rank-no {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 17px;
+      flex: none;
+      background: color-mix(in srgb, var(--text-dim) 28%, transparent);
+      color: var(--text);
+    }
+    .story-rank-tx {
+      font-size: 18px;
+      font-weight: 600;
+      flex: 1;
+      line-height: 1.25;
+      min-width: 0;
+    }
+    .story-rank-tx small,
+    .story-data-key {
+      display: block;
+      font-size: 14px;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-top: 2px;
+    }
+    .story-data-key {
+      margin-top: 0;
+      min-width: 5.5rem;
+    }
+    .story-data-value {
+      flex: 1;
+      font-size: 16px;
+      color: var(--text);
+    }
+    .story-rank-tag,
+    .story-data-tag {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      padding: 5px 10px;
+      border-radius: 7px;
+      flex: none;
+      text-transform: uppercase;
+      border: 1px solid var(--toolbar-border);
+      color: var(--text-muted);
+    }
+    .story-rank[data-tone="accent"],
+    .story-data-row[data-tone="accent"] {
+      border-color: color-mix(in srgb, var(--backend-stroke) 70%, var(--toolbar-border));
+      background: color-mix(in srgb, var(--backend-stroke) 12%, var(--toolbar-menu-bg));
+    }
+    .story-rank[data-tone="accent"] .story-rank-no,
+    .story-rank[data-tone="accent"] .story-rank-tag,
+    .story-data-row[data-tone="accent"] .story-data-tag {
+      background: var(--backend-stroke);
+      color: var(--bg);
+      border-color: var(--backend-stroke);
+    }
+    .story-rank[data-tone="layered"] .story-rank-no,
+    .story-rank[data-tone="layered"] .story-rank-tag,
+    .story-data-row[data-tone="layered"] .story-data-tag {
+      background: color-mix(in srgb, var(--frontend-stroke) 16%, transparent);
+      color: var(--frontend-stroke);
+      border: 1px solid var(--frontend-stroke);
+    }
+    .story-rank[data-tone="floor"] .story-rank-no,
+    .story-rank[data-tone="floor"] .story-rank-tag,
+    .story-data-row[data-tone="floor"] .story-data-tag {
+      background: color-mix(in srgb, var(--database-stroke) 16%, transparent);
+      color: var(--database-stroke);
+      border: 1px solid var(--database-stroke);
+    }
+
+    .story-callout {
+      width: min(450px, calc(100vw - 48px));
+      padding: 16px 20px 18px;
+      overflow: visible;
+    }
+    .story-callout::before {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      background: color-mix(in srgb, var(--toolbar-menu-bg) 94%, transparent);
+      border-left: 1px solid color-mix(in srgb, var(--frontend-stroke) 75%, var(--toolbar-border));
+      border-bottom: 1px solid color-mix(in srgb, var(--frontend-stroke) 75%, var(--toolbar-border));
+    }
+    .story-callout[data-story-callout-side="right"]::before {
+      left: -8px;
+      top: 50%;
+      margin-top: -8px;
+      transform: rotate(45deg);
+    }
+    .story-callout[data-story-callout-side="left"]::before {
+      right: -8px;
+      left: auto;
+      top: 50%;
+      margin-top: -8px;
+      transform: rotate(-135deg);
+    }
+    .story-callout[data-story-callout-side="top"]::before {
+      left: 50%;
+      bottom: -8px;
+      top: auto;
+      margin-left: -8px;
+      transform: rotate(-45deg);
+    }
+    .story-callout[data-story-callout-side="bottom"]::before {
+      left: 50%;
+      top: -8px;
+      margin-left: -8px;
+      transform: rotate(135deg);
+    }
+    .story-callout-heading {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--frontend-stroke);
+      margin-bottom: 4px;
+    }
+    .story-callout-summary {
+      font-size: 18px;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+    .story-callout-route {
+      font-size: 15px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+    .story-callout-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .story-callout-chips span {
+      font-size: 16px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--frontend-stroke) 13%, transparent);
+      border: 1px solid color-mix(in srgb, var(--frontend-stroke) 50%, transparent);
+      color: var(--frontend-stroke);
+    }
+
+    .story-stage .story-stage-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      z-index: 22;
+      display: flex;
+      align-items: center;
+      height: 64px;
+      max-width: calc(100vw - 24px);
+      box-sizing: border-box;
+      padding: 0 12px;
+      border-radius: 20px;
+      transform: translateX(-50%);
+      background: color-mix(in srgb, var(--toolbar-menu-bg) 92%, transparent);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 14px 40px color-mix(in srgb, #000 45%, transparent);
+    }
+    .story-stage .story-stage-bar .story-stepper-row {
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-width: 0;
+      flex-wrap: nowrap;
+    }
+    .story-stage .story-nav-btn {
+      min-height: 2.4rem;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex: none;
+    }
+    .story-stage .story-step-count {
+      font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--frontend-stroke);
+      min-width: 4.4rem;
+      white-space: nowrap;
+      flex: none;
+      flex-shrink: 0;
+    }
+    .story-stage .story-step-segments {
+      min-width: 0;
+    }
+    .story-stage .story-step-segment {
+      padding: 9px 14px;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-muted);
+      border-color: transparent;
+      background: transparent;
+    }
+    .story-stage .story-step-segment[data-story-done-step] {
+      color: var(--text-muted);
+      border-color: color-mix(in srgb, var(--frontend-stroke) 28%, var(--toolbar-border));
+      background: color-mix(in srgb, var(--frontend-stroke) 8%, var(--panel));
+    }
+    .story-stage .story-step-segment[data-story-active-step] {
+      color: var(--bg);
+      background: var(--frontend-stroke);
+      border-color: var(--frontend-stroke);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--frontend-stroke) 45%, transparent);
+    }
+    .story-stage .story-step-segment[data-story-active-step] .story-step-segment-n {
+      color: inherit;
+    }
+    .story-stage .story-nav-next {
+      background: color-mix(in srgb, var(--backend-stroke) 86%, var(--panel));
+      border-color: var(--backend-stroke);
+      color: var(--bg);
+      font-weight: 800;
+    }
+
+    .story-pulse-overlay { pointer-events: none; }
+    .story-pulse-glow {
+      stroke: var(--frontend-stroke);
+      stroke-width: 8;
+      opacity: 0.35;
+      filter: blur(4px);
+    }
+    .story-pulse-march {
+      stroke: var(--frontend-stroke);
+      stroke-width: 2.6;
+      opacity: 0.95;
+    }
+    .story-pulse-halo { fill: var(--frontend-stroke); opacity: 0.35; }
+    .story-pulse-core { fill: #fff; }
+    html[data-theme="light"] .story-pulse-core { fill: var(--bg); }
+
+    svg[data-story-trace] { filter: drop-shadow(0 0 6px var(--frontend-stroke)); }
+
+    @media (max-width: 1440px) {
+      .story-card { width: min(440px, calc(100vw - 40px)); }
+      .story-panel { width: min(440px, calc(100vw - 48px)); }
+    }
+
+    @media (max-width: 720px) {
+      html[data-story-layout="stage"]:not([data-embed="true"]) .container {
+        padding-bottom: 4.6rem;
+      }
+      .story-stage[data-story-sheet-mode] {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: stretch;
+        padding: 0 0.4rem 0.4rem;
+        gap: 0;
+      }
+      .story-stage[data-story-sheet-mode] .story-card,
+      .story-stage[data-story-sheet-mode] .story-panel,
+      .story-stage[data-story-sheet-mode] .story-callout,
+      html[data-story-sheet-mode] .story-drawer[data-story-sheet] {
+        position: relative;
+        left: auto;
+        right: auto;
+        top: auto;
+        bottom: auto;
+        width: auto;
+        max-height: min(28vh, 14rem);
+        overflow: auto;
+        z-index: 40;
+        border-radius: 14px 14px 0 0;
+      }
+      .story-stage[data-story-sheet-mode] .story-panel,
+      .story-stage[data-story-sheet-mode] .story-callout {
+        max-height: min(34vh, 16rem);
+        border-radius: 0;
+      }
+      .story-stage[data-story-sheet-mode] .story-card:not([hidden]) + .story-panel,
+      .story-stage[data-story-sheet-mode] .story-card:not([hidden]) + .story-callout {
+        border-top: 0;
+      }
+      .story-stage[data-story-sheet-mode] > .story-callout { pointer-events: auto; }
+      .story-stage[data-story-sheet-mode] .story-callout::before { display: none; }
+      .story-stage[data-story-sheet-mode] .story-stage-bar {
+        position: relative;
+        left: auto;
+        right: auto;
+        bottom: auto;
+        transform: none;
+        width: auto;
+        max-width: 100%;
+        height: auto;
+        min-height: 3.4rem;
+        overflow: hidden;
+        border-radius: 0 0 0.85rem 0.85rem;
+        background: var(--toolbar-menu-bg);
+        backdrop-filter: none;
+      }
+      .story-stage[data-story-sheet-mode] .story-stepper-row {
+        width: 100%;
+        min-width: 0;
+        flex-wrap: nowrap;
+      }
+      .story-stage[data-story-sheet-mode] .story-step-segment {
+        flex: none;
+        min-width: 2.4rem;
+        justify-content: center;
+        padding: 9px 10px;
+      }
+      .story-stage[data-story-sheet-mode] .story-step-segment-n {
+        font-size: 0.78rem;
+      }
+      .story-stage .story-step-segment-title { display: none; }
+      .story-stage .story-nav-btn { font-size: 15px; padding: 8px 12px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .story-card,
+      .story-panel,
+      .story-callout,
+      .story-pulse-glow,
+      .story-pulse-march,
+      .story-pulse-dot { transition: none; animation: none; }
+      .story-pulse-overlay { display: none; }
+    }
+
+    html[data-motion="still"] .story-pulse-overlay { display: none; }
+
+    html[data-preset="blueprint"] .story-card,
+    html[data-preset="blueprint"] .story-panel,
+    html[data-preset="blueprint"] .story-callout,
+    html[data-preset="blueprint"] .story-stage-bar { border-radius: 0.2rem; }
   </style>
 <script type="application/json" id="archify-software-notices">"NOTICE\nArchify\nCopyright (c) 2026 tt-a1i (Archify)\nCopyright (c) 2025 Cocoon AI\n\nArchify is distributed under the Apache License, Version 2.0 (LICENSE),\nexcept where a file, package manifest, or third-party notice specifies otherwise.\nThe separately versioned DeepSeek Harness adapter remains MIT; its bundled\nSkill retains the license of the immutable source selected in release.json.\n\nCode and contributions received under the MIT License through pre-transition\ncommit 82c7e0f089a02a4d514714adf37dc2061682da5f remain available under their\noriginal terms. Previously published releases keep their existing licenses. The complete historical MIT\ncopyright and permission notice is preserved in LICENSE-MIT. This transition\ndoes not revoke existing MIT grants or assert a new patent grant on behalf\nof historical contributors.\n\nArchify originated from Cocoon-AI/architecture-diagram-generator:\nhttps://github.com/Cocoon-AI/architecture-diagram-generator\n\nThird-party components retain their own licenses; see THIRD_PARTY_NOTICES.md\nand the license files beside those components. Names and logos do not imply\nofficial endorsement, and the software license grants no general trademark\npermission.\n\nThese software licenses cover Archify's embedded runtime and templates, not\nownership of a user's authored content, business data, or source repository.\n\nLICENSE\n\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright [yyyy] [name of copyright owner]\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n\nLICENSE-MIT\nMIT License\n\nCopyright (c) 2026 tt-a1i (Archify)\nCopyright (c) 2025 Cocoon AI\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n\nTHIRD_PARTY_NOTICES.md\n# Third-party notices\n\nArchify includes optional vector data for third-party brand marks. These marks\nare provided only to identify technologies and services in user-authored\ndiagrams. Their inclusion does not imply sponsorship, endorsement, partnership,\nor affiliation with Archify.\n\nArchify's license and historical MIT grants are described in LICENSE, NOTICE,\nand LICENSE-MIT. The software license does not\nreplace the copyright licenses, trademark policies, or brand guidelines that\napply to third-party marks. Users are responsible for confirming that their\nparticular use is permitted.\n\n## Simple Icons\n\nMost of the built-in vector paths and their metadata were generated from\n[Simple Icons 16.28.0](https://github.com/simple-icons/simple-icons/tree/16.28.0).\nSimple Icons makes its collection work available under\n[CC0 1.0 Universal](https://github.com/simple-icons/simple-icons/blob/16.28.0/LICENSE.md).\n\nAs Simple Icons explains in its\n[disclaimer](https://github.com/simple-icons/simple-icons/blob/16.28.0/DISCLAIMER.md),\nCC0 for the collection does not mean that every underlying icon is CC0. License\nand brand-guideline metadata may be incomplete or change over time. The absence\nof an individual license entry is not a grant of permission.\n\nArchify embeds the selected icons as vector-path data and may render them in a\nuser-selected color. The following individual licenses were recorded in the\npinned Simple Icons 16.28.0 metadata:\n\n| Mark | Recorded source | Recorded license | Archify treatment |\n|---|---|---|---|\n| Angular | [Angular press kit](https://angular.dev/press-kit) | [`CC-BY-4.0`](https://creativecommons.org/licenses/by/4.0/) | Embedded as vector-path data; color may be changed by the authored diagram. |\n| Apache Airflow | [Apache logos](https://apache.org/logos) | [`Apache-2.0`](https://www.apache.org/licenses/LICENSE-2.0) | Embedded as vector-path data; Apache trademarks remain subject to the [ASF trademark policy](https://www.apache.org/foundation/marks/). |\n| Apache Kafka | [Apache logos](https://apache.org/logos) | [`Apache-2.0`](https://www.apache.org/licenses/LICENSE-2.0) | Embedded as vector-path data; Apache trademarks remain subject to the [ASF trademark policy](https://www.apache.org/foundation/marks/). |\n| .NET | [.NET brand repository](https://github.com/dotnet/brand/blob/c7d0f51b8ec59531332d05fb27a5b758a7a3d689/logo/dotnet-logo.svg) | [`CC0-1.0`](https://creativecommons.org/publicdomain/zero/1.0/) | Embedded as vector-path data; color may be changed by the authored diagram. |\n| JavaScript | [JS community logo](https://github.com/voodootikigod/logo.js/blob/1544bdeed6d618a6cfe4f0650d04ab8d9cfa76d9/js.svg) | [`MIT`](https://github.com/voodootikigod/logo.js/blob/1544bdeed6d618a6cfe4f0650d04ab8d9cfa76d9/LICENSE) | Embedded as vector-path data; color may be changed by the authored diagram. |\n| Jenkins | [Jenkins artwork source](https://get.jenkins.io/art/) | [`CC-BY-SA-3.0`](https://creativecommons.org/licenses/by-sa/3.0/) | Embedded as vector-path data; color may be changed by the authored diagram. Jenkins retains its trademark rights. |\n| Rust | [Rust project](https://www.rust-lang.org) | [`CC-BY-SA-4.0`](https://creativecommons.org/licenses/by-sa/4.0/) | Embedded as vector-path data; color may be changed by the authored diagram. See the [Rust media guide](https://www.rust-lang.org/policies/media-guide). |\n| Vue.js | [Vue logo source](https://github.com/vuejs/art/blob/a1c78b74569b70a25300925b4eacfefcc143b8f6/logo.svg) | [`CC-BY-NC-SA-4.0`](https://creativecommons.org/licenses/by-nc-sa/4.0/) | Embedded as vector-path data; color may be changed by the authored diagram. The non-commercial and share-alike conditions remain applicable; see the [Vue artwork terms](https://github.com/vuejs/art/blob/a1c78b74569b70a25300925b4eacfefcc143b8f6/README.md). |\n\nThe source, guideline, and known license fields for every packaged mark are\npreserved in `renderers/shared/generated-brand-marks.mjs`.\n\n## OpenAI mark\n\nThe OpenAI vector path is recorded from the\n[OpenAI brand guidelines](https://openai.com/brand/), not from Simple Icons.\nUse remains subject to those current guidelines and any applicable trademark\nrights. Its inclusion does not state or imply endorsement by OpenAI.\n\n## JetBrains Mono\n\nDelivered Archify viewer artifacts embed the JetBrains Mono variable font\nsubsets served by Google Fonts. For characters covered by these subsets, font\nselection does not depend on a network request or a locally installed copy.\nUncovered characters (including CJK) still use the system fallback stack;\nbrowser and operating-system rasterization can differ.\nJetBrains Mono is maintained at\n[github.com/JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono)\nand is distributed under the SIL Open Font License 1.1. The complete license\ntext is preserved in `assets/JetBrainsMono-OFL.txt` in the packaged Skill and\nin the font CSS carried by standalone HTML and SVG exports.\n\n## Pele\n\nThe explainer renders Mermaid chart fences with an unmodified subset of\n[Pele 1.3.0](https://github.com/obsidianmd/pele), copyright (c) 2026 kepano,\ndistributed under the MIT License. The subset and its license text are in\n`explainer/vendor/pele/` in the packaged Skill. Charts are rendered to static\nSVG when a page is built; delivered pages contain no Pele code.\n\n## No additional rights granted\n\nBrand names, logos, and trademarks remain the property of their respective\nowners. This notice records provenance and known terms; it does not grant rights\nthat Archify does not hold, and it does not state that every packaged mark has\nbeen cleared for every commercial, promotional, or redistributive use.\n\n## Story HTML parser\n\nThe Node story scanner and builder include parse5 7.3.0 (MIT) and entities\n6.0.1 (BSD-2-Clause), bundled into `story/vendor/html-parser.mjs`. The parser is\nnot embedded in generated HTML. Pinned sources, rebuild instructions and the\ncomplete licenses are in `story/vendor/`.\n\n## Code Analysis external diagnostics\n\nThe Code Analysis module includes the unmodified\n[OASIS SARIF 2.1.0 schema](https://github.com/oasis-tcs/sarif-spec/blob/1742a253eb654bf8a4ed7c60eaef7412b2c23553/sarif-2.1/schema/sarif-schema-2.1.0.json)\nfrom revision `1742a253`. Its repository content is governed by the\n[OASIS license terms and policies](https://github.com/oasis-tcs/sarif-spec/blob/1742a253eb654bf8a4ed7c60eaef7412b2c23553/LICENSE.md),\nincluding RF on RAND Terms Mode. The original terms are preserved in\n`modules/code-analysis/import/vendor/OASIS-LICENSE.md` in the packaged Skill.\n\nThe line-context fingerprint algorithm is adapted from\n[github/codeql-action](https://github.com/github/codeql-action/blob/592d162ba3b2f5a3411d2cbf01df9f82c492f269/src/fingerprints.ts),\nrevision `592d162b`, copyright (c) 2020 GitHub, under the MIT License.\nThe complete license is preserved in\n`modules/code-analysis/import/vendor/CODEQL-LICENSE.txt` in the packaged Skill.\n\n## Code Analysis Atlas 3D\n\nThe Atlas 3D view includes the unmodified minified build of\n[three.js](https://github.com/mrdoob/three.js) r128 (`three@0.128.0` on npm,\n`build/three.min.js`), copyright 2010-2021 three.js authors, under the MIT\nLicense. It is embedded in the analysis page and runs only when Atlas 3D is\nopened. The complete license is preserved in\n`modules/code-analysis/overlay/vendor/THREE-LICENSE.txt` in the packaged Skill."</script>
 </head>
@@ -7946,13 +8497,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           el.removeAttribute('data-source-evidence-count');
           el.removeAttribute('data-source-evidence-original-label');
         });
-        Array.prototype.forEach.call(clone.querySelectorAll('[data-step-handoff-overlay], [data-story-step-badge]'), function (el) {
+        Array.prototype.forEach.call(clone.querySelectorAll('[data-step-handoff-overlay], [data-story-step-badge], [data-story-pulse-overlay], [data-story-overlay], [data-story-stage], [data-story-card], [data-story-panel], [data-story-callout]'), function (el) {
           el.remove();
         });
-        Array.prototype.forEach.call(clone.querySelectorAll('[data-story-highlight], [data-story-trace], [data-story-open-node]'), function (el) {
+        Array.prototype.forEach.call(clone.querySelectorAll('[data-story-highlight], [data-story-trace], [data-story-open-node], [data-story-pulse]'), function (el) {
           el.removeAttribute('data-story-highlight');
           el.removeAttribute('data-story-trace');
           el.removeAttribute('data-story-open-node');
+          el.removeAttribute('data-story-pulse');
         });
         Array.prototype.forEach.call(clone.querySelectorAll('[data-focus-match], [data-focus-selected]'), function (el) {
           el.removeAttribute('data-focus-match');
@@ -8059,7 +8611,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           !clone.hasAttribute('data-tree-any-collapsed') &&
           !clone.style.getPropertyValue('transform') &&
           !clone.style.getPropertyValue('clip-path') &&
-          clone.querySelectorAll('[data-ambient-flow-overlay], [data-reader-legend-corner], [data-focus-match], [data-focus-selected], [data-step-focus-match], [data-step-focus-selected], [data-step-focus-hidden], [data-step-focus-aria], [data-step-handoff-overlay], [data-step-handoff-role], [data-story-step-badge], [data-story-highlight], [data-story-trace], [data-story-open-node], [data-reach-match], [data-reach-origin], [data-reach-depth], [data-semantic-lens-overlay], [data-lens-match], [data-lens-selected], [data-lens-peer], [data-legend-bridge], [data-legend-kind], [data-legend-bridge-runtime], [data-legend-count], [data-legend-zero], [data-legend-selected], [data-legend-preview-match], [data-legend-preview-selected], [data-legend-preview-peer], [data-relationship-hit-overlay], [data-relationship-pulse-overlay], [data-relationship-preview], [data-relationship-preview-node], [data-relationship-preview-source], [data-relationship-preview-target], [data-intent-trace-overlay], [data-intent-trace-match], [data-intent-trace-selected], [data-route-probe-overlay], [data-route-journey-overlay], [data-route-match], [data-route-start], [data-route-end], [data-route-step], [data-route-candidate], [data-route-journey-state], [data-route-journey-current], [data-share-route-match], [data-share-route-step], [data-share-route-start], [data-share-route-end], [data-share-route-middle], [data-share-reach-match], [data-share-reach-origin], [data-share-reach-depth], [data-source-evidence-beacon], [data-source-evidence-count], [data-source-evidence-original-label], [data-detail], [data-detail-anchor], [data-tree-hidden], [data-tree-collapsed]').length === 0;
+          clone.querySelectorAll('[data-ambient-flow-overlay], [data-reader-legend-corner], [data-focus-match], [data-focus-selected], [data-step-focus-match], [data-step-focus-selected], [data-step-focus-hidden], [data-step-focus-aria], [data-step-handoff-overlay], [data-step-handoff-role], [data-story-step-badge], [data-story-pulse-overlay], [data-story-overlay], [data-story-stage], [data-story-card], [data-story-panel], [data-story-callout], [data-story-highlight], [data-story-trace], [data-story-open-node], [data-story-pulse], [data-reach-match], [data-reach-origin], [data-reach-depth], [data-semantic-lens-overlay], [data-lens-match], [data-lens-selected], [data-lens-peer], [data-legend-bridge], [data-legend-kind], [data-legend-bridge-runtime], [data-legend-count], [data-legend-zero], [data-legend-selected], [data-legend-preview-match], [data-legend-preview-selected], [data-legend-preview-peer], [data-relationship-hit-overlay], [data-relationship-pulse-overlay], [data-relationship-preview], [data-relationship-preview-node], [data-relationship-preview-source], [data-relationship-preview-target], [data-intent-trace-overlay], [data-intent-trace-match], [data-intent-trace-selected], [data-route-probe-overlay], [data-route-journey-overlay], [data-route-match], [data-route-start], [data-route-end], [data-route-step], [data-route-candidate], [data-route-journey-state], [data-route-journey-current], [data-share-route-match], [data-share-route-step], [data-share-route-start], [data-share-route-end], [data-share-route-middle], [data-share-reach-match], [data-share-reach-origin], [data-share-reach-depth], [data-source-evidence-beacon], [data-source-evidence-count], [data-source-evidence-original-label], [data-detail], [data-detail-anchor], [data-tree-hidden], [data-tree-collapsed]').length === 0;
       }
 
 
@@ -13057,6 +13609,1304 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
     /* ============================================================
+       Story Overlays — pure DOM renderers for the unified stage.
+       Explanation card, typed panels, and floating callouts are
+       written with textContent / createElement only; this module
+       never assigns innerHTML.
+       ============================================================ */
+    Archify.storyOverlays = (function () {
+      function text(key, values) {
+        return typeof viewerText === 'function' ? viewerText(key, values) : key;
+      }
+
+      function clip(value) {
+        return String(value == null ? '' : value).trim();
+      }
+
+      function el(tag, attrs, children) {
+        var node = document.createElement(tag);
+        var key;
+        attrs = attrs || {};
+        for (key in attrs) {
+          if (!Object.prototype.hasOwnProperty.call(attrs, key) || attrs[key] == null || attrs[key] === false) continue;
+          if (key === 'text') node.textContent = String(attrs[key]);
+          else if (attrs[key] === true) node.setAttribute(key, '');
+          else node.setAttribute(key, String(attrs[key]));
+        }
+        (children || []).forEach(function (child) {
+          if (child) node.appendChild(child);
+        });
+        return node;
+      }
+
+      function clear(host) {
+        if (!host) return;
+        while (host.firstChild) host.removeChild(host.firstChild);
+      }
+
+      function pad(value) {
+        var n = Number(value) + 1;
+        return (n < 10 ? '0' : '') + n;
+      }
+
+      function toneOf(tone, badge) {
+        var key = clip(tone || badge).toLowerCase();
+        if (key === 'wins' || key === 'added' || key === 'accent' || key === 'success') return 'accent';
+        if (key === 'floor' || key === 'removed' || key === 'danger') return 'floor';
+        if (key === 'layered' || key === 'modified' || key === 'neutral') return 'layered';
+        return 'neutral';
+      }
+
+      var TOKEN = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|#\w+|\b(?:true|false|null|undefined)\b|-?\d+(?:\.\d+)?|[A-Za-z_][\w.-]*|\s+|.)/g;
+
+      function tintCode(line) {
+        var host = el('span', { class: 'story-diff-code' });
+        var source = String(line == null ? '' : line);
+        if (!source) return host;
+        var match;
+        TOKEN.lastIndex = 0;
+        while ((match = TOKEN.exec(source))) {
+          var token = match[0];
+          var kind = 'plain';
+          if (/^\s+$/.test(token)) kind = 'ws';
+          else if (token.charAt(0) === '"' || token.charAt(0) === "'") kind = 'str';
+          else if (token.indexOf('//') === 0) kind = 'cmt';
+          else if (/^-?\d/.test(token)) kind = 'num';
+          else if (token === 'true' || token === 'false' || token === 'null' || token === 'undefined') kind = 'kw';
+          else if (token.charAt(0) === '#') kind = 'kw';
+          else if (/^[A-Za-z_]/.test(token)) {
+            var rest = source.slice(match.index + token.length);
+            kind = /^\s*:/.test(rest) ? 'key' : 'id';
+          } else kind = 'punc';
+          host.appendChild(el('span', { class: 'story-syn story-syn-' + kind, text: token }));
+        }
+        return host;
+      }
+
+      function renderExplanationCard(host, options) {
+        options = options || {};
+        clear(host);
+        var index = options.stepIndex || 0;
+        var count = options.stepCount || 1;
+        var title = clip(options.title);
+        var body = clip(options.body);
+        var dots = el('span', { class: 'story-card-dots', 'aria-hidden': 'true' });
+        var i;
+        for (i = 0; i < count; i += 1) {
+          dots.appendChild(el('b', i === index ? { class: 'on' } : {}));
+        }
+        host.appendChild(el('div', { class: 'story-card-row' }, [
+          el('span', {
+            class: 'story-card-step',
+            'data-story-card-step': '',
+            text: text('viewer.story.captionIndex', {
+              current: pad(index),
+              total: String(count).padStart(2, '0')
+            })
+          }),
+          dots
+        ]));
+        host.appendChild(el('h2', {
+          class: 'story-card-title',
+          'data-story-caption-title': '',
+          text: title
+        }));
+        host.appendChild(el('p', {
+          class: 'story-card-body',
+          'data-story-card-body': '',
+          text: body
+        }));
+        host.hidden = !title && !body;
+        return host;
+      }
+
+      function renderCodeDiff(host, panel) {
+        var file = clip(panel.file);
+        var title = clip(panel.title) || file;
+        var badge = clip(panel.badge);
+        var lines = Array.isArray(panel.lines) ? panel.lines : [];
+        var headerLabel = title;
+        if (file && title && title.indexOf(file) === -1) headerLabel = title + ' · ' + file;
+        var body = el('div', { class: 'story-diff-code-body' });
+        lines.forEach(function (line, index) {
+          var kind = line && line.kind === 'add' ? 'add' : (line && line.kind === 'del' ? 'del' : 'ctx');
+          var marker = kind === 'add' ? '+' : (kind === 'del' ? '−' : ' ');
+          var num = line && line.num != null ? String(line.num) : String(index + 1);
+          body.appendChild(el('div', { class: 'story-diff-line story-diff-' + kind }, [
+            el('span', { class: 'story-diff-n', text: num }),
+            el('span', { class: 'story-diff-m', text: marker }),
+            tintCode(line && line.text)
+          ]));
+        });
+        host.appendChild(el('div', { class: 'story-panel-hd' }, [
+          el('span', { class: 'story-panel-title', text: headerLabel }),
+          badge ? el('em', { class: 'story-panel-badge', text: badge }) : null
+        ]));
+        host.appendChild(body);
+      }
+
+      function renderPrecedence(host, panel) {
+        var items = Array.isArray(panel.items) ? panel.items : [];
+        host.appendChild(el('div', { class: 'story-panel-hd' }, [
+          el('span', { class: 'story-panel-title', text: clip(panel.title) }),
+          panel.subtitle ? el('em', { class: 'story-panel-sub', text: clip(panel.subtitle) }) : null
+        ]));
+        items.forEach(function (item) {
+          var tone = toneOf(item && item.tone, item && item.badge);
+          host.appendChild(el('div', {
+            class: 'story-rank',
+            'data-tone': tone
+          }, [
+            el('div', { class: 'story-rank-no', text: String(item && item.rank != null ? item.rank : '') }),
+            el('div', { class: 'story-rank-tx' }, [
+              el('span', { text: clip(item && item.label) }),
+              item && item.detail ? el('small', { text: clip(item.detail) }) : null
+            ]),
+            item && item.badge ? el('div', { class: 'story-rank-tag', text: clip(item.badge) }) : null
+          ]));
+        });
+      }
+
+      function renderData(host, panel) {
+        var rows = Array.isArray(panel.rows) ? panel.rows : [];
+        host.appendChild(el('div', { class: 'story-panel-hd' }, [
+          el('span', { class: 'story-panel-title', text: clip(panel.title) }),
+          panel.subtitle ? el('em', { class: 'story-panel-sub', text: clip(panel.subtitle) }) : null
+        ]));
+        rows.forEach(function (row) {
+          var tone = toneOf(row && row.tone, row && row.badge);
+          host.appendChild(el('div', {
+            class: 'story-data-row',
+            'data-tone': tone
+          }, [
+            el('span', { class: 'story-data-key', text: clip(row && row.key) }),
+            el('span', { class: 'story-data-value', text: clip(row && row.value) }),
+            row && row.badge ? el('span', { class: 'story-data-tag', text: clip(row.badge) }) : null
+          ]));
+        });
+      }
+
+      function renderPanel(host, panel) {
+        clear(host);
+        if (!panel || !panel.type) {
+          host.hidden = true;
+          host.removeAttribute('data-story-panel-type');
+          return host;
+        }
+        host.hidden = false;
+        host.setAttribute('data-story-panel-type', panel.type);
+        if (panel.type === 'code-diff') renderCodeDiff(host, panel);
+        else if (panel.type === 'precedence') renderPrecedence(host, panel);
+        else if (panel.type === 'data') renderData(host, panel);
+        else host.hidden = true;
+        return host;
+      }
+
+      function renderFloatingCallout(host, callout) {
+        clear(host);
+        if (!callout) {
+          host.hidden = true;
+          return host;
+        }
+        host.hidden = false;
+        var chips = Array.isArray(callout.chips) ? callout.chips : [];
+        var chipRow = chips.length ? el('div', { class: 'story-callout-chips' }) : null;
+        chips.forEach(function (chip) {
+          chipRow.appendChild(el('span', { text: clip(chip) }));
+        });
+        host.appendChild(el('div', { class: 'story-callout-heading', text: clip(callout.heading) }));
+        host.appendChild(el('div', { class: 'story-callout-summary', text: clip(callout.summary) }));
+        if (callout.routeLabel) {
+          host.appendChild(el('div', { class: 'story-callout-route', text: clip(callout.routeLabel) }));
+        }
+        if (chipRow) host.appendChild(chipRow);
+        return host;
+      }
+
+      return {
+        el: el,
+        clear: clear,
+        text: text,
+        pad: pad,
+        renderExplanationCard: renderExplanationCard,
+        renderPanel: renderPanel,
+        renderFloatingCallout: renderFloatingCallout
+      };
+    })();
+
+
+    /* ============================================================
+       Story Layout — unified full-canvas stage. The diagram is the
+       whole view. Camera, explanation card, typed panel, floating
+       callout, and the bottom step bar share one overlay host.
+       ============================================================ */
+    Archify.storyLayouts = Archify.storyLayouts || {};
+    Archify.storyLayouts.stage = (function () {
+      var HEADER_INSET = 92;
+      var STEP_BAR_INSET = 88;
+      var ZOOM_MIN = 0.6;
+      var ZOOM_MAX = 2.2;
+      var SHEET = 720;
+      var CARD_W = 470;
+      var CARD_H = 210;
+      var PANEL_W = 480;
+      var PANEL_H = 280;
+      var CALLOUT_W = 430;
+      var CALLOUT_H = 170;
+      var CARD_ORDER = ['top-right', 'bottom-left', 'top-left', 'bottom-right'];
+
+      var host = null;
+      var cardEl = null;
+      var panelEl = null;
+      var calloutEl = null;
+      var bar = null;
+      var prevBtn = null;
+      var nextBtn = null;
+      var countEl = null;
+      var segments = null;
+      var drawer = null;
+      var info = null;
+      var api = null;
+      var svg = null;
+      var container = null;
+      var lastStepId = null;
+      var currentAnchor = 'top-right';
+      var currentCalloutSide = 'right';
+      var pulseRaf = 0;
+      var pulseEdges = [];
+      var pulseOwnerToken = 0;
+      var unsubCamera = null;
+      var motionObserver = null;
+      var lastMotionState = null;
+      var cameraSettled = true;
+      var frameGeneration = 0;
+      var calloutRaf = 0;
+      var resizeRaf = 0;
+      var lastPose = { x: 0, y: 0, scale: 1, mode: 'overview' };
+      var sheetModeFlag = false;
+
+      function overlays() {
+        return Archify.storyOverlays;
+      }
+
+      function text(key, values) {
+        return overlays() ? overlays().text(key, values) : key;
+      }
+
+      function el(tag, attrs, children) {
+        return overlays().el(tag, attrs, children);
+      }
+
+      function pad(value) {
+        return overlays().pad(value);
+      }
+
+      function reducedMotion() {
+        return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      }
+
+      function sheetMode() {
+        return window.innerWidth < SHEET;
+      }
+
+      function viewBox() {
+        return svg && svg.viewBox && svg.viewBox.baseVal;
+      }
+
+      function findNode(id) {
+        if (!svg || !id) return null;
+        return Array.prototype.find.call(svg.querySelectorAll('[data-node-id]'), function (node) {
+          return node.getAttribute('data-node-id') === id;
+        }) || null;
+      }
+
+      function findEdge(id) {
+        if (!svg || !id) return null;
+        return Array.prototype.find.call(svg.querySelectorAll('[data-edge-from][data-edge-to], [data-edge-id]'), function (edge) {
+          var edgeId = edge.getAttribute('data-edge-id') || edge.getAttribute('data-edge-key') || '';
+          var pair = (edge.getAttribute('data-edge-from') || '') + '~' + (edge.getAttribute('data-edge-to') || '');
+          return edgeId === id || pair === id || ('edge:' + pair) === id;
+        }) || null;
+      }
+
+      function edgeShapes(edge) {
+        if (!edge) return [];
+        if (/^(path|line|polyline)$/i.test(edge.tagName)) return [edge];
+        return Array.prototype.slice.call(edge.querySelectorAll('path:not([data-story-pulse-overlay]):not([data-ambient-flow-overlay]), line, polyline'));
+      }
+
+      function boxOf(node) {
+        if (!node) return null;
+        try { return node.getBBox(); } catch (_) { return null; }
+      }
+
+      function unionBoxes(boxes) {
+        var valid = boxes.filter(Boolean);
+        if (!valid.length) return null;
+        var minX = Math.min.apply(Math, valid.map(function (box) { return box.x; }));
+        var minY = Math.min.apply(Math, valid.map(function (box) { return box.y; }));
+        var maxX = Math.max.apply(Math, valid.map(function (box) { return box.x + box.width; }));
+        var maxY = Math.max.apply(Math, valid.map(function (box) { return box.y + box.height; }));
+        return { x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) };
+      }
+
+      function idsOf(step) {
+        if (!step) return [];
+        var seen = Object.create(null);
+        var ids = [];
+        function add(list) {
+          (list || []).forEach(function (id) {
+            if (!id || seen[id]) return;
+            seen[id] = true;
+            ids.push(id);
+          });
+        }
+        add(step.visible);
+        add(step.highlight);
+        add(step.focus && step.focus.nodes);
+        add(step.camera && step.camera.targets);
+        return ids;
+      }
+
+      function cameraTargets(step) {
+        var camera = (step && step.camera) || {};
+        var mode = camera.mode || 'auto';
+        if (mode === 'overview') return { mode: mode, boxes: overviewBox() ? [overviewBox()] : [], ids: [] };
+        if (mode === 'focus' && Array.isArray(camera.targets) && camera.targets.length) {
+          return { mode: mode, boxes: boxesForIds(camera.targets), ids: camera.targets.slice() };
+        }
+        var ids = [];
+        function add(list) {
+          (list || []).forEach(function (id) { if (id && ids.indexOf(id) === -1) ids.push(id); });
+        }
+        if (Array.isArray(step && step.focus)) add(step.focus);
+        else add(step && step.focus && step.focus.nodes);
+        add(step && step.highlight);
+        add(step && step.trace && step.trace.edges);
+        if (!ids.length) add(idsOf(step));
+        return { mode: mode, boxes: boxesForIds(ids), ids: ids };
+      }
+
+      function overviewBox() {
+        var box = viewBox();
+        if (!box || box.width <= 0 || box.height <= 0) return null;
+        return { x: box.x, y: box.y, width: box.width, height: box.height };
+      }
+
+      function boxesForIds(ids) {
+        return (ids || []).map(function (id) {
+          return boxOf(findNode(id)) || boxOf(findEdge(id));
+        }).filter(Boolean);
+      }
+
+      function metrics() {
+        if (Archify.view && typeof Archify.view.contentMetrics === 'function') return Archify.view.contentMetrics();
+        var box = viewBox();
+        if (!svg || !box || box.width <= 0) return null;
+        var width = svg.clientWidth || 1;
+        var height = svg.clientHeight || 1;
+        var scale = Math.min(width / box.width, height / box.height);
+        return {
+          width: width,
+          height: height,
+          scale: scale,
+          offsetX: (width - box.width * scale) / 2,
+          offsetY: (height - box.height * scale) / 2
+        };
+      }
+
+      function containerRect() {
+        return (container || svg).getBoundingClientRect();
+      }
+
+      function contentPoint(box, m, vb) {
+        return {
+          x: m.offsetX + (box.x - vb.x) * m.scale,
+          y: m.offsetY + (box.y - vb.y) * m.scale,
+          width: Math.max(1, box.width * m.scale),
+          height: Math.max(1, box.height * m.scale)
+        };
+      }
+
+      function projectBox(box, pose, m, origin, vb) {
+        var content = contentPoint(box, m, vb);
+        var left = origin.left + pose.x + content.x * pose.scale;
+        var top = origin.top + pose.y + content.y * pose.scale;
+        var width = content.width * pose.scale;
+        var height = content.height * pose.scale;
+        return { left: left, top: top, right: left + width, bottom: top + height, width: width, height: height };
+      }
+
+      function overlapArea(a, b) {
+        if (!a || !b) return 0;
+        var w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        var h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        return w > 0 && h > 0 ? w * h : 0;
+      }
+
+      function cardSlot(anchor, size) {
+        var vw = window.innerWidth;
+        var vh = window.innerHeight;
+        var width = size && size.width || CARD_W;
+        var height = size && size.height || CARD_H;
+        var top = 112;
+        var bottomGap = 118;
+        if (anchor === 'top-left') return { left: 30, top: top, right: 30 + width, bottom: top + height, width: width, height: height };
+        if (anchor === 'bottom-left') {
+          var blTop = vh - bottomGap - height;
+          return { left: 40, top: blTop, right: 40 + width, bottom: blTop + height, width: width, height: height };
+        }
+        if (anchor === 'bottom-right') {
+          var brLeft = vw - 30 - width;
+          var brTop = vh - bottomGap - height;
+          return { left: brLeft, top: brTop, right: brLeft + width, bottom: brTop + height, width: width, height: height };
+        }
+        var trLeft = vw - 30 - width;
+        return { left: trLeft, top: top, right: trLeft + width, bottom: top + height, width: width, height: height };
+      }
+
+      function panelSlot(size) {
+        if (!size) return null;
+        var vh = window.innerHeight;
+        var width = size.width || PANEL_W;
+        var height = size.height || PANEL_H;
+        var top = vh - 118 - height;
+        return { left: 40, top: top, right: 40 + width, bottom: top + height, width: width, height: height };
+      }
+
+      function barSlot() {
+        var vw = window.innerWidth;
+        var vh = window.innerHeight;
+        var width = bar ? Math.max(280, bar.getBoundingClientRect().width) : 640;
+        var height = 64;
+        var left = (vw - width) / 2;
+        var top = vh - 24 - height;
+        return { left: left, top: top, right: left + width, bottom: vh - 16, width: width, height: height };
+      }
+
+      function measuredCard() {
+        if (!cardEl || cardEl.hidden) return { width: CARD_W, height: CARD_H };
+        var rect = cardEl.getBoundingClientRect();
+        return {
+          width: Math.max(320, rect.width || CARD_W),
+          height: Math.max(120, rect.height || CARD_H)
+        };
+      }
+
+      function measuredPanel() {
+        if (!panelEl || panelEl.hidden) return null;
+        var rect = panelEl.getBoundingClientRect();
+        if (rect.width < 8 || rect.height < 8) return { width: PANEL_W, height: PANEL_H };
+        return { width: rect.width, height: rect.height };
+      }
+
+      function preferredAnchor(step) {
+        var anchor = step && step.card && step.card.anchor;
+        if (anchor && anchor !== 'auto' && CARD_ORDER.indexOf(anchor) !== -1) return anchor;
+        return 'top-right';
+      }
+
+      function scoreAnchor(anchor, pose, nodeBoxes, panelRect, m, origin, vb) {
+        var slot = cardSlot(anchor, measuredCard());
+        var score = 0;
+        nodeBoxes.forEach(function (box) {
+          score += overlapArea(slot, projectBox(box, pose, m, origin, vb));
+        });
+        if (panelRect) score += overlapArea(slot, panelRect) * 1.4;
+        score += overlapArea(slot, barSlot()) * 2;
+        return score;
+      }
+
+      function chooseAnchor(step, pose, nodeBoxes, panelRect, m, origin, vb) {
+        var preferred = preferredAnchor(step);
+        var order = [preferred].concat(CARD_ORDER.filter(function (name) { return name !== preferred; }));
+        var best = preferred;
+        var bestScore = 1e12;
+        order.forEach(function (anchor) {
+          var score = scoreAnchor(anchor, pose, nodeBoxes, panelRect, m, origin, vb);
+          if (anchor === preferred) score -= 1;
+          if (score < bestScore) {
+            bestScore = score;
+            best = anchor;
+          }
+        });
+        return { anchor: best, score: bestScore };
+      }
+
+      function sheetChromeTop() {
+        var top = window.innerHeight;
+        [cardEl, panelEl, calloutEl, bar, drawer].forEach(function (el) {
+          if (!el || el.hidden) return;
+          var rect = el.getBoundingClientRect();
+          if (rect.width < 8 || rect.height < 8) return;
+          try {
+            if (getComputedStyle(el).display === 'none') return;
+          } catch (_) { return; }
+          top = Math.min(top, rect.top);
+        });
+        if (top >= window.innerHeight - 48) {
+          return window.innerHeight - Math.round(window.innerHeight * 0.42);
+        }
+        return top;
+      }
+
+      function sheetBottomInset() {
+        var chrome = window.innerHeight - sheetChromeTop() + 12;
+        var maxBottom = Math.max(160, window.innerHeight - 220);
+        return Math.max(STEP_BAR_INSET, Math.min(maxBottom, Math.round(chrome)));
+      }
+
+      function usableInsets(anchor, options) {
+        options = options || {};
+        var hasPanel = options.hasPanel;
+        var hasCallout = options.hasCallout;
+        var card = measuredCard();
+        var panel = hasPanel ? (measuredPanel() || { width: PANEL_W, height: PANEL_H }) : null;
+        var insets = {
+          top: HEADER_INSET,
+          bottom: STEP_BAR_INSET,
+          left: 24,
+          right: 24
+        };
+        if (sheetMode()) {
+          insets.top = 24;
+          insets.bottom = sheetBottomInset();
+          return insets;
+        }
+        if (anchor === 'top-right') insets.right += card.width + 20;
+        if (anchor === 'top-left') insets.left += card.width + 20;
+        if (anchor === 'bottom-right') insets.right += card.width + 20;
+        if (anchor === 'bottom-left' && !panel) insets.left += card.width + 20;
+        if (panel) insets.left += panel.width + 20;
+        if (hasCallout) {
+          var callout = calloutSize();
+          insets.top = Math.max(insets.top, HEADER_INSET + 16);
+          insets.bottom = Math.max(insets.bottom, STEP_BAR_INSET + Math.round(callout.height * 0.45));
+        }
+        return insets;
+      }
+
+      function poseForBox(box, insets, zoom) {
+        var m = metrics();
+        var vb = viewBox();
+        var origin = containerRect();
+        if (!m || !vb || !box) return { x: 0, y: 0, scale: 1, mode: 'overview' };
+        var content = contentPoint(box, m, vb);
+        var padding = Number(insets.padding) > 0 ? Number(insets.padding) : 36;
+        var left = Math.max(0, insets.left - origin.left);
+        var top = Math.max(0, insets.top - origin.top);
+        var right = Math.min(m.width, (window.innerWidth - insets.right) - origin.left);
+        var bottom = Math.min(m.height, (window.innerHeight - insets.bottom) - origin.top);
+        if (right - left < 160) {
+          left = 16;
+          right = m.width - 16;
+        }
+        if (bottom - top < 160) {
+          top = Math.max(16, bottom - 220);
+          if (bottom - top < 160) {
+            bottom = Math.min(m.height - 16, top + 220);
+          }
+        }
+        var fit = Math.min((right - left) / (content.width + padding * 2), (bottom - top) / (content.height + padding * 2));
+        var scale = zoom != null ? zoom : fit;
+        scale = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, scale));
+        return {
+          x: (left + right) / 2 - (content.x + content.width / 2) * scale,
+          y: (top + bottom) / 2 - (content.y + content.height / 2) * scale,
+          scale: scale,
+          mode: 'semantic'
+        };
+      }
+
+      function overlayHit(pose, nodeBoxes, overlayRects, m, origin, vb) {
+        var hit = 0;
+        (overlayRects || []).forEach(function (rect) {
+          if (!rect) return;
+          nodeBoxes.forEach(function (box) {
+            hit += overlapArea(rect, projectBox(box, pose, m, origin, vb));
+          });
+        });
+        return hit;
+      }
+
+      function biasPose(pose, overlayRects, nodeBoxes, m, origin, vb) {
+        var shifted = { x: pose.x, y: pose.y, scale: pose.scale, mode: pose.mode, overscan: true };
+        var leftWeight = 0;
+        var rightWeight = 0;
+        var topWeight = 0;
+        var bottomWeight = 0;
+        var midX = window.innerWidth / 2;
+        var midY = window.innerHeight / 2;
+        (overlayRects || []).forEach(function (rect) {
+          if (!rect) return;
+          if (rect.left + rect.width / 2 < midX) leftWeight += rect.width;
+          else rightWeight += rect.width;
+          if (rect.top + rect.height / 2 < midY) topWeight += rect.height;
+          else bottomWeight += rect.height;
+        });
+        var i;
+        for (i = 0; i < 12; i += 1) {
+          if (overlayHit(shifted, nodeBoxes, overlayRects, m, origin, vb) <= 1) return shifted;
+          if (rightWeight >= leftWeight) shifted.x -= 28;
+          else shifted.x += 28;
+          if (topWeight >= bottomWeight) shifted.y += 20;
+          else shifted.y -= 20;
+        }
+        return shifted;
+      }
+
+      function applyAnchor(anchor) {
+        currentAnchor = anchor || 'top-right';
+        if (!cardEl) return;
+        cardEl.setAttribute('data-story-anchor', currentAnchor);
+        if (sheetMode()) return;
+        var slot = cardSlot(currentAnchor, measuredCard());
+        cardEl.style.top = slot.top + 'px';
+        cardEl.style.left = slot.left + 'px';
+        cardEl.style.right = 'auto';
+        cardEl.style.bottom = 'auto';
+      }
+
+      function frameStep(step, options) {
+        options = options || {};
+        if (!Archify.view || typeof Archify.view.frameTo !== 'function') {
+          cameraSettled = true;
+          return;
+        }
+        var target = cameraTargets(step);
+        var union = unionBoxes(target.boxes);
+        if (!union) {
+          cameraSettled = true;
+          if (typeof Archify.view.reset === 'function') Archify.view.reset({ automatic: true });
+          return;
+        }
+        var hasPanel = Boolean(step && step.panel);
+        var hasCallout = Boolean(step && step.floatingCallout);
+        var insetOptions = { hasPanel: hasPanel, hasCallout: hasCallout };
+        var m = metrics();
+        var vb = viewBox();
+        var origin = containerRect();
+        var zoom = step && step.camera && step.camera.zoom != null
+          ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Number(step.camera.zoom)))
+          : null;
+        var padding = step && step.camera && step.camera.padding != null ? Number(step.camera.padding) : 36;
+        var firstInsets = usableInsets(preferredAnchor(step), insetOptions);
+        firstInsets.padding = padding;
+        var pose = poseForBox(union, firstInsets, zoom);
+        var panelRect = hasPanel && !sheetMode()
+          ? panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H })
+          : null;
+        var choice = sheetMode()
+          ? { anchor: preferredAnchor(step), score: 0 }
+          : chooseAnchor(step, pose, target.boxes, panelRect, m, origin, vb);
+        var insets = usableInsets(choice.anchor, insetOptions);
+        insets.padding = padding;
+        pose = poseForBox(union, insets, zoom);
+        pose.overscan = true;
+        var overlayRects = [];
+        if (!sheetMode()) {
+          overlayRects.push(cardSlot(choice.anchor, measuredCard()));
+          if (panelRect) overlayRects.push(panelRect);
+        }
+        if (overlayHit(pose, target.boxes, overlayRects, m, origin, vb) > 1) {
+          pose = biasPose(pose, overlayRects, target.boxes, m, origin, vb);
+        }
+        applyAnchor(choice.anchor);
+        var duration = step && step.camera && step.camera.durationMs != null
+          ? Number(step.camera.durationMs)
+          : 520;
+        var generation = ++frameGeneration;
+        cameraSettled = false;
+        var transaction = Archify.view.frameTo(pose, {
+          duration: duration,
+          easing: 'easeInOutCubic',
+          instant: options.instant === true || reducedMotion(),
+          padding: padding,
+          overscan: true
+        });
+        if (transaction && transaction.finished) {
+          if (transaction.settled) cameraSettled = true;
+          else {
+            transaction.finished.then(function () {
+              if (generation !== frameGeneration) return;
+              cameraSettled = !Archify.view || typeof Archify.view.settled !== 'function' || Archify.view.settled();
+            });
+          }
+        } else cameraSettled = true;
+      }
+
+      function shapeLength(shape) {
+        try {
+          if (typeof shape.getTotalLength === 'function') return shape.getTotalLength();
+        } catch (_) {}
+        return 0;
+      }
+
+      function motionLive() {
+        if (document.hidden || reducedMotion()) return false;
+        if (document.documentElement.getAttribute('data-motion') === 'still') return false;
+        if (Archify.motionGovernor && Archify.motionGovernor.capable &&
+            document.documentElement.getAttribute('data-motion') !== 'live') return false;
+        return !(Archify.motionGovernor && Archify.motionGovernor.isPaused());
+      }
+
+      function releasePulseOwner(options) {
+        options = options || {};
+        if (pulseOwnerToken && options.release !== false && Archify.motionGovernor) {
+          var token = pulseOwnerToken;
+          pulseOwnerToken = 0;
+          Archify.motionGovernor.release(token);
+        } else if (options.release === false) pulseOwnerToken = 0;
+      }
+
+      function stopPulses(options) {
+        if (pulseRaf) cancelAnimationFrame(pulseRaf);
+        pulseRaf = 0;
+        pulseEdges = [];
+        releasePulseOwner(options);
+        if (!svg) return;
+        Array.prototype.forEach.call(svg.querySelectorAll('[data-story-pulse-overlay]'), function (node) {
+          if (node.parentNode) node.parentNode.removeChild(node);
+        });
+      }
+
+      function startPulses(step) {
+        stopPulses();
+        if (!svg || !step || !step.trace || step.trace.pulse === false) return;
+        if (!motionLive()) return;
+        var ids = Array.isArray(step.trace.edges) ? step.trace.edges : [];
+        if (!ids.length) return;
+        var overlay = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        overlay.setAttribute('data-story-pulse-overlay', '');
+        overlay.setAttribute('class', 'story-pulse-overlay');
+        overlay.setAttribute('pointer-events', 'none');
+        svg.appendChild(overlay);
+        ids.forEach(function (id) {
+          var edge = findEdge(id);
+          if (!edge) return;
+          edgeShapes(edge).forEach(function (shape) {
+            var len = shapeLength(shape);
+            if (len <= 0) return;
+            var glow = shape.cloneNode(false);
+            var march = shape.cloneNode(false);
+            if (shape.getAttribute('data-motion-path')) {
+              glow.setAttribute('d', shape.getAttribute('data-motion-path'));
+              march.setAttribute('d', shape.getAttribute('data-motion-path'));
+            }
+            glow.setAttribute('fill', 'none');
+            glow.setAttribute('class', 'story-pulse-glow');
+            glow.removeAttribute('marker-end');
+            glow.removeAttribute('marker-start');
+            march.setAttribute('fill', 'none');
+            march.setAttribute('class', 'story-pulse-march');
+            march.setAttribute('stroke-dasharray', '11 9');
+            march.removeAttribute('marker-end');
+            var dots = [0, 1].map(function () {
+              var group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+              group.setAttribute('class', 'story-pulse-dot');
+              var halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+              halo.setAttribute('r', '9');
+              halo.setAttribute('class', 'story-pulse-halo');
+              var core = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+              core.setAttribute('r', '3.6');
+              core.setAttribute('class', 'story-pulse-core');
+              group.appendChild(halo);
+              group.appendChild(core);
+              return group;
+            });
+            overlay.appendChild(glow);
+            overlay.appendChild(march);
+            dots.forEach(function (dot) { overlay.appendChild(dot); });
+            pulseEdges.push({ shape: shape, glow: glow, march: march, dots: dots, len: len });
+          });
+        });
+        if (!pulseEdges.length) return;
+        if (Archify.motionGovernor && Archify.motionGovernor.capable) {
+          pulseOwnerToken = Archify.motionGovernor.claim('story', function () {
+            stopPulses({ release: false });
+          });
+        }
+        var tick = function (now) {
+          if (!motionLive() || !pulseEdges.length) {
+            pulseRaf = 0;
+            stopPulses();
+            return;
+          }
+          var t = now / 1000;
+          pulseEdges.forEach(function (entry) {
+            entry.march.setAttribute('stroke-dashoffset', String((-t * 26).toFixed(2)));
+            entry.dots.forEach(function (dot, index) {
+              var pos = (((t * 220 + index * entry.len / 2) % entry.len) + entry.len) % entry.len;
+              try {
+                var point = entry.shape.getPointAtLength(pos);
+                dot.setAttribute('transform', 'translate(' + point.x + ',' + point.y + ')');
+              } catch (_) {}
+            });
+          });
+          pulseRaf = requestAnimationFrame(tick);
+        };
+        pulseRaf = requestAnimationFrame(tick);
+      }
+
+      function screenAnchor(callout) {
+        if (!callout) return null;
+        if (callout.targetType === 'node') {
+          var node = findNode(callout.targetId);
+          if (!node) return null;
+          var nodeRect = node.getBoundingClientRect();
+          return { x: nodeRect.left + nodeRect.width / 2, y: nodeRect.top + nodeRect.height / 2, rect: nodeRect };
+        }
+        var edge = findEdge(callout.targetId);
+        if (!edge) return null;
+        var shapes = edgeShapes(edge);
+        var shape = shapes[0];
+        if (shape && typeof shape.getTotalLength === 'function' && typeof shape.getPointAtLength === 'function') {
+          try {
+            var len = shape.getTotalLength();
+            var mid = shape.getPointAtLength(len / 2);
+            var ctm = shape.getScreenCTM();
+            if (ctm) {
+              return {
+                x: ctm.a * mid.x + ctm.c * mid.y + ctm.e,
+                y: ctm.b * mid.x + ctm.d * mid.y + ctm.f,
+                rect: edge.getBoundingClientRect()
+              };
+            }
+          } catch (_) {}
+        }
+        var edgeRect = edge.getBoundingClientRect();
+        return { x: edgeRect.left + edgeRect.width / 2, y: edgeRect.top + edgeRect.height / 2, rect: edgeRect };
+      }
+
+      function calloutSize() {
+        if (!calloutEl || calloutEl.hidden) return { width: CALLOUT_W, height: CALLOUT_H };
+        var rect = calloutEl.getBoundingClientRect();
+        return {
+          width: Math.max(280, rect.width || CALLOUT_W),
+          height: Math.max(96, rect.height || CALLOUT_H)
+        };
+      }
+
+      function activeNodeRects(step) {
+        var ids = [];
+        function add(list) {
+          (list || []).forEach(function (id) {
+            if (id && ids.indexOf(id) === -1) ids.push(id);
+          });
+        }
+        if (Array.isArray(step && step.focus)) add(step.focus);
+        else add(step && step.focus && step.focus.nodes);
+        add(step && step.highlight);
+        add(step && step.camera && step.camera.targets);
+        add(step && step.visible);
+        var rects = [];
+        ids.forEach(function (id) {
+          var node = findNode(id);
+          if (!node) return;
+          var rect = node.getBoundingClientRect();
+          if (rect.width >= 4 && rect.height >= 4) {
+            rects.push({
+              left: rect.left,
+              top: rect.top,
+              right: rect.right,
+              bottom: rect.bottom,
+              width: rect.width,
+              height: rect.height
+            });
+          }
+        });
+        return rects;
+      }
+
+      function placeCallout(step) {
+        if (!calloutEl || calloutEl.hidden || sheetMode()) return;
+        var callout = step && step.floatingCallout;
+        var anchor = screenAnchor(callout);
+        if (!anchor) return;
+        var size = calloutSize();
+        var gap = 18;
+        var vw = window.innerWidth;
+        var vh = window.innerHeight;
+        var preferred = callout.side && callout.side !== 'auto' ? callout.side : 'right';
+        var order = [preferred, 'right', 'left', 'top', 'bottom'].filter(function (side, index, list) {
+          return list.indexOf(side) === index;
+        });
+        var chromeObstacles = [cardSlot(currentAnchor, measuredCard()), barSlot()];
+        var panelRect = measuredPanel() ? panelSlot(measuredPanel()) : null;
+        if (panelRect) chromeObstacles.push(panelRect);
+        if (anchor.rect) chromeObstacles.push(anchor.rect);
+        var nodeObstacles = activeNodeRects(step);
+        function clampRect(left, top, side) {
+          left = Math.max(16, Math.min(vw - size.width - 16, left));
+          top = Math.max(HEADER_INSET, Math.min(vh - STEP_BAR_INSET - size.height, top));
+          return { left: left, top: top, right: left + size.width, bottom: top + size.height, width: size.width, height: size.height, side: side };
+        }
+        function rectFor(side) {
+          var left = anchor.x - size.width / 2;
+          var top = anchor.y - size.height / 2;
+          if (side === 'right') { left = anchor.x + gap; top = anchor.y - size.height / 2; }
+          if (side === 'left') { left = anchor.x - gap - size.width; top = anchor.y - size.height / 2; }
+          if (side === 'top') { left = anchor.x - size.width / 2; top = anchor.y - gap - size.height; }
+          if (side === 'bottom') { left = anchor.x - size.width / 2; top = anchor.y + gap; }
+          return clampRect(left, top, side);
+        }
+        function nudgeClear(rect) {
+          var shifted = {
+            left: rect.left,
+            top: rect.top,
+            right: rect.right,
+            bottom: rect.bottom,
+            width: rect.width,
+            height: rect.height,
+            side: rect.side
+          };
+          var i;
+          for (i = 0; i < 16; i += 1) {
+            var pushX = 0;
+            var pushY = 0;
+            var hit = 0;
+            nodeObstacles.forEach(function (node) {
+              var a = overlapArea(shifted, node);
+              if (a <= 0) return;
+              hit += a;
+              if (rect.side === 'right') pushX = Math.max(pushX, node.right + gap - shifted.left);
+              else if (rect.side === 'left') pushX = Math.min(pushX, node.left - gap - shifted.right);
+              else if (rect.side === 'top') pushY = Math.min(pushY, node.top - gap - shifted.bottom);
+              else pushY = Math.max(pushY, node.bottom + gap - shifted.top);
+            });
+            if (hit <= 1) return shifted;
+            if (rect.side === 'top' || rect.side === 'bottom') {
+              shifted = clampRect(shifted.left, shifted.top + (pushY || (rect.side === 'top' ? -24 : 24)), rect.side);
+            } else {
+              shifted = clampRect(shifted.left + (pushX || (rect.side === 'right' ? 24 : -24)), shifted.top, rect.side);
+            }
+          }
+          return shifted;
+        }
+        var best = nudgeClear(rectFor(preferred));
+        var bestHit = 1e12;
+        order.forEach(function (side) {
+          var rect = nudgeClear(rectFor(side));
+          var hit = 0;
+          chromeObstacles.forEach(function (obstacle) { hit += overlapArea(rect, obstacle); });
+          nodeObstacles.forEach(function (obstacle) { hit += overlapArea(rect, obstacle) * 8; });
+          if (side === preferred) hit -= 1;
+          if (hit < bestHit) {
+            bestHit = hit;
+            best = rect;
+          }
+        });
+        currentCalloutSide = best.side;
+        calloutEl.setAttribute('data-story-callout-side', currentCalloutSide);
+        calloutEl.style.left = best.left + 'px';
+        calloutEl.style.top = best.top + 'px';
+      }
+
+      function schedulePlaceCallout() {
+        if (calloutRaf) return;
+        calloutRaf = requestAnimationFrame(function () {
+          calloutRaf = 0;
+          var step = api && typeof api.step === 'function' ? api.step() : null;
+          placeCallout(step);
+        });
+      }
+
+      function placeSheet() {
+        var mobile = sheetMode();
+        sheetModeFlag = mobile;
+        if (!host) return;
+        if (mobile) host.setAttribute('data-story-sheet-mode', 'true');
+        else host.removeAttribute('data-story-sheet-mode');
+        document.documentElement.toggleAttribute('data-story-sheet-mode', mobile);
+        if (!drawer) return;
+        if (mobile && !drawer.hidden) {
+          if (drawer.parentNode !== document.body) document.body.appendChild(drawer);
+          drawer.setAttribute('data-story-sheet', 'true');
+        } else if (!mobile) {
+          if (host && drawer.parentNode !== host) host.appendChild(drawer);
+          drawer.removeAttribute('data-story-sheet');
+        }
+      }
+
+      function renderOverlays(state) {
+        var step = (state && state.steps && state.steps[state.stepIndex]) || (api && api.step && api.step()) || {};
+        if (overlays()) {
+          overlays().renderExplanationCard(cardEl, {
+            title: step.title,
+            body: step.body,
+            stepIndex: state.stepIndex || 0,
+            stepCount: (state.steps || []).length || 1
+          });
+          overlays().renderPanel(panelEl, step.panel || null);
+          overlays().renderFloatingCallout(calloutEl, step.floatingCallout || null);
+        }
+        if (cardEl) cardEl.hidden = sheetMode() && Boolean(state && state.nodeId);
+        if (panelEl) panelEl.hidden = !step.panel || (sheetMode() && Boolean(state && state.nodeId));
+        if (calloutEl) calloutEl.hidden = !step.floatingCallout || (sheetMode() && Boolean(state && state.nodeId));
+        applyAnchor(currentAnchor);
+        if (sheetMode()) {
+          if (calloutEl) {
+            calloutEl.style.left = '';
+            calloutEl.style.top = '';
+            calloutEl.removeAttribute('data-story-callout-side');
+          }
+        } else placeCallout(step);
+        placeSheet();
+      }
+
+      function syncBar(state) {
+        if (!bar) return;
+        var steps = state.steps || [];
+        var index = state.stepIndex || 0;
+        countEl.textContent = pad(index) + ' / ' + String(steps.length).padStart(2, '0');
+        prevBtn.disabled = index <= 0;
+        nextBtn.disabled = index >= steps.length - 1;
+        while (segments.firstChild) segments.removeChild(segments.firstChild);
+        steps.forEach(function (entry, i) {
+          var btn = el('button', {
+            type: 'button',
+            class: 'story-step-segment',
+            role: 'tab',
+            'data-story-step-index': String(i),
+            'aria-selected': i === index ? 'true' : 'false'
+          }, [
+            el('span', { class: 'story-step-segment-n', text: pad(i) }),
+            el('span', { class: 'story-step-segment-title', text: entry.title || '' })
+          ]);
+          if (i < index) btn.setAttribute('data-story-done-step', '');
+          if (i === index) {
+            btn.setAttribute('data-story-active-step', '');
+            requestAnimationFrame(function () {
+              if (typeof btn.scrollIntoView === 'function') {
+                try { btn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }); }
+                catch (_) { btn.scrollIntoView(false); }
+              }
+            });
+          }
+          btn.addEventListener('click', function () { api.goto(i); });
+          segments.appendChild(btn);
+        });
+      }
+
+      function onCameraFrame(pose) {
+        lastPose = pose || lastPose;
+        schedulePlaceCallout();
+      }
+
+      function mount(controller, root) {
+        api = controller;
+        svg = root.querySelector('.diagram-container svg');
+        container = root.querySelector('.diagram-container');
+        host = el('div', {
+          class: 'story-chrome story-stage no-print',
+          'data-story-chrome': 'stage',
+          'data-story-stage': ''
+        });
+        cardEl = el('aside', {
+          class: 'story-card',
+          'data-story-card': '',
+          'data-story-overlay': 'card'
+        });
+        panelEl = el('aside', {
+          class: 'story-panel',
+          'data-story-panel': '',
+          'data-story-overlay': 'panel',
+          hidden: true
+        });
+        calloutEl = el('aside', {
+          class: 'story-callout',
+          'data-story-callout': '',
+          'data-story-overlay': 'callout',
+          hidden: true
+        });
+        prevBtn = el('button', {
+          type: 'button',
+          class: 'story-nav-btn story-nav-prev',
+          'data-story-action': 'prev',
+          text: text('viewer.story.prev')
+        });
+        nextBtn = el('button', {
+          type: 'button',
+          class: 'story-nav-btn story-nav-next',
+          'data-story-action': 'next',
+          text: text('viewer.story.nextStep')
+        });
+        countEl = el('span', {
+          class: 'story-step-count',
+          'data-story-counter': '',
+          'aria-live': 'polite'
+        });
+        segments = el('div', {
+          class: 'story-step-segments',
+          role: 'tablist',
+          'aria-label': text('viewer.story.steps')
+        });
+        bar = el('nav', {
+          class: 'story-stepper story-stage-bar',
+          'data-story-stepper': '',
+          role: 'navigation',
+          'aria-label': text('viewer.story.steps')
+        }, [
+          el('div', { class: 'story-stepper-row' }, [prevBtn, countEl, segments, nextBtn])
+        ]);
+        drawer = el('aside', {
+          class: 'story-drawer',
+          'data-story-drawer': '',
+          hidden: true,
+          role: 'region',
+          'aria-label': text('viewer.story.info')
+        }, [
+          el('div', { class: 'story-sheet-handle', 'aria-hidden': 'true' }),
+          info = el('div', { class: 'story-drawer-body', 'data-story-info-host': '' })
+        ]);
+        host.appendChild(cardEl);
+        host.appendChild(panelEl);
+        host.appendChild(calloutEl);
+        host.appendChild(drawer);
+        host.appendChild(bar);
+        (root.body || document.body).appendChild(host);
+        prevBtn.addEventListener('click', function () { api.prev(); });
+        nextBtn.addEventListener('click', function () { api.next(); });
+        window.addEventListener('resize', onResize);
+        if (Archify.view && typeof Archify.view.onFrame === 'function') {
+          unsubCamera = Archify.view.onFrame(onCameraFrame);
+        }
+        document.addEventListener('visibilitychange', onVisibility);
+        lastMotionState = document.documentElement.getAttribute('data-motion');
+        if (typeof MutationObserver !== 'undefined') {
+          motionObserver = new MutationObserver(onMotionChange);
+          motionObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] });
+        }
+        placeSheet();
+        return host;
+      }
+
+      function onMotionChange() {
+        var next = document.documentElement.getAttribute('data-motion');
+        if (next === lastMotionState) return;
+        lastMotionState = next;
+        var step = api && typeof api.step === 'function' ? api.step() : null;
+        if (motionLive() && step && !pulseRaf) startPulses(step);
+        else if (!motionLive()) stopPulses();
+      }
+
+      function onVisibility() {
+        var step = api && typeof api.step === 'function' ? api.step() : null;
+        if (!motionLive()) stopPulses();
+        else if (step) startPulses(step);
+      }
+
+      function onResize() {
+        if (resizeRaf) return;
+        resizeRaf = requestAnimationFrame(function () {
+          resizeRaf = 0;
+          if (!api) return;
+          var state = snapshotState();
+          renderOverlays(state);
+          frameStep(api.step && api.step(), { instant: true });
+        });
+      }
+
+      function snapshotState() {
+        return {
+          steps: api && api.document && api.document() ? api.document().steps : [],
+          stepIndex: api && api.stepIndex ? api.stepIndex() : 0,
+          nodeId: api && api.nodeId ? api.nodeId() : null
+        };
+      }
+
+      function unmount() {
+        window.removeEventListener('resize', onResize);
+        document.removeEventListener('visibilitychange', onVisibility);
+        if (motionObserver) {
+          motionObserver.disconnect();
+          motionObserver = null;
+        }
+        if (typeof unsubCamera === 'function') unsubCamera();
+        if (calloutRaf) cancelAnimationFrame(calloutRaf);
+        if (resizeRaf) cancelAnimationFrame(resizeRaf);
+        calloutRaf = 0;
+        resizeRaf = 0;
+        frameGeneration += 1;
+        lastStepId = null;
+        lastMotionState = null;
+        stopPulses();
+        if (drawer && drawer.parentNode) drawer.parentNode.removeChild(drawer);
+        if (host && host.parentNode) host.parentNode.removeChild(host);
+        document.documentElement.removeAttribute('data-story-sheet-mode');
+        host = cardEl = panelEl = calloutEl = bar = prevBtn = nextBtn = countEl = segments = drawer = info = api = svg = container = null;
+      }
+
+      function sync(state) {
+        if (!host) return;
+        syncBar(state);
+        renderOverlays(state);
+        var step = (state.steps || [])[state.stepIndex] || null;
+        var stepId = step && step.id;
+        if (stepId !== lastStepId) {
+          lastStepId = stepId;
+          frameStep(step, { instant: false });
+          startPulses(step);
+        } else {
+          placeCallout(step);
+        }
+      }
+
+      function showInfo(payload) {
+        if (!drawer || !Archify.storyInfoRenderer) return;
+        drawer.hidden = false;
+        Archify.storyInfoRenderer.render(info, payload);
+        placeSheet();
+      }
+
+      function hideInfo() {
+        if (!drawer) return;
+        drawer.hidden = true;
+        if (info && Archify.storyInfoRenderer) Archify.storyInfoRenderer.clear(info);
+        placeSheet();
+      }
+
+      function inspect() {
+        var step = api && typeof api.step === 'function' ? api.step() : null;
+        var sample = Archify.view && typeof Archify.view.sample === 'function'
+          ? Archify.view.sample()
+          : lastPose;
+        return {
+          camera: {
+            x: sample && sample.x,
+            y: sample && sample.y,
+            tx: sample && sample.x,
+            ty: sample && sample.y,
+            scale: sample && sample.scale,
+            mode: sample && sample.mode,
+            settled: cameraSettled && (!Archify.view || typeof Archify.view.settled !== 'function' || Archify.view.settled())
+          },
+          cameraSettled: cameraSettled && (!Archify.view || typeof Archify.view.settled !== 'function' || Archify.view.settled()),
+          overlays: {
+            card: cardEl && !cardEl.hidden ? { anchor: currentAnchor } : null,
+            panel: step && step.panel ? { type: step.panel.type } : null,
+            floatingCallout: step && step.floatingCallout
+              ? { targetId: step.floatingCallout.targetId, targetType: step.floatingCallout.targetType, side: currentCalloutSide }
+              : null
+          }
+        };
+      }
+
+      return {
+        name: 'stage',
+        mount: mount,
+        unmount: unmount,
+        sync: sync,
+        showInfo: showInfo,
+        hideInfo: hideInfo,
+        infoHost: function () { return info; },
+        frame: frameStep,
+        inspect: inspect
+      };
+    })();
+
+
+    /* ============================================================
        Story Layout A — stepper. A docked bar below the canvas plus an
        explanation/Passport drawer between the canvas and the stepper.
        ============================================================ */
@@ -13658,7 +15508,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
        ============================================================ */
     window.ArchifyStory = {
       state: function () {
-        return { step: -1, stepCount: 0, visible: [], highlighted: [], selected: null, layout: null, panel: null };
+        return {
+          step: -1,
+          stepCount: 0,
+          visible: [],
+          highlighted: [],
+          selected: null,
+          layout: null,
+          panel: null,
+          camera: null,
+          overlays: null,
+          cameraSettled: true
+        };
       },
       goTo: function () { return false; },
       next: function () { return false; },
@@ -13705,7 +15566,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var adapter = null;
       var badges = [];
       var writingHash = false;
-      var LAYOUTS = { stepper: true, popover: true, rail: true };
+      var LAYOUTS = { stage: true, stepper: true, popover: true, rail: true };
+      var LEGACY_LAYOUTS = { stepper: true, popover: true, rail: true };
 
       try { documentPayload = JSON.parse(dataNode.textContent || '{}'); } catch (_) { documentPayload = null; }
       if (!documentPayload || !Array.isArray(documentPayload.steps) || !documentPayload.steps.length) {
@@ -13714,7 +15576,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       layoutName = LAYOUTS[html.getAttribute('data-story-layout')]
         ? html.getAttribute('data-story-layout')
-        : (LAYOUTS[documentPayload.layout] ? documentPayload.layout : 'stepper');
+        : (LAYOUTS[documentPayload.layout] ? documentPayload.layout : 'stage');
+      if (LEGACY_LAYOUTS[layoutName] && !(Archify.storyLayouts && Archify.storyLayouts[layoutName])) {
+        layoutName = 'stage';
+      }
       steps = documentPayload.steps;
       elements = documentPayload.elements && typeof documentPayload.elements === 'object'
         ? documentPayload.elements
@@ -13724,7 +15589,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       html.setAttribute('data-story-active', 'true');
       disableGuidedViews();
 
-      adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName]) || (Archify.storyLayouts && Archify.storyLayouts.stepper) || null;
+      adapter = (Archify.storyLayouts && Archify.storyLayouts[layoutName])
+        || (Archify.storyLayouts && Archify.storyLayouts.stage)
+        || (Archify.storyLayouts && Archify.storyLayouts.stepper)
+        || null;
       if (adapter && typeof adapter.mount === 'function') adapter.mount(publicApi(), document);
 
       var boot = readHash(0);
@@ -13905,6 +15773,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         });
         markTrace(step);
         drawBadges(highlighted, stepIndex);
+        if (layoutName === 'stage') return;
         if (Archify.focusHandoff && typeof Archify.focusHandoff.beginHandoff === 'function' && !options.instant) {
           Archify.focusHandoff.beginHandoff(previous, visible.length ? visible : highlighted, {
             reason: 'story-step',
@@ -13956,6 +15825,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function storyState() {
         var step = currentStep();
+        var extras = adapter && typeof adapter.inspect === 'function' ? adapter.inspect() : {};
         return {
           step: stepIndex,
           stepCount: steps.length,
@@ -13963,7 +15833,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           highlighted: highlightIds(step).filter(function (id) { return findNode(id); }),
           selected: openNodeId,
           layout: layoutName,
-          panel: face === 'details' ? 'passport' : (face === 'explanation' ? 'explanation' : null)
+          panel: face === 'details' ? 'passport' : (face === 'explanation' ? 'explanation' : null),
+          camera: extras.camera || null,
+          overlays: extras.overlays || null,
+          cameraSettled: extras.cameraSettled !== false
         };
       }
 
@@ -13991,6 +15864,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function restoreStepView(options) {
         options = options || {};
         applyStep(currentStep(), { instant: options.instant !== false });
+        if (layoutName === 'stage' && adapter && typeof adapter.frame === 'function') {
+          adapter.frame(currentStep(), { instant: true });
+          return;
+        }
         if (Archify.focusHandoff && typeof Archify.focusHandoff.restoreView === 'function') {
           Archify.focusHandoff.restoreView({ reason: 'story-restore', instant: true });
         }
@@ -14125,7 +16002,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function storyChromeTarget(target) {
         if (!target || typeof target.closest !== 'function') return false;
-        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card]'));
+        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card], [data-story-card], [data-story-panel], [data-story-callout], [data-story-stage]'));
       }
 
       function diagramTarget(target) {
@@ -14198,7 +16075,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           openNode(node.getAttribute('data-node-id'));
           return;
         }
-        if (openNodeId && event.target.closest && !event.target.closest('[data-story-chrome], [data-story-popover], [data-story-drawer], [data-story-sheet], .focus-chip')) {
+        if (openNodeId && event.target.closest && !event.target.closest('[data-story-chrome], [data-story-popover], [data-story-drawer], [data-story-sheet], [data-story-card], [data-story-panel], [data-story-callout], .focus-chip')) {
           if (container && container.contains(event.target)) closeInfo();
         }
       }
@@ -15513,12 +17390,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var originalFlowAlignment = container.style.getPropertyValue('align-items');
       var originalFlowAlignmentPriority = container.style.getPropertyPriority('align-items');
       var compactPageFlow = false;
+      var frameListeners = [];
 
       var viewBox = svg.viewBox && svg.viewBox.baseVal;
 
       function clamp() {
         var width = svg.clientWidth || 1;
         var height = svg.clientHeight || 1;
+        if (state.overscan) {
+          var slackX = Math.max(width * 0.5, 280);
+          var slackY = Math.max(height * 0.5, 280);
+          var minX = width - width * Math.max(state.scale, 1) - slackX;
+          var maxX = slackX;
+          var minY = height - height * Math.max(state.scale, 1) - slackY;
+          var maxY = slackY;
+          state.x = Math.min(maxX, Math.max(minX, state.x));
+          state.y = Math.min(maxY, Math.max(minY, state.y));
+          return;
+        }
         if (state.scale < 1) {
           var visibleWidth = Math.min(width, container.clientWidth);
           var availableX = visibleWidth - width * state.scale;
@@ -15633,7 +17522,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           return Math.round(value * 1000) / 1000 + 'px';
         }).join(' ') + ')';
       }
+      function cameraBusy() {
+        return Boolean(cameraTransaction && !cameraTransaction.settled);
+      }
       function cameraSettled(rendered) {
+        if (cameraBusy()) return false;
         return Math.abs(rendered.scale - state.scale) < 0.001 &&
           Math.abs(rendered.x - state.x) < 0.05 &&
           Math.abs(rendered.y - state.y) < 0.05;
@@ -15687,6 +17580,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
         sample();
       }
+      function notifyFrame(camera) {
+        var i;
+        for (i = 0; i < frameListeners.length; i += 1) {
+          try { frameListeners[i](camera); } catch (_) {}
+        }
+      }
+      function onFrame(listener) {
+        if (typeof listener !== 'function') return function () {};
+        frameListeners.push(listener);
+        return function () {
+          frameListeners = frameListeners.filter(function (entry) { return entry !== listener; });
+        };
+      }
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
       function apply() {
         clamp();
         svg.style.transform = 'translate(' + state.x + 'px,' + state.y + 'px) scale(' + state.scale + ')';
@@ -15700,6 +17609,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (Archify.viewerChromeLayout && typeof Archify.viewerChromeLayout.schedule === 'function') {
           Archify.viewerChromeLayout.schedule();
         }
+        notifyFrame(state);
       }
       function sampleRenderedState() {
         var transform = '';
@@ -15779,6 +17689,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         stopCameraMotion(reason || 'manual', false);
         state = rendered;
         state.mode = 'manual';
+        state.overscan = false;
         apply();
         renderControls();
         if (Archify.routeProbe && Archify.routeProbe.isJourneyPlaying && Archify.routeProbe.isJourneyPlaying()) {
@@ -15986,6 +17897,68 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         cameraFrame = transaction.frame;
         return transaction;
       }
+      function frameTo(target, options) {
+        options = options || {};
+        if (!target) return false;
+        var next = {
+          scale: Math.max(minimumZoom, Math.min(maximumZoom, Number(target.scale) || 1)),
+          x: Number(target.x) || 0,
+          y: Number(target.y) || 0,
+          mode: target.mode || 'semantic',
+          overscan: options.overscan === true || target.overscan === true
+        };
+        var start = sampleRenderedState();
+        stopCameraMotion('replaced', false);
+        var transaction = cameraReceipt(next, options);
+        cameraTransaction = transaction;
+        var instant = options.instant === true || reducedMotion() || document.hidden;
+        if (instant) {
+          state = next;
+          apply();
+          finishCameraTransaction(transaction, reducedMotion() ? 'reduced-motion' : (document.hidden ? 'hidden' : 'complete'));
+          return transaction;
+        }
+        var duration = Number(options.duration);
+        if (!Number.isFinite(duration)) duration = 420;
+        duration = Math.max(0, duration);
+        if (duration === 0) {
+          state = next;
+          apply();
+          finishCameraTransaction(transaction, 'complete');
+          return transaction;
+        }
+        var startedAt = 0;
+        state = { scale: start.scale, x: start.x, y: start.y, mode: next.mode, overscan: next.overscan };
+        apply();
+        container.classList.add('is-camera-moving');
+        container.classList.add('is-camera-transaction');
+        container.setAttribute('data-camera-transaction', String(transaction.id));
+        var step = function (timestamp) {
+          if (cameraTransaction !== transaction || transaction.settled) return;
+          if (!startedAt) startedAt = timestamp;
+          var fraction = Math.max(0, Math.min(1, (timestamp - startedAt) / duration));
+          var eased = easeInOutCubic(fraction);
+          state = {
+            scale: start.scale + (next.scale - start.scale) * eased,
+            x: start.x + (next.x - start.x) * eased,
+            y: start.y + (next.y - start.y) * eased,
+            mode: next.mode,
+            overscan: next.overscan
+          };
+          apply();
+          if (fraction < 1) {
+            transaction.frame = requestAnimationFrame(step);
+            cameraFrame = transaction.frame;
+          } else {
+            state = next;
+            apply();
+            finishCameraTransaction(transaction, 'complete');
+          }
+        };
+        transaction.frame = requestAnimationFrame(step);
+        cameraFrame = transaction.frame;
+        return transaction;
+      }
       function reveal(ids, options) {
         options = options || {};
         if (window.innerWidth > 720) return frameDesktop(ids, options);
@@ -16071,6 +18044,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       });
       container.addEventListener('pointerup', onPointerEnd);
       container.addEventListener('pointercancel', onPointerEnd);
+      container.addEventListener('wheel', function () {
+        if (cameraTransaction && !cameraTransaction.settled) interruptCamera('wheel');
+      }, { passive: true });
       container.addEventListener('scroll', onScroll, { passive: true });
       window.addEventListener('resize', function () {
         if (resizeFrame) cancelAnimationFrame(resizeFrame);
@@ -16104,6 +18080,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         zoomOut: function () { zoom(state.scale - 0.25); },
         reset: reset,
         reveal: reveal,
+        frameTo: frameTo,
+        interrupt: interruptCamera,
+        onFrame: onFrame,
+        sample: sampleRenderedState,
+        settled: function () { return cameraSettled(sampleRenderedState()); },
+        contentMetrics: contentMetrics,
         centerAt: centerAt,
         logicalViewport: logicalViewport,
         sync: syncSemantic,
