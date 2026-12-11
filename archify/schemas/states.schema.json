@@ -92,7 +92,12 @@
         "tradeoffs": { "type": "string", "maxLength": 400 },
         "metrics": {
           "type": "object",
-          "additionalProperties": { "type": ["string", "number"] },
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "number" }
+            ]
+          },
           "maxProperties": 24
         },
         "nodes": {
@@ -107,14 +112,16 @@
         "edges": {
           "type": "object",
           "additionalProperties": { "$ref": "#/$defs/edgeGeometry" }
-        }
+        },
+        "transition": { "$ref": "common.schema.json#/$defs/transitionPreset" }
       }
     },
     "transition": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["nodes", "frames", "edges"],
+      "required": ["nodes", "frames", "edges", "preset"],
       "properties": {
+        "preset": { "$ref": "common.schema.json#/$defs/transitionPreset" },
         "nodes": {
           "type": "object",
           "additionalProperties": { "$ref": "#/$defs/status" }

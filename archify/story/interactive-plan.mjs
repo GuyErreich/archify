@@ -1,3 +1,11 @@
+import {
+  isCameraFrame,
+  isTransitionPreset,
+  storyUsesDirectorStates,
+  TRANSITION_PRESETS,
+  unionNodeFrameIds,
+  validateStoryDirector,
+} from '../director/validate.mjs';
 import { NODE_COLLECTIONS } from '../renderers/shared/node-collections.mjs';
 import { validateSchema } from '../renderers/shared/validator.mjs';
 import { failChoreography, fromStoryBriefToChoreography } from './choreography-plan.mjs';
@@ -15,6 +23,9 @@ const PANEL_DATA_ROW_CAP = { min: 1, max: 6 };
 const FLOATING_CALLOUT_CHIP_CAP = 8;
 const CARD_ANCHORS = new Set(['auto', 'top-right', 'bottom-left', 'top-left', 'bottom-right']);
 const CAMERA_MODES = new Set(['auto', 'overview', 'focus']);
+const CAMERA_COORD_KEYS = new Set([
+  'x', 'y', 'cx', 'cy', 'width', 'height', 'viewBox', 'pan', 'position', 'left', 'top', 'translate',
+]);
 const CALLOUT_SIDES = new Set(['auto', 'right', 'left', 'top', 'bottom']);
 const PANEL_TYPES = new Set(['code-diff', 'precedence', 'data']);
 const DIFF_LINE_KINDS = new Set(['ctx', 'add', 'del']);
@@ -210,6 +221,13 @@ function clipOptional(value, limit) {
 function normalizeCamera(camera, stepId, warnings) {
   const obj = asObject(camera);
   if (!obj) return undefined;
+  for (const key of Object.keys(obj)) {
+    if (!CAMERA_COORD_KEYS.has(key)) continue;
+    fail('story/invalid-camera', `Step "${stepId}" camera.${key} is not allowed; cite node or frame ids with camera.frame.`, {
+      subject: { step: stepId, option: `camera.${key}` },
+      supportedFixes: ['set camera.keepInView to node/frame ids and camera.frame to tight|balanced|wide|overview'],
+    });
+  }
   const resolved = {};
   if (CAMERA_MODES.has(obj.mode)) resolved.mode = obj.mode;
   else if (obj.mode !== undefined) {
@@ -217,6 +235,25 @@ function normalizeCamera(camera, stepId, warnings) {
       subject: { step: stepId, option: 'camera.mode', value: obj.mode },
       supportedFixes: ['pass camera.mode as auto|overview|focus'],
     });
+  }
+  if (obj.frame !== undefined) {
+    if (!isCameraFrame(obj.frame)) {
+      fail('story/invalid-camera', `Step "${stepId}" camera.frame must be tight, balanced, wide, or overview.`, {
+        subject: { step: stepId, option: 'camera.frame', value: obj.frame },
+        supportedFixes: ['pass camera.frame as tight|balanced|wide|overview'],
+      });
+    }
+    resolved.frame = obj.frame;
+  }
+  if (obj.keepInView !== undefined) {
+    if (!Array.isArray(obj.keepInView) || obj.keepInView.length > 24) {
+      fail('story/invalid-camera', `Step "${stepId}" camera.keepInView must be an array of at most 24 node or frame ids.`, {
+        subject: { step: stepId, option: 'camera.keepInView' },
+        supportedFixes: ['pass camera.keepInView as an array of node or frame ids'],
+      });
+    }
+    resolved.keepInView = obj.keepInView.map(String);
+    if (!resolved.frame) resolved.frame = 'balanced';
   }
   if (obj.targets !== undefined) {
     if (!Array.isArray(obj.targets)) {
@@ -436,6 +473,73 @@ function normalizeFloatingCallout(callout, stepId) {
   };
 }
 
+function normalizeDirectorFields(step, id) {
+  const resolved = {};
+  if (step.state !== undefined) {
+    const state = String(step.state).trim();
+    if (!ID_PATTERN.test(state)) {
+      fail('story/invalid-state', `Step "${id}" state must be a director state id.`, {
+        subject: { step: id, option: 'state', value: step.state },
+        supportedFixes: ['set step.state to a compiled director state id'],
+      });
+    }
+    resolved.state = state;
+  }
+  if (step.switchOptions !== undefined) {
+    if (!Array.isArray(step.switchOptions) || step.switchOptions.length < 2 || step.switchOptions.length > 6) {
+      fail('story/invalid-switch', `Step "${id}" switchOptions must list 2 to 6 director state ids.`, {
+        subject: { step: id, option: 'switchOptions' },
+        supportedFixes: ['pass 2 to 6 unique compiled director state ids'],
+      });
+    }
+    resolved.switchOptions = unique(step.switchOptions.map(String));
+    if (resolved.switchOptions.length !== step.switchOptions.length) {
+      fail('story/invalid-switch', `Step "${id}" switchOptions must be unique.`, {
+        subject: { step: id, option: 'switchOptions' },
+        supportedFixes: ['remove duplicate switchOptions ids'],
+      });
+    }
+  }
+  if (step.transition !== undefined && typeof step.transition === 'string') {
+    if (!isTransitionPreset(step.transition)) {
+      fail('story/invalid-transition', `Step "${id}" transition must be a known transitionPreset.`, {
+        subject: { step: id, option: 'transition', value: step.transition },
+        evidence: { allowed: [...TRANSITION_PRESETS] },
+        supportedFixes: [`pass step.transition as ${TRANSITION_PRESETS.join('|')}`],
+      });
+    }
+    resolved.transition = step.transition;
+  }
+  if (step.statePanels !== undefined) {
+    const obj = asObject(step.statePanels);
+    if (!obj) {
+      fail('story/invalid-panel', `Step "${id}" statePanels must be an object of state id to panel.`, {
+        subject: { step: id, option: 'statePanels' },
+        supportedFixes: ['map each director state id to a companion panel'],
+      });
+    }
+    const panels = {};
+    for (const [stateId, panel] of Object.entries(obj)) {
+      if (!ID_PATTERN.test(stateId)) {
+        fail('story/invalid-state', `Step "${id}" statePanels key "${stateId}" is not a valid state id.`, {
+          subject: { step: id, option: 'statePanels', state: stateId },
+          supportedFixes: ['use compiled director state ids as statePanels keys'],
+        });
+      }
+      const normalized = normalizePanel(panel, `${id}:${stateId}`);
+      if (!normalized) {
+        fail('story/invalid-panel', `Step "${id}" statePanels.${stateId} needs a valid companion panel.`, {
+          subject: { step: id, option: 'statePanels', state: stateId },
+          supportedFixes: ['pass a code-diff, precedence, or data panel'],
+        });
+      }
+      panels[stateId] = normalized;
+    }
+    resolved.statePanels = panels;
+  }
+  return resolved;
+}
+
 function stepId(step, index) {
   if (typeof step?.id === 'string' && ID_PATTERN.test(step.id)) return step.id;
   return `step${index + 1}`;
@@ -506,6 +610,7 @@ function compileSteps(spec, { storyNotesFromBrief = new Map(), warnings = [] } =
     const inspect = step.inspect
       || (step.preset === 'inspect' ? { preset: 'inspect', ...(focusIds.length ? { nodes: focusIds } : {}) } : undefined);
     const callouts = step.callouts || collectCallouts(spec, view, highlight);
+    const director = normalizeDirectorFields(step, id);
     const resolved = {
       id,
       view,
@@ -523,6 +628,7 @@ function compileSteps(spec, { storyNotesFromBrief = new Map(), warnings = [] } =
       ...(floatingCallout ? { floatingCallout } : {}),
       ...(detail ? { detail } : {}),
       ...(inspect ? { inspect } : {}),
+      ...director,
     };
     const notes = asObject(step.storyNotes) || storyNotesFromBrief.get(id) || asObject(step.notes);
     if (notes) resolved._storyNotes = notes;
@@ -769,6 +875,35 @@ function knownEdgeIds(indexes, factsByView = {}) {
   return ids;
 }
 
+function diagramNodeFrameIds(diagram) {
+  const ids = new Set();
+  if (!asObject(diagram)) return ids;
+  const collection = NODE_COLLECTIONS[diagram.diagram_type];
+  for (const node of (collection && diagram[collection]) || []) {
+    if (node?.id) ids.add(String(node.id));
+  }
+  for (const key of ['boundaries', 'groups', 'lanes', 'frames', 'stages']) {
+    for (const entry of diagram[key] || []) {
+      if (entry?.id) ids.add(String(entry.id));
+      if (entry?.label) ids.add(String(entry.label));
+    }
+  }
+  return ids;
+}
+
+function cameraTargetIds(step, diagrams, factsByView, elements, payload) {
+  const ids = new Set();
+  for (const id of unionNodeFrameIds(payload)) ids.add(id);
+  for (const id of diagramNodeFrameIds(diagrams?.[step.view])) ids.add(id);
+  for (const node of factsByView?.[step.view]?.nodes || []) {
+    if (node?.id) ids.add(String(node.id));
+  }
+  for (const [id, element] of Object.entries(elements || {})) {
+    if (!step.view || element.view === step.view) ids.add(id);
+  }
+  return ids;
+}
+
 function catalogForView(viewId, diagrams, factsByView, elements, allEdgeIds) {
   const nodes = new Set();
   const edges = new Set();
@@ -795,7 +930,7 @@ function catalogForView(viewId, diagrams, factsByView, elements, allEdgeIds) {
   return { nodes, edges };
 }
 
-function validateRefs(steps, elements, diagrams, viewIdsFromSpec = [], factsByView = {}) {
+function validateRefs(steps, elements, diagrams, viewIdsFromSpec = [], factsByView = {}, payload = null) {
   const viewIds = new Set([
     ...Object.keys(diagrams || {}),
     ...Object.keys(factsByView || {}),
@@ -833,6 +968,15 @@ function validateRefs(steps, elements, diagrams, viewIdsFromSpec = [], factsByVi
         fail('story/broken-ref', `Step "${step.id}" camera.targets cites unknown id "${target}".`, {
           subject: { step: step.id, target },
           supportedFixes: ['cite a node or edge id present in that step view'],
+        });
+      }
+    }
+    const keepIds = cameraTargetIds(step, diagrams, factsByView, elements, payload);
+    for (const target of step.camera?.keepInView || []) {
+      if (!keepIds.has(String(target)) && !catalog.nodes.has(target)) {
+        fail('story/broken-ref', `Step "${step.id}" camera.keepInView cites unknown id "${target}".`, {
+          subject: { step: step.id, target },
+          supportedFixes: ['cite a node or frame id present in the compiled diagram'],
         });
       }
     }
@@ -945,20 +1089,27 @@ export function compileInteractiveStory(input, options = {}) {
     cards: options.cards,
   });
 
+  const directorPayload = options.directorPayload || null;
   validateRefs(
     steps,
     elements,
     diagrams,
     (normalized.spec.views || []).map((view) => view.id).filter(Boolean),
     factsByView,
+    directorPayload,
   );
+  validateStoryDirector(steps, directorPayload, fail);
   warnings.push(...missingExplanationWarnings(steps, elements));
+  const showSwitcher = normalized.spec.showGlobalSwitcher === true;
   const document = {
     schema_version: 1,
     kind: 'story-document',
     ...(normalized.spec.id && ID_PATTERN.test(normalized.spec.id) ? { id: normalized.spec.id } : {}),
     ...(normalized.spec.title ? { title: clip(normalized.spec.title, 160) } : {}),
     layout,
+    ...(normalized.spec.showGlobalSwitcher !== undefined || storyUsesDirectorStates(steps)
+      ? { showGlobalSwitcher: showSwitcher }
+      : {}),
     steps,
     elements,
   };

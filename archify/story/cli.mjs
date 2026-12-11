@@ -9,6 +9,8 @@ import { resolveOutputPath } from '../renderers/shared/output-path.mjs';
 import { createOwnedTempDirectory } from '../renderers/shared/owned-temp-directory.mjs';
 import { validateSchema } from '../renderers/shared/validator.mjs';
 
+import { compileDirectorDocument, readDirectorPayload } from '../director/compile-states.mjs';
+import { storyUsesDirectorStates, validateDirectorPayload, validateStoryDirector } from '../director/validate.mjs';
 import { prepareStageSvg } from './component-stage.mjs';
 import {
   StoryChoreographyError,
@@ -938,6 +940,56 @@ function loadChoreographyDiagrams(rawSpec, baseDir) {
   return { diagrams, htmlByView, factsByView };
 }
 
+function rethrowDirector(error) {
+  const details = error.archifyArgument || {};
+  failChoreography(details.code || error.code || 'director/invalid-payload', 'compile', error.message, {
+    subject: details.subject,
+    evidence: details.evidence,
+    supportedFixes: details.supportedFixes,
+  });
+}
+
+async function compileStoryDirector({ spec, diagrams, htmlByView, nativeHtml, repoRoot, baseDir }) {
+  try {
+    const embedded = nativeHtml ? readDirectorPayload(nativeHtml) : null;
+    if (embedded) return { html: nativeHtml, payload: embedded };
+    for (const html of Object.values(htmlByView || {})) {
+      if (!html) continue;
+      const payload = readDirectorPayload(html);
+      if (payload) return { html, payload };
+    }
+  } catch (error) {
+    rethrowDirector(error);
+  }
+  const states = Object.entries(diagrams || {}).map(([id, diagram]) => ({
+    id,
+    label: (spec.views || []).find((view) => view.id === id)?.title || id,
+    diagram,
+  }));
+  if (states.length < 2) {
+    failChoreography(
+      'story/missing-states',
+      'compile',
+      'Story director fields require compiled director states (two or more views, or embedded #archify-states-data).',
+      {
+        supportedFixes: [
+          'add at least two native views, or pass director HTML that already embeds #archify-states-data',
+        ],
+      },
+    );
+  }
+  const defaultState = spec.steps?.find((step) => step.state)?.state || states[0].id;
+  try {
+    return await compileDirectorDocument(
+      { mode: states.length === 2 ? 'diff' : 'switch', defaultState, states },
+      { baseDir, repoRoot },
+    );
+  } catch (error) {
+    rethrowDirector(error);
+  }
+  return undefined;
+}
+
 async function firstNativeHtml({ htmlByView, diagrams, repoRoot }) {
   const html = Object.values(htmlByView).find(Boolean);
   if (html) return html;
@@ -1012,6 +1064,18 @@ async function runStoryInteractiveCommand(args) {
       diagrams: loaded.diagrams,
       repoRoot: opts.repoRoot,
     });
+    if (storyUsesDirectorStates(rawSpec.steps)) {
+      const compiled = await compileStoryDirector({
+        spec: rawSpec,
+        diagrams: loaded.diagrams,
+        htmlByView: loaded.htmlByView,
+        nativeHtml,
+        repoRoot: opts.repoRoot,
+        baseDir,
+      });
+      nativeHtml = compiled.html;
+      compileOptions.directorPayload = compiled.payload;
+    }
   } else {
     const htmlPath = path.resolve(inputs[0]);
     const briefPath = path.resolve(inputs[1]);
@@ -1034,12 +1098,41 @@ async function runStoryInteractiveCommand(args) {
     nativeHtml = loaded.html;
   }
 
+  if (!compileOptions.directorPayload && nativeHtml) {
+    try {
+      const embedded = readDirectorPayload(nativeHtml);
+      if (embedded) compileOptions.directorPayload = embedded;
+    } catch (error) {
+      rethrowDirector(error);
+    }
+  }
+
   const { document, warnings } = compileInteractiveStory(compileInput, compileOptions);
   for (const warning of warnings) {
     console.error(warning.message || `warn [${warning.code}]`);
   }
 
   const html = buildInteractiveStoryHtml(nativeHtml, document);
+  if (storyUsesDirectorStates(document.steps)) {
+    let payload;
+    try {
+      payload = readDirectorPayload(html);
+      if (payload) validateDirectorPayload(payload);
+    } catch (error) {
+      rethrowDirector(error);
+    }
+    if (!payload) {
+      failChoreography(
+        'story/missing-states',
+        'compile',
+        'Director story HTML is missing #archify-states-data.',
+        { supportedFixes: ['compile director states into the story HTML before writing the artifact'] },
+      );
+    }
+    validateStoryDirector(document.steps, payload, (code, message, extra = {}) => {
+      failChoreography(code, extra.stage || 'compile', message, extra);
+    });
+  }
   const safeHtml = writeValidatedStoryFile({
     requestedOutput: outputArg,
     requiredExtension: '.html',

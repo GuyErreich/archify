@@ -10,8 +10,9 @@ import {
   parseViewBox,
   unionViewBox,
 } from './svg-extract.mjs';
-import { buildTransitions } from './match-elements.mjs';
+import { buildTransitions, isTransitionPreset, TRANSITION_PRESETS } from './match-elements.mjs';
 import { directorBootCss, emitUnion } from './emit-union.mjs';
+import { readDirectorPayload, validateDirectorPayload } from './validate.mjs';
 
 export const DIRECTOR_TYPES = [
   'architecture',
@@ -112,10 +113,39 @@ function normalizeState(raw, index, { baseDir, fallbackType }) {
     summary: raw.summary ? String(raw.summary).slice(0, 400) : undefined,
     tradeoffs: raw.tradeoffs ? String(raw.tradeoffs).slice(0, 400) : undefined,
     metrics: raw.metrics && typeof raw.metrics === 'object' ? raw.metrics : undefined,
+    transition: readPreset(raw.transition, { state: id, option: 'transition' }),
     type,
     diagram,
     sourcePath,
   };
+}
+
+function readPreset(value, subject) {
+  if (value === undefined) return undefined;
+  if (!isTransitionPreset(value)) {
+    throw directorError(
+      `Unknown transitionPreset "${value}".`,
+      'director/invalid-preset',
+      {
+        subject,
+        evidence: { allowed: [...TRANSITION_PRESETS] },
+        supportedFixes: [`use one of: ${TRANSITION_PRESETS.join(', ')}`],
+      },
+    );
+  }
+  return value;
+}
+
+function authoredPairPresets(document) {
+  const pairs = new Map();
+  const raw = document?.transitions;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return pairs;
+  for (const [key, value] of Object.entries(raw)) {
+    const preset = typeof value === 'string' ? value : value?.preset;
+    const resolved = readPreset(preset, { pair: key, option: 'preset' });
+    if (resolved) pairs.set(key, resolved);
+  }
+  return pairs;
 }
 
 export function normalizeDirectorDocument(document, { baseDir = process.cwd(), fallbackType, mode, defaultState } = {}) {
@@ -151,11 +181,16 @@ export function normalizeDirectorDocument(document, { baseDir = process.cwd(), f
       subject: { defaultState: resolvedDefault },
     });
   }
+  const statePresets = new Map();
+  for (const state of states) {
+    if (state.transition) statePresets.set(state.id, state.transition);
+  }
   return {
     mode: resolvedMode,
     defaultState: resolvedDefault,
     title: document.title || states[0].diagram?.meta?.title || states[0].label,
     states,
+    authoredPresets: { pairs: authoredPairPresets(document), states: statePresets },
   };
 }
 
@@ -186,6 +221,7 @@ function extractCompiledState(state, html) {
     summary: state.summary,
     tradeoffs: state.tradeoffs,
     metrics: state.metrics,
+    transition: state.transition,
     type: state.type,
     html,
     svg,
@@ -224,7 +260,7 @@ export async function compileDirectorDocument(document, options = {}) {
       return extractCompiledState(state, html);
     });
     const viewBox = unionViewBox(compiledStates.map((state) => state.viewBox));
-    const transitions = buildTransitions(compiledStates);
+    const transitions = buildTransitions(compiledStates, normalized.authoredPresets);
     const { svg, payload } = emitUnion({
       defaultState: normalized.defaultState,
       mode: normalized.mode,
@@ -232,6 +268,15 @@ export async function compileDirectorDocument(document, options = {}) {
       compiledStates,
       transitions,
     });
+    try {
+      validateDirectorPayload(payload);
+    } catch (error) {
+      throw directorError(
+        error.message || 'Compiled director payload failed schema validation.',
+        'director/invalid-payload',
+        { evidence: { diagnostics: error.archifyDiagnostics || [] } },
+      );
+    }
     const base = compiledStates.find((state) => state.id === normalized.defaultState) || compiledStates[0];
     const html = injectDirectorPayload(base.html, {
       svg,
@@ -243,6 +288,8 @@ export async function compileDirectorDocument(document, options = {}) {
     await temporary.cleanup();
   }
 }
+
+export { readDirectorPayload };
 
 export function pairDocument({ before, after, beforePath, afterPath, mode = 'diff', type }) {
   const beforeId = 'before';
