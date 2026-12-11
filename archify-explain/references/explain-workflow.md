@@ -31,7 +31,7 @@ Compile with the default unified `'stage'` layout. Do not pass `--layout` and do
 
 Default visual preset is `classic`. Honor an explicit style, theme, or layout already named in the prompt. Do not guess a style and never ask about `--layout`.
 
-Once the HTML story is open, the viewer toolbar can live-switch visual identity (`S`), page layout Stage / Split / Deck (`L`), and light/dark theme (`T`).
+Once the HTML story is open, the viewer toolbar can live-switch visual identity (`S`), page layout Stage / Split / Dock (`L`), and light/dark theme (`T`).
 
 The wrapper never downloads or installs anything. If it exits with `archify-explain/core-skill-missing`, report that diagnostic and the suggested `npx -y skills add tt-a1i/archify --skill archify --global --copy --yes` command. Never auto-install.
 
@@ -50,7 +50,7 @@ Step arc (3–7, max 9):
   2. …
   N. See the whole path — overview, explanation card only
 Planned overlays: <per step: none | panel:code-diff | panel:precedence | panel:data | floatingCallout>
-Live viewer controls: visual identity (S), page layout Stage/Split/Deck (L), and light/dark theme (T) are live-switchable in the toolbar once opened.
+Live viewer controls: visual identity (S), page layout Stage/Split/Dock (L), and light/dark theme (T) are live-switchable in the toolbar once opened.
 ```
 
 Keep the outline short. After explicit approval, omit `meta.visual_preset` unless the prompt named `classic`, `signal-flow`, `blueprint`, or `editorial`, then build the base diagram, author the full choreography, and compile.

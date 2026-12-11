@@ -244,7 +244,7 @@ test('companion explain skill requires first-idea approval STOP and live viewer 
     assert.match(text, /`T`|\(T\)/, `${name} must mention toolbar shortcut T`);
     assert.match(text, /Stage/, `${name} must name Stage layout`);
     assert.match(text, /Split/, `${name} must name Split layout`);
-    assert.match(text, /Deck/, `${name} must name Deck layout`);
+    assert.match(text, /Dock/, `${name} must name Dock layout`);
     assert.match(text, /live-switchable/, `${name} must say the toolbar is live-switchable`);
   }
   assert.doesNotMatch(explainSkill, /Ask which \*\*preset\*\* and \*\*theme\*\* they want/);

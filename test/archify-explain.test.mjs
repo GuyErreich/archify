@@ -234,7 +234,7 @@ test('explain skill docs force first-idea approval before compile', () => {
   assert.match(workflow, /Key nodes:/);
   assert.match(workflow, /Step arc \(3–7, max 9\):/);
   assert.match(workflow, /Planned overlays:/);
-  assert.match(workflow, /visual identity \(S\), page layout Stage\/Split\/Deck \(L\), and light\/dark theme \(T\)/);
+  assert.match(workflow, /visual identity \(S\), page layout Stage\/Split\/Dock \(L\), and light\/dark theme \(T\)/);
   assert.match(workflow, /Confirm the first-idea Hard Gate received explicit approval[\s\S]*Do not compile without it/);
 });
 
