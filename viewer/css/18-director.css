@@ -1,0 +1,158 @@
+/* ArchifyDirector switcher and transition accents. Chrome mounts only when
+   #archify-states-data exists; these rules are inert on static diagrams. */
+
+[data-director-el="node"],
+[data-director-el="frame"],
+[data-director-el="edge-label"] {
+  transform-box: fill-box;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+[data-director-el="edge"] {
+  will-change: opacity;
+}
+[data-director-hidden="true"] {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+[data-director-switcher] {
+  z-index: 101;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border: 1px solid color-mix(in srgb, var(--panel-border) 85%, transparent);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 20px -14px rgba(15, 23, 42, 0.22);
+  backdrop-filter: blur(12px) saturate(1.15);
+}
+[data-director-switcher] button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 550;
+  line-height: 1;
+  min-height: 2rem;
+  padding: 0 0.7rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+[data-director-switcher] button:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+[data-director-switcher] button[aria-pressed="true"] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+[data-director-switcher] button:focus-visible {
+  outline: 2px solid var(--frontend-stroke);
+  outline-offset: 1px;
+}
+[data-director-switcher] [data-director-hint] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  margin: 0 0.35rem 0 0.2rem;
+  border-radius: 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--panel-border) 90%, transparent);
+  color: var(--text-faint);
+  font-size: 0.625rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+
+@media (min-width: 640px) {
+  .diagram-container > [data-director-switcher] {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    max-width: calc(100% - 32px);
+  }
+}
+
+@media (max-width: 639px) {
+  [data-director-switcher] {
+    position: static;
+    margin: 0 0 0.75rem;
+    max-width: 100%;
+  }
+  [data-director-switcher] button {
+    min-height: 1.85rem;
+    padding: 0 0.5rem;
+    font-size: 0.6875rem;
+  }
+}
+
+html[data-director-mode="diff"][data-director-badges="on"] [data-director-mark="added"] {
+  filter: drop-shadow(0 0 0.35rem color-mix(in srgb, #34d399 55%, transparent));
+}
+html[data-director-mode="diff"][data-director-badges="on"] [data-director-mark="moved"],
+html[data-director-mode="diff"][data-director-badges="on"] [data-director-mark="modified"] {
+  filter: drop-shadow(0 0 0.35rem color-mix(in srgb, #fbbf24 55%, transparent));
+}
+html[data-director-mode="diff"][data-director-badges="on"] [data-director-mark="removed"],
+html[data-director-mode="diff"] [data-director-phase="exit"] {
+  stroke-dasharray: 5 4;
+  filter: drop-shadow(0 0 0.3rem color-mix(in srgb, #fb7185 50%, transparent));
+}
+html[data-director-mode="switch"] [data-director-phase="exit"] {
+  filter: none;
+}
+html[data-director-mode="switch"] [data-director-state][aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frontend-stroke) 55%, transparent);
+}
+
+[data-director-badge-layer] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+[data-director-badge] {
+  position: absolute;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1rem;
+  text-align: center;
+  pointer-events: none;
+  background: #059669;
+  color: #ecfdf5;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg) 70%, transparent);
+}
+[data-director-badge="moved"],
+[data-director-badge="modified"] {
+  background: #d97706;
+  color: #fffbeb;
+}
+[data-director-badge="removed"] {
+  background: #e11d48;
+  color: #fff1f2;
+}
+
+html[data-embed="true"] [data-director-switcher],
+html[data-share-playback] [data-director-switcher],
+html[data-embed="true"] [data-director-badge-layer] {
+  display: none !important;
+}
+
+@media print {
+  [data-director-switcher] { display: none !important; }
+}
+
+html[data-motion="still"] [data-director-el] { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  [data-director-el] { transition: none !important; }
+}
