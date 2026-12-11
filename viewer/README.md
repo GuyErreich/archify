@@ -11,6 +11,7 @@ and legend previews, `route-probe.js` for directed paths and Route Journey,
 `story-info-renderer.js` for explanation-first node cards, `story-layout-stepper.js`,
 `story-layout-popover.js`, and `story-layout-rail.js` for interactive story chrome,
 `story-controller.js` for the interactive StoryDocument runtime,
+`director.js` for ArchifyDirector multi-state diff/switch playback,
 `guided-views.js` for chapter rail, story trail, playback shortcuts, and click-to-exit,
 `tree-branches.js` for hierarchy expand/collapse (active only on tree diagrams),
 `export.js` for export menus, serialization, images, cards, clipboard and WebM,
@@ -35,7 +36,7 @@ bytes. Rebuild other affected examples and distribution outputs according to
 [Contributing](../CONTRIBUTING.md#packages-and-generated-artifacts).
 
 Assembly inserts JavaScript fragments verbatim at fixed markers. It concatenates
-`css/01-theme.css` through `css/17-story-interactive.css` in filename order without
+`css/01-theme.css` through `css/18-director.css` in filename order without
 separators, then reindents the combined stylesheet four spaces inside the
 shell's `<style>` block. `fonts.css` is injected verbatim at `ARCHIFY:FONTS`,
 including its license and embedded font data. These rules preserve the delivered
