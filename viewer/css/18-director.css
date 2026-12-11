@@ -158,6 +158,12 @@ html[data-share-playback] [data-director-switcher],
 html[data-embed="true"] [data-director-badge-layer] {
   display: none !important;
 }
+html[data-story-layout]:not([data-director-global="true"]) [data-director-switcher] {
+  display: none !important;
+}
+html[data-story-layout] [data-director-badge-layer] {
+  display: none !important;
+}
 
 @media print {
   [data-director-switcher] { display: none !important; }

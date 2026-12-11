@@ -73,6 +73,74 @@
         return host;
       }
 
+      function metricChips(metrics) {
+        var chips = [];
+        var key;
+        if (!metrics || typeof metrics !== 'object') return chips;
+        for (key in metrics) {
+          if (!Object.prototype.hasOwnProperty.call(metrics, key) || chips.length >= 3) continue;
+          if (metrics[key] == null || metrics[key] === '') continue;
+          chips.push(clip(key) + ': ' + clip(metrics[key]));
+        }
+        return chips;
+      }
+
+      function renderDirectorChrome(chrome) {
+        chrome = chrome || {};
+        var options = Array.isArray(chrome.options) ? chrome.options : [];
+        var wrap = el('div', {
+          class: 'story-director-chrome',
+          'data-story-director-chrome': '',
+          'data-story-director-mode': chrome.mode || 'diff',
+          'data-story-director-count': String(options.length)
+        });
+        var pills = el('div', {
+          class: 'story-director-pills',
+          role: 'tablist',
+          'aria-label': 'Diagram states'
+        });
+        options.forEach(function (option) {
+          var pressed = option && option.pressed === true;
+          pills.appendChild(el('button', {
+            type: 'button',
+            class: 'story-director-pill',
+            role: 'tab',
+            'data-story-director-option': option && option.id,
+            'aria-pressed': pressed ? 'true' : 'false',
+            'aria-selected': pressed ? 'true' : 'false',
+            text: clip(option && (option.label || option.id))
+          }));
+        });
+        if (chrome.replayIcon) {
+          pills.appendChild(el('button', {
+            type: 'button',
+            class: 'story-director-replay-icon',
+            'data-story-director-replay': '',
+            title: 'Replay',
+            'aria-label': 'Replay',
+            text: '↻'
+          }));
+        }
+        wrap.appendChild(pills);
+        if (chrome.diff && (chrome.diff.added || chrome.diff.moved || chrome.diff.removed)) {
+          wrap.appendChild(el('div', { class: 'story-director-summary', 'data-story-director-summary': 'diff' }, [
+            el('span', { class: 'story-director-chip is-added', text: '+ ' + String(chrome.diff.added || 0) + ' added' }),
+            el('span', { class: 'story-director-chip is-moved', text: '~ ' + String(chrome.diff.moved || 0) + ' moved' }),
+            el('span', { class: 'story-director-chip is-removed', text: '− ' + String(chrome.diff.removed || 0) + ' removed' })
+          ]));
+        } else if (chrome.summaryLine || (chrome.chips && chrome.chips.length)) {
+          var row = el('div', { class: 'story-director-summary', 'data-story-director-summary': 'switch' });
+          if (chrome.summaryLine) {
+            row.appendChild(el('span', { class: 'story-director-line', text: chrome.summaryLine }));
+          }
+          (chrome.chips || []).forEach(function (chip) {
+            row.appendChild(el('span', { class: 'story-director-chip is-metric', text: chip }));
+          });
+          wrap.appendChild(row);
+        }
+        return wrap;
+      }
+
       function renderExplanationCard(host, options) {
         options = options || {};
         clear(host);
@@ -82,10 +150,7 @@
         var body = clip(options.body);
         var dots = el('span', { class: 'story-card-dots', 'aria-hidden': 'true' });
         var i;
-        for (i = 0; i < count; i += 1) {
-          dots.appendChild(el('b', i === index ? { class: 'on' } : {}));
-        }
-        host.appendChild(el('div', { class: 'story-card-row' }, [
+        var header = [
           el('span', {
             class: 'story-card-step',
             'data-story-card-step': '',
@@ -95,7 +160,20 @@
             })
           }),
           dots
-        ]));
+        ];
+        for (i = 0; i < count; i += 1) {
+          dots.appendChild(el('b', i === index ? { class: 'on' } : {}));
+        }
+        if (options.replay) {
+          header.push(el('button', {
+            type: 'button',
+            class: 'story-director-replay',
+            'data-story-director-replay': '',
+            title: 'Replay',
+            text: '↻ Replay'
+          }));
+        }
+        host.appendChild(el('div', { class: 'story-card-row' }, header));
         host.appendChild(el('h2', {
           class: 'story-card-title',
           'data-story-caption-title': '',
@@ -106,7 +184,8 @@
           'data-story-card-body': '',
           text: body
         }));
-        host.hidden = !title && !body;
+        if (options.directorChrome) host.appendChild(renderDirectorChrome(options.directorChrome));
+        host.hidden = !title && !body && !options.directorChrome && !options.replay;
         return host;
       }
 
@@ -219,6 +298,8 @@
         text: text,
         pad: pad,
         renderExplanationCard: renderExplanationCard,
+        renderDirectorChrome: renderDirectorChrome,
+        metricChips: metricChips,
         renderPanel: renderPanel,
         renderFloatingCallout: renderFloatingCallout
       };

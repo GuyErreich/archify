@@ -65,6 +65,7 @@
       var adapter = null;
       var badges = [];
       var writingHash = false;
+      var optionState = null;
       var LAYOUTS = { stage: true, stepper: true, popover: true, rail: true };
       var LEGACY_LAYOUTS = { stepper: true, popover: true, rail: true };
 
@@ -86,6 +87,8 @@
 
       html.setAttribute('data-story-layout', layoutName);
       html.setAttribute('data-story-active', 'true');
+      if (documentPayload.showGlobalSwitcher === true) html.setAttribute('data-director-global', 'true');
+      else if (document.getElementById('archify-states-data')) html.removeAttribute('data-director-global');
       if (Archify.storyView && typeof Archify.storyView.attach === 'function') Archify.storyView.attach();
       disableGuidedViews();
 
@@ -118,6 +121,107 @@
 
       function currentStep() {
         return steps[stepIndex] || null;
+      }
+
+      function prefersStill() {
+        if (html.getAttribute('data-motion') === 'still') return true;
+        try {
+          return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function directorActive() {
+        return Boolean(window.ArchifyDirector && typeof ArchifyDirector.goTo === 'function'
+          && document.getElementById('archify-states-data'));
+      }
+
+      function resetDirectorOption(step) {
+        if (step && Array.isArray(step.switchOptions) && step.switchOptions.length) {
+          if (step.state && step.switchOptions.indexOf(step.state) !== -1) optionState = step.state;
+          else optionState = step.switchOptions[0];
+          return optionState;
+        }
+        optionState = step && step.state ? step.state : null;
+        return optionState;
+      }
+
+      function directorTarget(step) {
+        if (step && Array.isArray(step.switchOptions) && step.switchOptions.length) {
+          if (optionState && step.switchOptions.indexOf(optionState) !== -1) return optionState;
+          return resetDirectorOption(step);
+        }
+        return step && step.state ? step.state : null;
+      }
+
+      function syncDirector(step, options) {
+        var id = directorTarget(step);
+        if (!id || !directorActive()) return null;
+        optionState = id;
+        ArchifyDirector.goTo(id, {
+          transition: step && step.transition,
+          instant: (options && options.instant === true) || prefersStill()
+        });
+        return id;
+      }
+
+      function selectDirectorOption(id) {
+        var step = currentStep();
+        var instant;
+        var moved;
+        if (!step || !id || !directorActive()) return false;
+        if (Array.isArray(step.switchOptions) && step.switchOptions.indexOf(id) === -1 && id !== step.state) {
+          return false;
+        }
+        optionState = id;
+        instant = prefersStill();
+        writeDom();
+        syncAdapter();
+        function onChange() {
+          document.removeEventListener('archify:state-change', onChange);
+          if (adapter && typeof adapter.frame === 'function') {
+            adapter.frame(step, { instant: instant, force: true, stateId: id });
+          }
+        }
+        document.addEventListener('archify:state-change', onChange);
+        moved = ArchifyDirector.goTo(id, { transition: step.transition, instant: instant });
+        if (!moved) document.removeEventListener('archify:state-change', onChange);
+        return !!moved;
+      }
+
+      function cycleDirector() {
+        var step = currentStep();
+        var idx;
+        if (!step) return false;
+        if (Array.isArray(step.switchOptions) && step.switchOptions.length >= 2) {
+          idx = step.switchOptions.indexOf(directorTarget(step));
+          return selectDirectorOption(step.switchOptions[(idx + 1) % step.switchOptions.length]);
+        }
+        if (step.state && directorActive()) return replayDirector();
+        return false;
+      }
+
+      function replayDirector() {
+        var step = currentStep();
+        var id = directorTarget(step);
+        var instant;
+        var moved;
+        if (!id || !directorActive()) return false;
+        optionState = id;
+        instant = prefersStill();
+        writeDom();
+        syncAdapter();
+        function onChange() {
+          document.removeEventListener('archify:state-change', onChange);
+          if (adapter && typeof adapter.frame === 'function') {
+            adapter.frame(step, { instant: instant, force: true, stateId: id });
+          }
+        }
+        document.addEventListener('archify:state-change', onChange);
+        moved = ArchifyDirector.goTo(id, { replay: true, transition: step && step.transition, instant: instant });
+        if (!moved) document.removeEventListener('archify:state-change', onChange);
+        return !!moved;
       }
 
       function idsOf(step) {
@@ -337,6 +441,7 @@
           camera: extras.camera || null,
           overlays: extras.overlays || null,
           cameraSettled: extras.cameraSettled !== false,
+          directorState: optionState,
           view: (Archify.storyView && typeof Archify.storyView.current === 'function'
             ? Archify.storyView.current()
             : (html.getAttribute('data-story-view') === 'split' || html.getAttribute('data-story-view') === 'dock'
@@ -369,8 +474,9 @@
       function restoreStepView(options) {
         options = options || {};
         applyStep(currentStep(), { instant: options.instant !== false });
+        syncDirector(currentStep(), { instant: options.instant !== false });
         if (layoutName === 'stage' && adapter && typeof adapter.frame === 'function') {
-          adapter.frame(currentStep(), { instant: true });
+          adapter.frame(currentStep(), { instant: true, force: true, stateId: optionState });
           return;
         }
         if (Archify.focusHandoff && typeof Archify.focusHandoff.restoreView === 'function') {
@@ -397,7 +503,9 @@
         var keepId = Object.prototype.hasOwnProperty.call(options, 'keepNode') ? options.keepNode : openNodeId;
         var keepFace = Object.prototype.hasOwnProperty.call(options, 'keepFace') ? options.keepFace : face;
         stepIndex = index;
+        resetDirectorOption(currentStep());
         applyStep(currentStep(), options);
+        syncDirector(currentStep(), options);
         if (keepId) {
           if (isVisible(keepId)) {
             var nextFace = keepFace;
@@ -514,7 +622,7 @@
 
       function storyChromeTarget(target) {
         if (!target || typeof target.closest !== 'function') return false;
-        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card], [data-story-card], [data-story-panel], [data-story-callout], [data-story-stage], [data-story-view-pane]'));
+        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card], [data-story-card], [data-story-panel], [data-story-callout], [data-story-stage], [data-story-view-pane], [data-story-director-chrome]'));
       }
 
       function diagramTarget(target) {
@@ -544,6 +652,16 @@
             event.preventDefault();
             closeInfo();
           }
+          return;
+        }
+        if (!typingTarget(event.target) && (event.key === '[' || event.key === ']')) {
+          event.preventDefault();
+          if (event.key === '[') goto(Math.max(0, stepIndex - 1));
+          else goto(Math.min(steps.length - 1, stepIndex + 1));
+          return;
+        }
+        if (!typingTarget(event.target) && (event.key === 'd' || event.key === 'D')) {
+          if (cycleDirector()) event.preventDefault();
           return;
         }
         if (event.key === 'Enter') {
@@ -648,7 +766,10 @@
           openNode: function (id) { return openNode(id); },
           closeInfo: closeInfo,
           setFace: setFace,
-          setView: setView
+          setView: setView,
+          directorState: function () { return optionState; },
+          selectDirectorOption: selectDirectorOption,
+          replayDirector: replayDirector
         };
       }
 

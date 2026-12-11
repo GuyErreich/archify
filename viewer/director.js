@@ -829,8 +829,19 @@
         };
       }
 
+      function storyDocumentPresent() {
+        return Boolean(document.getElementById('archify-story-data'));
+      }
+
+      function clearBadgeLayer() {
+        if (!badgeLayer) return;
+        badgeLayer.textContent = '';
+        if (badgeLayer.parentNode) badgeLayer.parentNode.removeChild(badgeLayer);
+        badgeLayer = null;
+      }
+
       function ensureBadgeLayer() {
-        if (badgeLayer || mode !== 'diff') return;
+        if (badgeLayer || mode !== 'diff' || storyDocumentPresent()) return;
         var host = document.querySelector('.diagram-container');
         if (!host) return;
         badgeLayer = document.createElement('div');
@@ -840,6 +851,10 @@
 
       function syncBadges() {
         if (mode !== 'diff') return;
+        if (storyDocumentPresent()) {
+          clearBadgeLayer();
+          return;
+        }
         ensureBadgeLayer();
         if (!badgeLayer) return;
         badgeLayer.textContent = '';
@@ -883,8 +898,23 @@
         if (badge) badge.setAttribute('aria-pressed', badgesOn ? 'true' : 'false');
       }
 
+      function storyOwnsChrome() {
+        if (payload.showGlobalSwitcher === true) return false;
+        if (!storyDocumentPresent()) return false;
+        try {
+          var doc = JSON.parse(document.getElementById('archify-story-data').textContent || '{}');
+          if (doc.showGlobalSwitcher === true) return false;
+        } catch (_) {}
+        return true;
+      }
+
       function mountSwitcher() {
         if (html.getAttribute('data-embed') === 'true') return;
+        if (storyOwnsChrome()) {
+          html.removeAttribute('data-director-global');
+          return;
+        }
+        html.setAttribute('data-director-global', 'true');
         switcher = document.createElement('div');
         switcher.setAttribute('data-director-switcher', '');
         switcher.setAttribute('role', 'group');
@@ -962,6 +992,7 @@
       function onKeydown(event) {
         if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
         if (typingTarget(event.target)) return;
+        if (html.getAttribute('data-story-layout') && html.getAttribute('data-director-global') !== 'true') return;
         if (event.key === 'd' || event.key === 'D') {
           event.preventDefault();
           next();
