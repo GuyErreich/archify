@@ -140,11 +140,18 @@
       function clipToViewport(camera) {
         camera = camera || state;
         var stage = false;
-        try { stage = document.documentElement.getAttribute('data-story-layout') === 'stage'; } catch (_) {}
+        var storyView = 'stage';
+        try {
+          stage = document.documentElement.getAttribute('data-story-layout') === 'stage';
+          storyView = document.documentElement.getAttribute('data-story-view') || 'stage';
+        } catch (_) {}
+        if (storyView === 'deck') storyView = 'dock';
+        var docked = stage && (storyView === 'split' || storyView === 'dock');
         // Overscan and the unified story stage paint into the live window.
         // clip-path here is the ordinary-reader contract: keep zoomed SVG
         // paint inside the layout box so it does not spill into padding.
-        if (stage || state.overscan || camera.overscan || camera.scale <= 1.001) {
+        // Docked Split/Dock still clip so the canvas never bleeds under chrome.
+        if ((stage && !docked) || (!docked && (state.overscan || camera.overscan || camera.scale <= 1.001))) {
           svg.style.removeProperty('clip-path');
           return;
         }
@@ -703,8 +710,12 @@
         flowObserver.observe(container);
       }
       if (typeof MutationObserver === 'function') {
-        new MutationObserver(function () { syncPageFlow(sampleRenderedState()); })
-          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-embed', 'data-present', 'data-story-layout'] });
+        new MutationObserver(function () {
+          var rendered = sampleRenderedState();
+          syncPageFlow(rendered);
+          clipToViewport(rendered);
+        })
+          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-embed', 'data-present', 'data-story-layout', 'data-story-view'] });
       }
       var printMedia = window.matchMedia && window.matchMedia('print');
       if (printMedia && printMedia.addEventListener) printMedia.addEventListener('change', function () { syncPageFlow(sampleRenderedState()); });

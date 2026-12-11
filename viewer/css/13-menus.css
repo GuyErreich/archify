@@ -77,10 +77,12 @@ html[data-motion="still"] .toolbar #btn-theme::after,
 html[data-motion="still"] .toolbar #theme-icon { transition: none; }
 html[data-present="true"]:not([data-embed="true"]) .toolbar { right: 1rem; }
 html[data-preset="editorial"] .toolbar { border-radius: 0.45rem; }
-.toolbar #btn-motion[hidden] { display: none !important; }
+.toolbar #btn-motion[hidden],
+.toolbar #btn-layout[hidden] { display: none !important; }
 .toolbar #btn-motion { min-width: 4.4rem; }
 .toolbar #btn-motion:disabled { cursor: default; opacity: 0.58; }
 .toolbar .preset-wrap,
+.toolbar .layout-wrap,
 .toolbar .export-wrap {
   position: relative;
 }
@@ -123,7 +125,28 @@ html[data-preset="editorial"] .toolbar { border-radius: 0.45rem; }
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
-.toolbar #btn-preset { min-width: 5.4rem; }
+.toolbar #btn-preset,
+.toolbar #btn-layout { min-width: 5.4rem; }
+.layout-control-mark {
+  width: 0.72rem;
+  height: 0.58rem;
+  flex: 0 0 auto;
+  border: 1px solid var(--frontend-stroke);
+  border-radius: 0.14rem;
+  background:
+    linear-gradient(color-mix(in srgb, var(--frontend-stroke) 42%, transparent), color-mix(in srgb, var(--frontend-stroke) 42%, transparent)) 62% 18% / 34% 32% no-repeat,
+    color-mix(in srgb, var(--frontend-stroke) 16%, transparent);
+}
+#btn-layout[data-layout-option="split"] .layout-control-mark {
+  background:
+    linear-gradient(color-mix(in srgb, var(--frontend-stroke) 55%, transparent), color-mix(in srgb, var(--frontend-stroke) 55%, transparent)) 100% 0 / 32% 100% no-repeat,
+    color-mix(in srgb, var(--frontend-stroke) 14%, transparent);
+}
+#btn-layout[data-layout-option="dock"] .layout-control-mark {
+  background:
+    linear-gradient(color-mix(in srgb, var(--frontend-stroke) 50%, transparent), color-mix(in srgb, var(--frontend-stroke) 50%, transparent)) 0 100% / 100% 38% no-repeat,
+    color-mix(in srgb, var(--frontend-stroke) 14%, transparent);
+}
 .preset-control-mark {
   width: 0.58rem;
   height: 0.58rem;
@@ -151,7 +174,8 @@ html[data-preset="editorial"] .toolbar { border-radius: 0.45rem; }
   transform: rotate(45deg) scale(0.72);
 }
 /* Menus anchor to the tools capsule so they open flush under it. */
-.toolbar-group .preset-wrap { position: static; }
+.toolbar-group .preset-wrap,
+.toolbar-group .layout-wrap { position: static; }
 .toolbar .preset-menu {
   position: absolute;
   top: calc(100% + 0.125rem);
@@ -239,6 +263,73 @@ html[data-preset="editorial"] .toolbar { border-radius: 0.45rem; }
 .toolbar .preset-option:focus-visible {
   outline: 1.5px solid color-mix(in srgb, var(--frontend-stroke) 55%, transparent);
   outline-offset: -1.5px;
+}
+.layout-option-thumb {
+  position: relative;
+  width: 2.375rem;
+  height: 1.75rem;
+  overflow: hidden;
+  border-radius: 0.4375rem;
+  background: color-mix(in srgb, var(--text) 6%, var(--toolbar-menu-bg));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--panel-border) 80%, transparent);
+}
+.layout-option-thumb::before,
+.layout-option-thumb::after { position: absolute; content: ""; }
+.layout-option-thumb.stage::before {
+  top: 0.22rem;
+  right: 0.22rem;
+  width: 0.78rem;
+  height: 0.5rem;
+  border-radius: 0.16rem;
+  background: color-mix(in srgb, var(--frontend-stroke) 42%, transparent);
+}
+.layout-option-thumb.stage::after {
+  right: auto;
+  bottom: 0.22rem;
+  left: 0.22rem;
+  width: 0.86rem;
+  height: 0.42rem;
+  border-radius: 0.16rem;
+  background: color-mix(in srgb, var(--frontend-stroke) 22%, transparent);
+}
+.layout-option-thumb.split::before {
+  inset: 0.16rem 38% 0.16rem 0.16rem;
+  border-radius: 0.16rem;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frontend-stroke) 55%, transparent);
+}
+.layout-option-thumb.split::after {
+  top: 0.16rem;
+  right: 0.16rem;
+  bottom: 0.16rem;
+  left: 66%;
+  border-radius: 0.16rem;
+  background: color-mix(in srgb, var(--frontend-stroke) 32%, transparent);
+}
+.layout-option-thumb.dock::before {
+  top: 0.16rem;
+  right: 0.16rem;
+  left: 0.16rem;
+  height: 48%;
+  border-radius: 0.16rem;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frontend-stroke) 55%, transparent);
+}
+.layout-option-thumb.dock::after {
+  right: 0.16rem;
+  bottom: 0.16rem;
+  left: 0.16rem;
+  height: 28%;
+  border-radius: 0.14rem;
+  background:
+    linear-gradient(color-mix(in srgb, var(--frontend-stroke) 28%, transparent), color-mix(in srgb, var(--frontend-stroke) 28%, transparent)) 0 0 / 46% 100% no-repeat,
+    color-mix(in srgb, var(--frontend-stroke) 16%, transparent);
+}
+.toolbar .preset-option:hover .layout-option-thumb { transform: translateY(-1px); }
+.toolbar .preset-option[aria-checked="true"] .layout-option-thumb {
+  box-shadow: 0 0 0 2px var(--toolbar-menu-bg), 0 0 0 3.5px var(--frontend-stroke);
+}
+html[data-story-layout="stage"][data-story-view="stage"]:not([data-embed="true"]) .toolbar .layout-menu {
+  /* Keep the open menu left of the floating top-right card. */
+  right: min(34rem, max(0px, calc(100vw - 19.5rem)));
 }
 .preset-option-swatch {
   position: relative;
@@ -895,6 +986,6 @@ html[data-ambient-motion="running"][data-motion="live"]:not([data-motion-owner])
   .toolbar { gap: 0.25rem; }
   .toolbar button { padding-right: 0.58rem; padding-left: 0.58rem; }
   .toolbar #btn-motion { min-width: 4.4rem; padding-right: 0.58rem; padding-left: 0.58rem; }
-  #theme-label, #preset-label, #present-label { display: none; }
+  #theme-label, #preset-label, #present-label, #layout-label { display: none; }
 }
 
