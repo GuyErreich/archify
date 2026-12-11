@@ -189,6 +189,54 @@ test('companion staging packages archify-explain and keeps archify-pr working', 
   assert.equal(fs.existsSync(path.join(prDest, 'bin', 'archify-pr.mjs')), true);
 });
 
+function jsonFences(markdown) {
+  return [...markdown.matchAll(/```json\n([\s\S]*?)```/g)].map((match) => match[1]);
+}
+
+test('explain-workflow v2 recipes parse and the full choreography compiles', () => {
+  const workflow = fs.readFileSync(path.join(repoRoot, 'archify-explain', 'references', 'explain-workflow.md'), 'utf8');
+  const fences = jsonFences(workflow);
+  assert.ok(fences.length >= 10, `expected v2 JSON recipes, got ${fences.length}`);
+  const parsed = fences.map((source, index) => {
+    try {
+      return JSON.parse(source);
+    } catch (error) {
+      assert.fail(`explain-workflow.md json fence ${index + 1} is not valid JSON: ${error.message}`);
+    }
+  });
+  const blobs = parsed.map((value) => JSON.stringify(value)).join('\n');
+  assert.match(blobs, /"mode":"auto"/);
+  assert.match(blobs, /"mode":"focus"/);
+  assert.match(blobs, /"mode":"overview"/);
+  assert.match(blobs, /"type":"code-diff"/);
+  assert.match(blobs, /"type":"precedence"/);
+  assert.match(blobs, /"type":"data"/);
+  assert.match(blobs, /"targetType":"edge"/);
+  assert.match(blobs, /"targetType":"node"/);
+  assert.match(blobs, /"pulse":true/);
+  assert.match(blobs, /"anchor":/);
+
+  const spec = parsed.find((value) => value?.schema_version === 1 && Array.isArray(value.steps));
+  assert.ok(spec, 'explain-workflow.md needs one full story-choreography recipe');
+  assert.equal(spec.layout, 'stage');
+  assert.equal(architecture(spec.views[0].diagram), true, JSON.stringify(architecture.errors));
+  assert.equal(storyChoreography(spec), true, JSON.stringify(storyChoreography.errors));
+  for (const step of spec.steps) {
+    assert.equal(Object.hasOwn(step, 'explanation'), false, `${step.id} must use body, not explanation`);
+    assert.equal(Boolean(step.panel) && Boolean(step.floatingCallout), false, `${step.id} cannot combine panel and floatingCallout`);
+    assert.ok(step.body.length <= 240, `${step.id} body exceeds schema max`);
+  }
+  const overview = spec.steps.at(-1);
+  assert.equal(overview.panel, undefined);
+  assert.equal(overview.floatingCallout, undefined);
+  assert.equal(overview.camera?.mode, 'overview');
+
+  const { document, warnings } = compileInteractiveStory(spec);
+  assert.equal(warnings.filter((warning) => warning.code === 'MISSING_EXPLANATION').length, 0);
+  assert.equal(document.layout, 'stage');
+  assert.equal(storyDocument(document), true, JSON.stringify(storyDocument.errors));
+});
+
 test('core skill staging enumerates only archify/ and never packages archify-explain', () => {
   const stager = fs.readFileSync(path.join(repoRoot, 'scripts/stage-clean-skill.mjs'), 'utf8');
   assert.match(stager, /\['ls-files', '--stage', '-z', '--', 'archify'\]/);

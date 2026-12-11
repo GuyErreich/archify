@@ -16,10 +16,10 @@ Turn any subject that benefits from progressive reveal into a step-by-step inter
 Every command goes through this Skill's wrapper, `bin/archify-explain.mjs`:
 
 ```bash
-node <archify-explain-root>/bin/archify-explain.mjs story interactive <choreography.json> <out.html> [--layout stepper|popover|rail]
+node <archify-explain-root>/bin/archify-explain.mjs story interactive <choreography.json> <out.html>
 ```
 
-The wrapper delegates unchanged to the installed core `archify` CLI. It never downloads or installs anything.
+The wrapper delegates unchanged to the installed core `archify` CLI. It never downloads or installs anything. Compile with the default unified `'stage'` layout. Do not pass `--layout` and do not ask the reader to pick a layout. `stage` is the sole unified layout; `stepper`, `popover`, and `rail` are deprecated aliases the compiler still accepts for backward compatibility only.
 
 ## Route the request
 
@@ -35,28 +35,43 @@ Use **`archify-pr`** for branch/PR diff walkthroughs.
 
 - Every step narrates a **transition**, not an inventory. Pair `trace` edges with `highlight` nodes so the reader sees which handoff or relationship activates (data, control, dependency, or conceptual cause → effect), not just isolated boxes.
 - **Edge labels carry the verb.** Label every traced connection with the concrete handoff (`"validates JWT"`, `"enqueues job"`, `"causes"`, `"depends on"`) and name that handoff in the step `body` ("A sends X to B so C can…").
-- Base `explanation` says what the node is and why it exists. `storyNotes[stepId]` says how it interacts with its neighbors **in this step** (what comes in, what goes out, and why that link matters now).
+- Base `explanation` says what the node is and why it exists. `storyNotes[stepId]` says how it interacts with its neighbors **in this step** (what comes in, what goes out, and why that link matters now). Use `body` for the step explanation. Never put `explanation` on a step. Keep `callouts` as the per-node badge map; the floating overlay field is `floatingCallout`.
 
-Read [`references/explain-workflow.md`](references/explain-workflow.md) for CLI forms, pacing, layouts, copy limits, and grounding.
+Read [`references/explain-workflow.md`](references/explain-workflow.md) for CLI forms, v2 JSON recipes, pacing, copy limits, overlays, and grounding.
 
 ## Workflow
 
-1. Inspect the input: the user's brief, domain logic, or codebase. Do not invent code citations for non-code subjects.
-2. Render or reuse a base native Archify HTML file:
+1. **Route & ground the subject** — any topic (ideas, concepts, logic, workflows, incidents, codebases); cite files only when code exists; never invent sources for non-code topics.
+2. **Build the base diagram** — build or reuse a native Archify diagram. Edges carry verb labels. Every node has its own `explanation`.
 
    ```bash
    node <archify-explain-root>/bin/archify-explain.mjs finalize <type> <diagram.json> <out.html>
    ```
 
-3. Author choreography or brief JSON with `steps`, `visible`, `highlight`, `trace`, node `explanation`, per-step `storyNotes`, and `layout`.
-4. Compile the interactive walkthrough:
+3. **Structure 3–7 steps (max 9)** — reveal progressively. Each step highlights 1–3 nodes and traces the active edges. End on a full-topology overview.
+4. **Set per-step camera focus & card anchor** — set `camera` (`mode`: `auto` | `focus` | `overview`, optional `targets`, `zoom` 0.6–2.2, `padding`, `durationMs`) and `card.anchor` (`auto` | `top-right` | `bottom-left` | `top-left` | `bottom-right`) so the active flow stays in the clear safe zone. An explicit `card.anchor` is a preference; the unified stage can still flip it if it collides with highlighted nodes or overlays.
+5. **Attach at most one secondary overlay** — pick from the overlay decision table: `code-diff`, `precedence`, `data`, `floatingCallout`, or none. `panel` XOR `floatingCallout`. Keep the final overview step clean with the explanation card only.
+6. **Compile & pass the v2 gate** — compile with default unified `'stage'` layout (no `--layout` choice). Require exit 0, zero `MISSING_EXPLANATION` warnings, copy within limits (`body` 1–2 sentences, ≤180 chars recommended / ≤240 schema max), and zero overlap with active nodes.
 
    ```bash
-   node <archify-explain-root>/bin/archify-explain.mjs story interactive <choreography.json> <out.html> [--layout stepper|popover|rail]
-   node <archify-explain-root>/bin/archify-explain.mjs story interactive <native.html> <brief.json> <out.html> [--layout stepper|popover|rail]
+   node <archify-explain-root>/bin/archify-explain.mjs story interactive <choreography.json> <out.html>
+   node <archify-explain-root>/bin/archify-explain.mjs story interactive <native.html> <brief.json> <out.html>
    ```
 
-5. Treat `MISSING_EXPLANATION` stderr warnings as a quality gate. Resolve them before delivering: every highlighted node needs authored `explanation` and/or `storyNotes[stepId]`. Honor an explicit user layout choice.
+   Treat `MISSING_EXPLANATION` stderr warnings as a quality gate. Resolve them before delivering: every highlighted node needs authored `explanation` and/or `storyNotes[stepId]`. `trace.pulse` defaults to `true` when `trace.edges` is non-empty.
+
+## Overlay decision table
+
+| Overlay | When | Limits |
+| --- | --- | --- |
+| Explanation card | Every step | Step `body`: 1–2 sentences, ≤180 chars recommended / ≤240 schema max |
+| `panel: code-diff` | A cited code change is the evidence for this hop | 6–10 lines (`kind`: `ctx` \| `add` \| `del`) |
+| `panel: precedence` | Ranked rules, overrides, or who-wins | 2–5 ranked tiers with 1-word tags |
+| `panel: data` | A compact payload, metric, or record | 3–6 rows |
+| `floatingCallout` | Call out one active edge or node in the canvas | `heading` + `summary` + optional `routeLabel` + `chips` max 8 |
+| None | Final overview, or the card already carries the hop | Explanation card only |
+
+A step may include `panel` or `floatingCallout`, never both. Do not name the overlay `callout`; `callouts` remains the per-node badge map.
 
 ## Grounding
 

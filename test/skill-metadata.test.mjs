@@ -174,15 +174,35 @@ test('companion explain skill stays bounded and resolves its packaged references
   }
 });
 
-test('companion explain skill keeps the core prerequisite, layouts, grounding and flow contracts', () => {
+test('companion explain skill keeps the core prerequisite, v2 stage workflow, grounding and flow contracts', () => {
   const firstScreen = explainSkill.split('\n').slice(0, 20).join('\n');
   assert.match(firstScreen, /Prerequisite:[^\n]*core `archify` Skill/);
   assert.match(explainSkill, /archify-explain\/core-skill-missing/);
   assert.match(explainSkill, /bin\/archify-explain\.mjs/);
   assert.match(explainDocumentation, /story interactive/);
+  assert.match(explainDocumentation, /sole unified layout/);
+  assert.match(explainDocumentation, /deprecated aliases/);
   for (const layout of ['stepper', 'popover', 'rail']) {
-    assert.match(explainDocumentation, new RegExp(`\\b${layout}\\b`), `missing layout ${layout}`);
+    assert.match(explainDocumentation, new RegExp(`\\b${layout}\\b`), `missing deprecated alias ${layout}`);
   }
+  assert.doesNotMatch(explainDocumentation, /Honor an explicit user layout choice/);
+  assert.doesNotMatch(explainDocumentation, /Always honor an explicit user layout choice/);
+  assert.doesNotMatch(explainDocumentation, /If the user names a layout/);
+  assert.doesNotMatch(explainDocumentation, /--layout stepper\|popover\|rail/);
+  assert.match(explainSkill, /1\.\s+\*\*Route & ground the subject\*\*/);
+  assert.match(explainSkill, /2\.\s+\*\*Build the base diagram\*\*/);
+  assert.match(explainSkill, /3\.\s+\*\*Structure 3–7 steps \(max 9\)\*\*/);
+  assert.match(explainSkill, /4\.\s+\*\*Set per-step camera focus & card anchor\*\*/);
+  assert.match(explainSkill, /5\.\s+\*\*Attach at most one secondary overlay\*\*/);
+  assert.match(explainSkill, /6\.\s+\*\*Compile & pass the v2 gate\*\*/);
+  for (const field of ['floatingCallout', 'panel', 'camera', 'card', 'trace.pulse', 'body']) {
+    assert.match(explainDocumentation, new RegExp(field.replace('.', '\\.')), `missing v2 field ${field}`);
+  }
+  assert.match(explainDocumentation, /Never put `explanation` on a step/);
+  assert.match(explainDocumentation, /`panel` XOR `floatingCallout`|panel or `floatingCallout`, never both/);
+  assert.match(explainSkill, /panel: code-diff/);
+  assert.match(explainSkill, /panel: precedence/);
+  assert.match(explainSkill, /panel: data/);
   for (const subject of ['ideas', 'concepts', 'mental models', 'logic', 'architecture', 'workflows', 'codebases']) {
     assert.match(explainDocumentation, new RegExp(subject, 'i'), `missing subject ${subject}`);
   }
