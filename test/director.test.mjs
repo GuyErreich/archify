@@ -37,6 +37,7 @@ test('director compiles a 2-state Load Balancer diff via CLI', (t) => {
   const html = fs.readFileSync(path.join(dir, 'diff.html'), 'utf8'); const payload = script(html); const delta = payload.transitions['before>after'];
   contract(payload, 'diff', ['before', 'after']);
   assert.deepEqual([delta.nodes.lb, delta.nodes.api, delta.nodes.cache, delta.nodes.worker, delta.edges['client-api']], ['added', 'moved', 'removed', 'removed', 'rewired']);
+  assert.equal(delta.preset, 'insert-between');
   assert.equal(payload.states[0].edges['client-api'].label, 'HTTPS');
   assert.match(html, /data-director-el="edge-label"[^>]*data-director-key="client-api"|data-director-key="client-api"[^>]*data-director-el="edge-label"/);
   run(['render', 'architecture', 'before.json', 'plain.html']);
@@ -50,6 +51,10 @@ test('director compiles a 3-state switch without removed diff badges', async () 
     { id: 'optionC', label: 'Option C', summary: 'Add LB', tradeoffs: 'hops', metrics: { rps: 3 }, diagram: after },
   ] });
   contract(payload, 'switch', ['optionA', 'optionB', 'optionC']);
+  for (const transition of Object.values(payload.transitions)) {
+    assert.equal(typeof transition.preset, 'string');
+    assert.notEqual(transition.preset, 'instant');
+  }
   assert.deepEqual(payload.states.map((s) => [s.label, s.summary, s.metrics.rps]), [['Option A', 'Keep cache', 1], ['Option B', 'Use DB', 2], ['Option C', 'Add LB', 3]]);
   assert.equal(script(html).mode, 'switch');
   assert.doesNotMatch(html, /<[a-z]+[^>]*\sdata-change(?:-badge)?="removed"/);
