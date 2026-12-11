@@ -24,6 +24,10 @@
     "duration": { "type": "number", "minimum": 3, "maximum": 180 },
     "loop": { "type": "boolean" },
     "allowStructuralTrace": { "type": "boolean" },
+    "showGlobalSwitcher": {
+      "type": "boolean",
+      "default": false
+    },
     "stills": {
       "type": "array",
       "maxItems": 16,
@@ -537,6 +541,12 @@
           "items": { "$ref": "#/$defs/diagramRef" }
         },
         "zoom": { "type": "number" },
+        "frame": { "$ref": "common.schema.json#/$defs/cameraFrame" },
+        "keepInView": {
+          "type": "array",
+          "maxItems": 24,
+          "items": { "$ref": "#/$defs/diagramRef" }
+        },
         "padding": { "type": "number", "minimum": 0 },
         "durationMs": { "type": "number", "minimum": 0 }
       }
@@ -717,7 +727,26 @@
         "highlight": { "$ref": "#/$defs/idList" },
         "visible": { "$ref": "#/$defs/idList" },
         "storyNotes": { "$ref": "#/$defs/stepStoryNotes" },
-        "transition": { "$ref": "#/$defs/stepTransition" },
+        "state": { "$ref": "common.schema.json#/$defs/id" },
+        "switchOptions": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 6,
+          "items": { "$ref": "common.schema.json#/$defs/id" }
+        },
+        "transition": {
+          "oneOf": [
+            { "$ref": "common.schema.json#/$defs/transitionPreset" },
+            { "$ref": "#/$defs/stepTransition" }
+          ]
+        },
+        "statePanels": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 12,
+          "propertyNames": { "$ref": "common.schema.json#/$defs/id" },
+          "additionalProperties": { "$ref": "#/$defs/stepPanel" }
+        },
         "enter": { "$ref": "#/$defs/stepEnter" },
         "connect": { "$ref": "#/$defs/stepConnect" },
         "fade": { "$ref": "#/$defs/stepFade" },

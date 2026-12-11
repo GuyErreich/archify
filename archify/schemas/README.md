@@ -18,7 +18,7 @@ against one of the schemas in this folder before any layout work happens.
 | `timeline.schema.json` | `diagram_type: "timeline"` | `events` (`lanes` optional) |
 | `waterfall.schema.json` | `diagram_type: "waterfall"` | `spans` (each with optional `parent`) |
 | `common.schema.json` | shared `$defs` only (no top-level document) | — |
-| `states.schema.json` | compiled ArchifyDirector payload (`archify director`), not a typed diagram IR | `states`, optional `transitions` |
+| `states.schema.json` | compiled ArchifyDirector payload (`archify director`), not a typed diagram IR | `states`, optional `transitions` with required `preset` |
 
 Every diagram schema requires `schema_version`, `diagram_type`, and
 `meta.title`. Timeline and Waterfall also require `meta.evidence`. Each mode's
@@ -176,6 +176,8 @@ version; additive, backwards-compatible fields do not.
 The ten diagram schemas reference `common.schema.json#/$defs/...`:
 
 - `id` — element identifiers, pattern `^[a-zA-Z][a-zA-Z0-9_-]*$`
+- `transitionPreset` — ArchifyDirector pair preset: `standard`, `insert-between`, `swap-in-place`, `expand-fanout`, `collapse-merge`, `instant`
+- `cameraFrame` — declarative story camera framing: `tight`, `balanced`, `wide`, `overview` (default `balanced`)
 - `point` — an `[x, y]` pair of numbers (used by `via` and `labelAt`)
 - `componentType` — `frontend`, `backend`, `database`, `cloud`, `security`,
   `messagebus`, `external`

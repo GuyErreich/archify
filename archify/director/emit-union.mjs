@@ -207,6 +207,7 @@ export function emitUnion({ defaultState, mode, viewBox, compiledStates, transit
     ...(state.summary ? { summary: state.summary } : {}),
     ...(state.tradeoffs ? { tradeoffs: state.tradeoffs } : {}),
     ...(state.metrics ? { metrics: state.metrics } : {}),
+    ...(state.transition ? { transition: state.transition } : {}),
     nodes: Object.fromEntries([...state.nodes].map(([id, node]) => [id, boxPayload(node)])),
     frames: Object.fromEntries([...state.frames].map(([key, frame]) => [key, boxPayload(frame)])),
     edges: Object.fromEntries(state.edges.map((edge) => [edge.key, edgePayload(edge)])),
@@ -215,6 +216,7 @@ export function emitUnion({ defaultState, mode, viewBox, compiledStates, transit
   const payloadTransitions = {};
   for (const [key, transition] of Object.entries(transitions)) {
     payloadTransitions[key] = {
+      preset: transition.preset,
       nodes: transition.nodes,
       frames: transition.frames,
       edges: transition.edges,

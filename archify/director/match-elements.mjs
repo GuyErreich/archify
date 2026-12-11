@@ -1,6 +1,22 @@
 import { concatPolylines, resamplePolyline } from './resample.mjs';
 
 const POSITION_EPS = 0.5;
+const SLOT_EPS = 8;
+
+export const TRANSITION_PRESETS = Object.freeze([
+  'standard',
+  'insert-between',
+  'swap-in-place',
+  'expand-fanout',
+  'collapse-merge',
+  'instant',
+]);
+
+const PRESET_SET = new Set(TRANSITION_PRESETS);
+
+export function isTransitionPreset(value) {
+  return PRESET_SET.has(value);
+}
 
 function movedBox(a, b) {
   if (!a || !b) return false;
@@ -136,13 +152,108 @@ export function matchPair(fromState, toState) {
   return { nodes, frames, edges, pairs };
 }
 
-export function buildTransitions(states) {
+function listed(nodes, status) {
+  return Object.entries(nodes).filter(([, value]) => value === status).map(([id]) => id);
+}
+
+function hasEdge(state, from, to) {
+  return state.edges.some((edge) => edge.from === from && edge.to === to);
+}
+
+function isInsertBetween(fromState, toState, match) {
+  const added = listed(match.nodes, 'added');
+  if (!added.length) return false;
+  const addedSet = new Set(added);
+  for (const edge of fromState.edges) {
+    for (const via of addedSet) {
+      if (hasEdge(toState, edge.from, via) && hasEdge(toState, via, edge.to)) return true;
+    }
+  }
+  return false;
+}
+
+function boxesShareSlot(fromBox, toBox) {
+  if (!fromBox || !toBox) return false;
+  const overlap = fromBox.x < toBox.x + toBox.width
+    && fromBox.x + fromBox.width > toBox.x
+    && fromBox.y < toBox.y + toBox.height
+    && fromBox.y + fromBox.height > toBox.y;
+  if (overlap) return true;
+  const dx = (fromBox.cx ?? fromBox.x + fromBox.width / 2) - (toBox.cx ?? toBox.x + toBox.width / 2);
+  const dy = (fromBox.cy ?? fromBox.y + fromBox.height / 2) - (toBox.cy ?? toBox.y + toBox.height / 2);
+  return Math.hypot(dx, dy) <= SLOT_EPS;
+}
+
+function isSwapInPlace(fromState, toState, match) {
+  const added = listed(match.nodes, 'added');
+  const removed = listed(match.nodes, 'removed');
+  if (!added.length || !removed.length) return false;
+  for (const addedId of added) {
+    const next = toState.nodes.get(addedId);
+    for (const removedId of removed) {
+      if (boxesShareSlot(fromState.nodes.get(removedId), next)) return true;
+    }
+  }
+  return false;
+}
+
+function grouped(edges, pickKey, pickValue, allow) {
+  const groups = new Map();
+  for (const edge of edges) {
+    const value = pickValue(edge);
+    if (!allow.has(value)) continue;
+    const key = pickKey(edge);
+    const list = groups.get(key) || [];
+    list.push(value);
+    groups.set(key, list);
+  }
+  return [...groups.values()].some((ids) => new Set(ids).size >= 2);
+}
+
+function isExpandFanout(toState, match) {
+  const added = listed(match.nodes, 'added');
+  const removed = listed(match.nodes, 'removed');
+  if (added.length - removed.length < 2) return false;
+  return grouped(toState.edges, (edge) => edge.from, (edge) => edge.to, new Set(added));
+}
+
+function isCollapseMerge(fromState, match) {
+  const added = listed(match.nodes, 'added');
+  const removed = listed(match.nodes, 'removed');
+  if (removed.length - added.length < 2) return false;
+  const removedSet = new Set(removed);
+  return grouped(fromState.edges, (edge) => edge.from, (edge) => edge.to, removedSet)
+    || grouped(fromState.edges, (edge) => edge.to, (edge) => edge.from, removedSet);
+}
+
+export function inferTransitionPreset(fromState, toState, match) {
+  if (isInsertBetween(fromState, toState, match)) return 'insert-between';
+  if (isSwapInPlace(fromState, toState, match)) return 'swap-in-place';
+  if (isExpandFanout(toState, match)) return 'expand-fanout';
+  if (isCollapseMerge(fromState, match)) return 'collapse-merge';
+  return 'standard';
+}
+
+export function resolveTransitionPreset(fromState, toState, match, authored = {}) {
+  const key = `${fromState.id}>${toState.id}`;
+  return authored.pairs?.get(key)
+    || authored.states?.get(toState.id)
+    || inferTransitionPreset(fromState, toState, match);
+}
+
+export function buildTransitions(states, authored) {
   const transitions = {};
   for (let index = 0; index < states.length; index += 1) {
     for (let other = 0; other < states.length; other += 1) {
       if (index === other) continue;
-      const key = `${states[index].id}>${states[other].id}`;
-      transitions[key] = matchPair(states[index], states[other]);
+      const fromState = states[index];
+      const toState = states[other];
+      const match = matchPair(fromState, toState);
+      const key = `${fromState.id}>${toState.id}`;
+      transitions[key] = {
+        ...match,
+        preset: resolveTransitionPreset(fromState, toState, match, authored),
+      };
     }
   }
   return transitions;

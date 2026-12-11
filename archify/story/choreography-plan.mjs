@@ -117,7 +117,7 @@ function estimateStepDuration(step) {
   const traceSpan = traceEdges
     ? (step.trace.action === 'parallel' ? travel + 0.6 : traceEdges * (travel + 0.25))
     : 0;
-  const motionNeed = (step.transition ? 1.5 : 0)
+  const motionNeed = (isViewMorphTransition(step.transition) ? 1.5 : 0)
     + (enterCount ? 0.5 + enterCount * 0.25 : 0)
     + (connectCount ? 0.6 + connectCount * 0.3 : 0)
     + traceSpan
@@ -126,8 +126,12 @@ function estimateStepDuration(step) {
   return roundTime(Math.max(Math.min(20, dur), requiredMotionDuration(step)));
 }
 
+function isViewMorphTransition(transition) {
+  return Boolean(transition && typeof transition === 'object' && !Array.isArray(transition) && transition.from);
+}
+
 function normalizeStepBeat(step, index, viewId, t0, tEnd, buckets) {
-  if (step.transition) {
+  if (isViewMorphTransition(step.transition)) {
     buckets.transitions.push({
       from: step.transition.from,
       to: viewId,

@@ -15,6 +15,10 @@
       "enum": ["stage", "stepper", "popover", "rail"],
       "default": "stage"
     },
+    "showGlobalSwitcher": {
+      "type": "boolean",
+      "default": false
+    },
     "steps": {
       "type": "array",
       "minItems": 1,
@@ -54,6 +58,21 @@
         "trace": { "$ref": "#/$defs/stepTrace" },
         "callouts": { "$ref": "#/$defs/calloutMap" },
         "camera": { "$ref": "#/$defs/stepCamera" },
+        "state": { "$ref": "common.schema.json#/$defs/id" },
+        "switchOptions": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 6,
+          "items": { "$ref": "common.schema.json#/$defs/id" }
+        },
+        "transition": { "$ref": "common.schema.json#/$defs/transitionPreset" },
+        "statePanels": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 12,
+          "propertyNames": { "$ref": "common.schema.json#/$defs/id" },
+          "additionalProperties": { "$ref": "#/$defs/stepPanel" }
+        },
         "card": { "$ref": "#/$defs/stepCard" },
         "panel": { "$ref": "#/$defs/stepPanel" },
         "floatingCallout": { "$ref": "#/$defs/floatingCallout" },
@@ -106,6 +125,12 @@
           "items": { "$ref": "#/$defs/diagramRef" }
         },
         "zoom": { "type": "number", "minimum": 0.6, "maximum": 2.2 },
+        "frame": { "$ref": "common.schema.json#/$defs/cameraFrame" },
+        "keepInView": {
+          "type": "array",
+          "maxItems": 24,
+          "items": { "$ref": "#/$defs/diagramRef" }
+        },
         "padding": { "type": "number", "minimum": 0 },
         "durationMs": { "type": "number", "minimum": 0 }
       }

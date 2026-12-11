@@ -27,6 +27,15 @@
     "qualityProfile": {
       "enum": ["standard", "showcase"]
     },
+    "transitionPreset": {
+      "description": "ArchifyDirector pair preset. instant is explicit-only; other values may be inferred from a compiled diff.",
+      "enum": ["standard", "insert-between", "swap-in-place", "expand-fanout", "collapse-merge", "instant"]
+    },
+    "cameraFrame": {
+      "description": "Declarative camera framing. Authors cite node/frame ids; the Viewer resolves coordinates.",
+      "enum": ["tight", "balanced", "wide", "overview"],
+      "default": "balanced"
+    },
     "portableOutputPath": {
       "description": "A portable POSIX-relative HTML output path. It must be safe to interpret identically on every supported host filesystem.",
       "type": "string",

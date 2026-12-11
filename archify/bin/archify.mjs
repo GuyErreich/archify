@@ -67,7 +67,8 @@ async function commandDoctor() {
     ['Architecture compare runtime and proof fixtures', 'delta/architecture-delta.mjs',
       'examples/checkout-platform.base.architecture.json', 'examples/checkout-platform.head.architecture.json'],
     ['Director compiler', 'director/compile-states.mjs', 'director/cli.mjs', 'director/emit-union.mjs',
-      'director/match-elements.mjs', 'director/svg-extract.mjs', 'director/resample.mjs', 'schemas/states.schema.json'],
+      'director/match-elements.mjs', 'director/svg-extract.mjs', 'director/resample.mjs', 'director/validate.mjs',
+      'schemas/states.schema.json'],
   ];
   for (const [label, ...files] of requiredFiles) {
     const missing = files.filter(file => !fs.existsSync(path.join(skillRoot, file))).length;
