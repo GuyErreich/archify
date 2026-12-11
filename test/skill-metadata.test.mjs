@@ -191,11 +191,13 @@ test('companion explain skill keeps the core prerequisite, v2 stage workflow, gr
   assert.doesNotMatch(explainDocumentation, /If the user names a layout/);
   assert.doesNotMatch(explainDocumentation, /--layout stepper\|popover\|rail/);
   assert.match(explainSkill, /1\.\s+\*\*Route & ground the subject\*\*/);
-  assert.match(explainSkill, /2\.\s+\*\*Build the base diagram\*\*/);
-  assert.match(explainSkill, /3\.\s+\*\*Structure 3–7 steps \(max 9\)\*\*/);
-  assert.match(explainSkill, /4\.\s+\*\*Set per-step camera focus & card anchor\*\*/);
-  assert.match(explainSkill, /5\.\s+\*\*Attach at most one secondary overlay\*\*/);
-  assert.match(explainSkill, /6\.\s+\*\*Compile & pass the v2 gate\*\*/);
+  assert.match(explainSkill, /2\.\s+\*\*Hard Gate 1 — Style selection\*\*/);
+  assert.match(explainSkill, /3\.\s+\*\*Hard Gate 2 — First-idea proposal\*\*/);
+  assert.match(explainSkill, /4\.\s+\*\*Build the base diagram\*\*/);
+  assert.match(explainSkill, /5\.\s+\*\*Structure 3–7 steps \(max 9\)\*\*/);
+  assert.match(explainSkill, /6\.\s+\*\*Set per-step camera focus & card anchor\*\*/);
+  assert.match(explainSkill, /7\.\s+\*\*Attach at most one secondary overlay\*\*/);
+  assert.match(explainSkill, /8\.\s+\*\*Compile & pass the v2 gate\*\*/);
   for (const field of ['floatingCallout', 'panel', 'camera', 'card.anchor', 'trace.pulse', 'body']) {
     assert.match(explainDocumentation, new RegExp(field.replace('.', '\\.')), `missing v2 field ${field}`);
   }
@@ -226,6 +228,34 @@ test('companion explain skill keeps the core prerequisite, v2 stage workflow, gr
   assert.match(explainDocumentation, /Edge labels carry the verb/);
   assert.match(explainDocumentation, /storyNotes\[stepId\]/);
   assert.match(explainSkill, /Never run `npx skills add`[\s\S]*unless the user explicitly asks/);
+});
+
+test('companion explain skill requires style selection and first-idea approval STOP gates', () => {
+  for (const [name, text] of [['SKILL.md', explainSkill], ['explain-workflow.md', explainWorkflow]]) {
+    assert.match(text, /\*\*STOP\*\*/, `${name} must include a STOP gate`);
+    assert.match(text, /Wait for explicit approval/, `${name} must wait for explicit approval`);
+    assert.match(text, /Hard Gate 1 — Style selection/, `${name} must name Hard Gate 1`);
+    assert.match(text, /Hard Gate 2 — First-idea proposal/, `${name} must name Hard Gate 2`);
+    assert.match(text, /never ask about `--layout`/i, `${name} must not ask for --layout`);
+    assert.match(text, /user's prompt already named/, `${name} must skip the style ask only when the prompt already named a style`);
+    assert.match(text, /Do not write the full choreography JSON/, `${name} must block full choreography until approval`);
+    assert.match(text, /do not run `story interactive` until the user approves/i, `${name} must block story interactive until approval`);
+    for (const preset of ['classic', 'signal-flow', 'blueprint', 'editorial']) {
+      assert.match(text, new RegExp(`\\b${preset}\\b`), `${name} must list preset ${preset}`);
+    }
+    assert.match(text, /\blight\b/, `${name} must list the light theme`);
+    assert.match(text, /\bdark\b/, `${name} must list the dark theme`);
+  }
+  assert.match(explainSkill, /\*\*STOP\*\*[^\n]*unless the user's prompt already named both a visual preset and a theme/);
+  assert.match(explainSkill, /Ask which \*\*preset\*\* and \*\*theme\*\* they want/);
+  assert.match(explainSkill, /Do not default to `classic` to skip this gate/);
+  assert.match(explainSkill, /proposed diagram type, key nodes and transitions, 3–7 step arc, planned secondary overlays/);
+  assert.match(explainWorkflow, /First-idea proposal template/);
+  assert.match(explainWorkflow, /Key nodes:/);
+  assert.match(explainWorkflow, /Key transitions:/);
+  assert.match(explainWorkflow, /Step arc \(3–7, max 9\):/);
+  assert.match(explainWorkflow, /Planned overlays:/);
+  assert.match(explainDocumentation, /Do not default to `classic` to skip this gate/);
 });
 
 test('companion PR skill keeps ask-first filtering, install boundaries and the rules switch', () => {
