@@ -37,21 +37,27 @@ Use **`archify-pr`** for branch/PR diff walkthroughs.
 - **Edge labels carry the verb.** Label every traced connection with the concrete handoff (`"validates JWT"`, `"enqueues job"`, `"causes"`, `"depends on"`) and name that handoff in the step `body` ("A sends X to B so C can…").
 - Base `explanation` says what the node is and why it exists. `storyNotes[stepId]` says how it interacts with its neighbors **in this step** (what comes in, what goes out, and why that link matters now). Use `body` for the step explanation. Never put `explanation` on a step. Keep `callouts` as the per-node badge map; the floating overlay field is `floatingCallout`.
 
-Read [`references/explain-workflow.md`](references/explain-workflow.md) for CLI forms, v2 JSON recipes, pacing, copy limits, overlays, and grounding.
+Read [`references/explain-workflow.md`](references/explain-workflow.md) for CLI forms, the first-idea **STOP** gate, v2 JSON recipes, pacing, copy limits, overlays, and grounding.
 
 ## Workflow
 
-1. **Route & ground the subject** — any topic (ideas, concepts, logic, workflows, incidents, codebases); cite files only when code exists; never invent sources for non-code topics.
-2. **Build the base diagram** — build or reuse a native Archify diagram. Edges carry verb labels. Every node has its own `explanation`.
+1. **Route & ground the subject** — any topic (ideas, concepts, logic, workflows, incidents, codebases); cite files only when code exists; never invent sources for non-code topics. Default visual preset is `classic` and compile layout is `'stage'`. Honor an explicit style, theme, or layout already named in the prompt. Do not ask about `--layout` and do not guess a style.
+
+2. **Hard Gate — First-idea proposal** — present a concise first-idea outline: proposed diagram type, key nodes and transitions, 3–7 step arc, and planned secondary overlays. Use the template in `references/explain-workflow.md`. Include this one-line reminder: visual identity (`S`), page layout Stage / Split / Dock (`L`), and light/dark theme (`T`) are live-switchable in the viewer toolbar once opened. **STOP** and **Wait for explicit approval**. Do not write the full choreography JSON and do not run `story interactive` until the user approves. Do not compile the HTML story until the user approves.
+
+3. **Build the base diagram** — only after Hard Gate approval. Build or reuse a native Archify diagram. Edges carry verb labels. Every node has its own `explanation`. Omit `meta.visual_preset` for `classic` unless the prompt named `classic`, `signal-flow`, `blueprint`, or `editorial`.
 
    ```bash
    node <archify-explain-root>/bin/archify-explain.mjs finalize <type> <diagram.json> <out.html>
    ```
 
-3. **Structure 3–7 steps (max 9)** — reveal progressively. Each step highlights 1–3 nodes and traces the active edges. End on a full-topology overview.
-4. **Set per-step camera focus & card anchor** — set `camera` (`mode`: `auto` | `focus` | `overview`, optional `targets`, `zoom` 0.6–2.2, `padding`, `durationMs`) and `card.anchor` (`auto` | `top-right` | `bottom-left` | `top-left` | `bottom-right`) so the active flow stays in the clear safe zone. An explicit `card.anchor` is a preference; the unified stage can still flip it if it collides with highlighted nodes or overlays.
-5. **Attach at most one secondary overlay** — pick from the overlay decision table: `code-diff`, `precedence`, `data`, `floatingCallout`, or none. `panel` XOR `floatingCallout`. Keep the final overview step clean with the explanation card only.
-6. **Compile & pass the v2 gate** — compile with default unified `'stage'` layout (no `--layout` choice). Require exit 0, zero `MISSING_EXPLANATION` warnings, copy within limits (`body` 1–2 sentences, ≤180 chars recommended / ≤240 schema max), and zero overlap with active nodes.
+4. **Structure 3–7 steps (max 9)** — reveal progressively. Each step highlights 1–3 nodes and traces the active edges. End on a full-topology overview.
+
+5. **Set per-step camera focus & card anchor** — set `camera` (`mode`: `auto` | `focus` | `overview`, optional `targets`, `zoom` 0.6–2.2, `padding`, `durationMs`) and `card.anchor` (`auto` | `top-right` | `bottom-left` | `top-left` | `bottom-right`) so the active flow stays in the clear safe zone. An explicit `card.anchor` is a preference; the unified stage can still flip it if it collides with highlighted nodes or overlays.
+
+6. **Attach at most one secondary overlay** — pick from the overlay decision table: `code-diff`, `precedence`, `data`, `floatingCallout`, or none. `panel` XOR `floatingCallout`. Keep the final overview step clean with the explanation card only.
+
+7. **Compile & pass the v2 gate** — only after Hard Gate approval. Compile with default unified `'stage'` layout unless the prompt already named a layout. Never ask about `--layout`. Require exit 0, zero `MISSING_EXPLANATION` warnings, copy within limits (`body` 1–2 sentences, ≤180 chars recommended / ≤240 schema max), and zero overlap with active nodes.
 
    ```bash
    node <archify-explain-root>/bin/archify-explain.mjs story interactive <choreography.json> <out.html>

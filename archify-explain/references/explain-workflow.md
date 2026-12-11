@@ -27,9 +27,33 @@ node <archify-explain-root>/bin/archify-explain.mjs story interactive <native.ht
 node <archify-explain-root>/bin/archify-explain.mjs finalize <type> <diagram.json> <out.html>
 ```
 
-Compile with the default unified `'stage'` layout. Do not pass `--layout` and do not ask the reader to pick a layout. `stage` is the sole unified layout; `stepper`, `popover`, and `rail` are deprecated aliases the compiler still accepts for backward compatibility only.
+Compile with the default unified `'stage'` layout. Do not pass `--layout` and do not ask the reader to pick a layout. `stage` is the sole unified compile layout; `stepper`, `popover`, and `rail` are deprecated aliases the compiler still accepts for backward compatibility only.
+
+Default visual preset is `classic`. Honor an explicit style, theme, or layout already named in the prompt. Do not guess a style and never ask about `--layout`.
+
+Once the HTML story is open, the viewer toolbar can live-switch visual identity (`S`), page layout Stage / Split / Dock (`L`), and light/dark theme (`T`).
 
 The wrapper never downloads or installs anything. If it exits with `archify-explain/core-skill-missing`, report that diagnostic and the suggested `npx -y skills add tt-a1i/archify --skill archify --global --copy --yes` command. Never auto-install.
+
+## Hard Gate — First-idea proposal
+
+Present a concise first-idea outline, then **STOP** and **Wait for explicit approval**. Do not write the full choreography JSON and do not run `story interactive` until the user approves.
+
+### First-idea proposal template
+
+```text
+Diagram type: <architecture|workflow|sequence|dataflow|lifecycle|erd|class|tree|timeline|waterfall>
+Key nodes: <id — one-line role; 4–8 nodes>
+Key transitions: <from → to (verb label); the hops the story traces>
+Step arc (3–7, max 9):
+  1. <title> — <visible/highlight/trace>
+  2. …
+  N. See the whole path — overview, explanation card only
+Planned overlays: <per step: none | panel:code-diff | panel:precedence | panel:data | floatingCallout>
+Live viewer controls: visual identity (S), page layout Stage/Split/Dock (L), and light/dark theme (T) are live-switchable in the toolbar once opened.
+```
+
+Keep the outline short. After explicit approval, omit `meta.visual_preset` unless the prompt named `classic`, `signal-flow`, `blueprint`, or `editorial`, then build the base diagram, author the full choreography, and compile.
 
 ## Choreography fields that matter
 
@@ -428,6 +452,7 @@ Bottom-line first. No filler such as "This component is responsible for…".
 
 ## Quality gate before delivery
 
+0. Confirm the first-idea Hard Gate received explicit approval. Do not compile without it.
 1. Compile with the wrapper (`story interactive`) using default unified `'stage'` layout. Do not pass `--layout`.
 2. Confirm exit status 0.
 3. Confirm stderr has **zero** `MISSING_EXPLANATION` warnings.

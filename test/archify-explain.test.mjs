@@ -207,6 +207,37 @@ function jsonFences(markdown) {
   return [...markdown.matchAll(/```json\n([\s\S]*?)```/g)].map((match) => match[1]);
 }
 
+test('explain skill docs force first-idea approval before compile', () => {
+  const skill = fs.readFileSync(path.join(repoRoot, 'archify-explain', 'SKILL.md'), 'utf8');
+  const workflow = fs.readFileSync(path.join(repoRoot, 'archify-explain', 'references', 'explain-workflow.md'), 'utf8');
+
+  for (const [name, text] of [['SKILL.md', skill], ['explain-workflow.md', workflow]]) {
+    assert.match(text, /\*\*STOP\*\*/, `${name} must include a STOP gate`);
+    assert.match(text, /Wait for explicit approval/, `${name} must wait for explicit approval`);
+    assert.match(text, /Hard Gate — First-idea proposal/, `${name} must require a first-idea proposal`);
+    assert.doesNotMatch(text, /Hard Gate 1 — Style selection/, `${name} must not keep a blocking style-selection gate`);
+    assert.match(text, /never ask about `--layout`/i, `${name} must not ask for --layout`);
+    assert.match(text, /Do not write the full choreography JSON/, `${name} must not write choreography before approval`);
+    assert.match(text, /do not run `story interactive` until the user approves/i, `${name} must not compile before approval`);
+    assert.match(text, /`S`|\(S\)/, `${name} must mention toolbar shortcut S`);
+    assert.match(text, /`L`|\(L\)/, `${name} must mention toolbar shortcut L`);
+    assert.match(text, /`T`|\(T\)/, `${name} must mention toolbar shortcut T`);
+    assert.match(text, /live-switchable/, `${name} must say the toolbar is live-switchable`);
+  }
+
+  assert.match(skill, /2\.\s+\*\*Hard Gate — First-idea proposal\*\*/);
+  assert.match(skill, /Default visual preset is `classic`/);
+  assert.match(skill, /Do not compile the HTML story until the user approves/);
+  assert.doesNotMatch(skill, /Ask which \*\*preset\*\* and \*\*theme\*\* they want/);
+  assert.match(workflow, /First-idea proposal template/);
+  assert.match(workflow, /Diagram type:/);
+  assert.match(workflow, /Key nodes:/);
+  assert.match(workflow, /Step arc \(3–7, max 9\):/);
+  assert.match(workflow, /Planned overlays:/);
+  assert.match(workflow, /visual identity \(S\), page layout Stage\/Split\/Dock \(L\), and light\/dark theme \(T\)/);
+  assert.match(workflow, /Confirm the first-idea Hard Gate received explicit approval[\s\S]*Do not compile without it/);
+});
+
 test('explain-workflow v2 recipes parse and the full choreography compiles', () => {
   const workflow = fs.readFileSync(path.join(repoRoot, 'archify-explain', 'references', 'explain-workflow.md'), 'utf8');
   const fences = jsonFences(workflow);
