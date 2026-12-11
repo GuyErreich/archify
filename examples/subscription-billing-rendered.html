@@ -7600,15 +7600,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         padding: 0 0.4rem 0.4rem;
         gap: 0;
       }
+      .story-stage[data-story-sheet-mode] .story-sheet-stack {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        width: auto;
+        max-width: none;
+        pointer-events: auto;
+      }
+      .story-stage[data-story-sheet-mode] .story-sheet-stack[hidden] { display: none; }
+      .story-stage[data-story-sheet-mode] .story-sheet-stack .story-card,
+      .story-stage[data-story-sheet-mode] .story-sheet-stack .story-panel,
       .story-stage[data-story-sheet-mode] .story-card,
       .story-stage[data-story-sheet-mode] .story-panel,
       .story-stage[data-story-sheet-mode] .story-callout,
       html[data-story-sheet-mode] .story-drawer[data-story-sheet] {
         position: relative;
+        inset: auto;
         left: auto;
         right: auto;
         top: auto;
         bottom: auto;
+        transform: none;
         width: auto;
         max-height: min(28vh, 14rem);
         overflow: auto;
@@ -7621,6 +7635,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         border-radius: 0;
       }
       .story-stage[data-story-sheet-mode] .story-card:not([hidden]) + .story-panel,
+      .story-stage[data-story-sheet-mode] .story-sheet-stack .story-card:not([hidden]) + .story-panel,
       .story-stage[data-story-sheet-mode] .story-card:not([hidden]) + .story-callout {
         border-top: 0;
       }
@@ -7657,6 +7672,40 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       .story-stage .story-step-segment-title { display: none; }
       .story-stage .story-nav-btn { font-size: 15px; padding: 8px 12px; }
+    }
+
+    @media (max-width: 639px) {
+      html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-sheet-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+      html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-sheet-stack .story-card,
+      html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-card {
+        overflow: visible;
+        max-height: none;
+        z-index: 41;
+      }
+      html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-sheet-stack .story-card .story-card-body {
+        max-height: 4.8rem;
+        overflow: auto;
+      }
+      html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-sheet-stack .story-panel,
+      html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-panel {
+        position: relative;
+        inset: auto;
+        left: auto;
+        right: auto;
+        top: auto;
+        bottom: auto;
+        transform: none;
+        overflow: auto;
+        max-height: min(22vh, 11rem);
+        z-index: 39;
+      }
+      html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-director-chrome {
+        overflow: visible;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -7837,6 +7886,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       display: none !important;
     }
     html[data-story-layout]:not([data-director-global="true"]) [data-director-switcher] {
+      display: none !important;
+    }
+    html[data-story-layout] [data-director-badge-layer] {
       display: none !important;
     }
 
@@ -15270,6 +15322,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var sheetModeFlag = false;
       var userHeldCamera = false;
       var SAFE_MARGIN = 32;
+      var sheetStack = null;
 
       function overlays() {
         return Archify.storyOverlays;
@@ -16367,12 +16420,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         pane.setAttribute('data-story-view-pane', view);
         pane.setAttribute('data-story-panel', panelEl && !panelEl.hidden ? 'true' : 'false');
         if (view === 'stage') {
-          if (cardEl && cardEl.parentNode !== host) host.insertBefore(cardEl, calloutEl || drawer || bar);
-          if (panelEl && panelEl.parentNode !== host) host.insertBefore(panelEl, calloutEl || drawer || bar);
           if (bar && bar.parentNode !== host) host.appendChild(bar);
           if (pane.parentNode) pane.parentNode.removeChild(pane);
           pane.hidden = true;
+          placeSheetStack();
         } else {
+          if (sheetStack) sheetStack.hidden = true;
           var root = document.querySelector('.container') || document.body;
           if (pane.parentNode !== root) root.appendChild(pane);
           pane.hidden = false;
@@ -16402,6 +16455,34 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         frameStep(api.step && api.step(), { instant: true, force: true });
       }
 
+      function placeSheetStack() {
+        if (!sheetStack || !host || !cardEl) return;
+        if (sheetMode() && !dockedDesktop()) {
+          sheetStack.hidden = false;
+          if (cardEl.parentNode !== sheetStack) sheetStack.appendChild(cardEl);
+          if (panelEl && !panelEl.hidden) {
+            if (panelEl.parentNode !== sheetStack) sheetStack.appendChild(panelEl);
+          } else if (panelEl && panelEl.parentNode === sheetStack) {
+            host.insertBefore(panelEl, sheetStack.nextSibling);
+          }
+          if (sheetStack.parentNode !== host) host.insertBefore(sheetStack, calloutEl || drawer || bar);
+          cardEl.style.top = '';
+          cardEl.style.left = '';
+          cardEl.style.right = '';
+          cardEl.style.bottom = '';
+          if (panelEl) {
+            panelEl.style.top = '';
+            panelEl.style.left = '';
+            panelEl.style.right = '';
+            panelEl.style.bottom = '';
+          }
+          return;
+        }
+        sheetStack.hidden = true;
+        if (cardEl.parentNode === sheetStack) host.insertBefore(cardEl, sheetStack);
+        if (panelEl && panelEl.parentNode === sheetStack) host.insertBefore(panelEl, sheetStack);
+      }
+
       function placeSheet() {
         var mobile = sheetMode();
         sheetModeFlag = mobile;
@@ -16409,6 +16490,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (mobile) host.setAttribute('data-story-sheet-mode', 'true');
         else host.removeAttribute('data-story-sheet-mode');
         document.documentElement.toggleAttribute('data-story-sheet-mode', mobile);
+        placeSheetStack();
         if (!drawer) return;
         if (mobile && !drawer.hidden) {
           if (drawer.parentNode !== document.body) document.body.appendChild(drawer);
@@ -16645,8 +16727,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           'data-story-view-pane': '',
           hidden: true
         }, [paneBody, paneFoot]);
+        sheetStack = el('div', {
+          class: 'story-sheet-stack',
+          'data-story-sheet-stack': '',
+          hidden: true
+        });
         host.appendChild(cardEl);
         host.appendChild(panelEl);
+        host.appendChild(sheetStack);
         host.appendChild(calloutEl);
         host.appendChild(drawer);
         host.appendChild(bar);
@@ -16744,7 +16832,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (pane && pane.parentNode) pane.parentNode.removeChild(pane);
         if (host && host.parentNode) host.parentNode.removeChild(host);
         document.documentElement.removeAttribute('data-story-sheet-mode');
-        host = pane = paneBody = paneFoot = cardEl = panelEl = calloutEl = bar = prevBtn = nextBtn = countEl = segments = drawer = info = api = svg = container = null;
+        host = pane = paneBody = paneFoot = cardEl = panelEl = calloutEl = bar = prevBtn = nextBtn = countEl = segments = drawer = info = api = svg = container = sheetStack = null;
       }
 
       function sync(state) {
@@ -17586,19 +17674,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function selectDirectorOption(id) {
         var step = currentStep();
         var instant;
-        var current;
+        var moved;
         if (!step || !id || !directorActive()) return false;
         if (Array.isArray(step.switchOptions) && step.switchOptions.indexOf(id) === -1 && id !== step.state) {
           return false;
         }
         optionState = id;
         instant = prefersStill();
-        current = ArchifyDirector.state && ArchifyDirector.state().current;
-        if (current === id) {
-          writeDom();
-          syncAdapter();
-          return true;
-        }
+        writeDom();
+        syncAdapter();
         function onChange() {
           document.removeEventListener('archify:state-change', onChange);
           if (adapter && typeof adapter.frame === 'function') {
@@ -17606,10 +17690,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
         }
         document.addEventListener('archify:state-change', onChange);
-        ArchifyDirector.goTo(id, { transition: step.transition, instant: instant });
-        writeDom();
-        syncAdapter();
-        return true;
+        moved = ArchifyDirector.goTo(id, { transition: step.transition, instant: instant });
+        if (!moved) document.removeEventListener('archify:state-change', onChange);
+        return !!moved;
       }
 
       function cycleDirector() {
@@ -17628,9 +17711,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var step = currentStep();
         var id = directorTarget(step);
         var instant;
+        var moved;
         if (!id || !directorActive()) return false;
         optionState = id;
         instant = prefersStill();
+        writeDom();
+        syncAdapter();
         function onChange() {
           document.removeEventListener('archify:state-change', onChange);
           if (adapter && typeof adapter.frame === 'function') {
@@ -17638,10 +17724,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
         }
         document.addEventListener('archify:state-change', onChange);
-        ArchifyDirector.goTo(id, { replay: true, transition: step && step.transition, instant: instant });
-        writeDom();
-        syncAdapter();
-        return true;
+        moved = ArchifyDirector.goTo(id, { replay: true, transition: step && step.transition, instant: instant });
+        if (!moved) document.removeEventListener('archify:state-change', onChange);
+        return !!moved;
       }
 
       function idsOf(step) {
@@ -19046,8 +19131,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         };
       }
 
+      function storyDocumentPresent() {
+        return Boolean(document.getElementById('archify-story-data'));
+      }
+
+      function clearBadgeLayer() {
+        if (!badgeLayer) return;
+        badgeLayer.textContent = '';
+        if (badgeLayer.parentNode) badgeLayer.parentNode.removeChild(badgeLayer);
+        badgeLayer = null;
+      }
+
       function ensureBadgeLayer() {
-        if (badgeLayer || mode !== 'diff') return;
+        if (badgeLayer || mode !== 'diff' || storyDocumentPresent()) return;
         var host = document.querySelector('.diagram-container');
         if (!host) return;
         badgeLayer = document.createElement('div');
@@ -19057,6 +19153,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function syncBadges() {
         if (mode !== 'diff') return;
+        if (storyDocumentPresent()) {
+          clearBadgeLayer();
+          return;
+        }
         ensureBadgeLayer();
         if (!badgeLayer) return;
         badgeLayer.textContent = '';
@@ -19102,10 +19202,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function storyOwnsChrome() {
         if (payload.showGlobalSwitcher === true) return false;
-        var storyNode = document.getElementById('archify-story-data');
-        if (!storyNode) return false;
+        if (!storyDocumentPresent()) return false;
         try {
-          var doc = JSON.parse(storyNode.textContent || '{}');
+          var doc = JSON.parse(document.getElementById('archify-story-data').textContent || '{}');
           if (doc.showGlobalSwitcher === true) return false;
         } catch (_) {}
         return true;

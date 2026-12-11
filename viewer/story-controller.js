@@ -169,19 +169,15 @@
       function selectDirectorOption(id) {
         var step = currentStep();
         var instant;
-        var current;
+        var moved;
         if (!step || !id || !directorActive()) return false;
         if (Array.isArray(step.switchOptions) && step.switchOptions.indexOf(id) === -1 && id !== step.state) {
           return false;
         }
         optionState = id;
         instant = prefersStill();
-        current = ArchifyDirector.state && ArchifyDirector.state().current;
-        if (current === id) {
-          writeDom();
-          syncAdapter();
-          return true;
-        }
+        writeDom();
+        syncAdapter();
         function onChange() {
           document.removeEventListener('archify:state-change', onChange);
           if (adapter && typeof adapter.frame === 'function') {
@@ -189,10 +185,9 @@
           }
         }
         document.addEventListener('archify:state-change', onChange);
-        ArchifyDirector.goTo(id, { transition: step.transition, instant: instant });
-        writeDom();
-        syncAdapter();
-        return true;
+        moved = ArchifyDirector.goTo(id, { transition: step.transition, instant: instant });
+        if (!moved) document.removeEventListener('archify:state-change', onChange);
+        return !!moved;
       }
 
       function cycleDirector() {
@@ -211,9 +206,12 @@
         var step = currentStep();
         var id = directorTarget(step);
         var instant;
+        var moved;
         if (!id || !directorActive()) return false;
         optionState = id;
         instant = prefersStill();
+        writeDom();
+        syncAdapter();
         function onChange() {
           document.removeEventListener('archify:state-change', onChange);
           if (adapter && typeof adapter.frame === 'function') {
@@ -221,10 +219,9 @@
           }
         }
         document.addEventListener('archify:state-change', onChange);
-        ArchifyDirector.goTo(id, { replay: true, transition: step && step.transition, instant: instant });
-        writeDom();
-        syncAdapter();
-        return true;
+        moved = ArchifyDirector.goTo(id, { replay: true, transition: step && step.transition, instant: instant });
+        if (!moved) document.removeEventListener('archify:state-change', onChange);
+        return !!moved;
       }
 
       function idsOf(step) {

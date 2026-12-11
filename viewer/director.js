@@ -829,8 +829,19 @@
         };
       }
 
+      function storyDocumentPresent() {
+        return Boolean(document.getElementById('archify-story-data'));
+      }
+
+      function clearBadgeLayer() {
+        if (!badgeLayer) return;
+        badgeLayer.textContent = '';
+        if (badgeLayer.parentNode) badgeLayer.parentNode.removeChild(badgeLayer);
+        badgeLayer = null;
+      }
+
       function ensureBadgeLayer() {
-        if (badgeLayer || mode !== 'diff') return;
+        if (badgeLayer || mode !== 'diff' || storyDocumentPresent()) return;
         var host = document.querySelector('.diagram-container');
         if (!host) return;
         badgeLayer = document.createElement('div');
@@ -840,6 +851,10 @@
 
       function syncBadges() {
         if (mode !== 'diff') return;
+        if (storyDocumentPresent()) {
+          clearBadgeLayer();
+          return;
+        }
         ensureBadgeLayer();
         if (!badgeLayer) return;
         badgeLayer.textContent = '';
@@ -885,10 +900,9 @@
 
       function storyOwnsChrome() {
         if (payload.showGlobalSwitcher === true) return false;
-        var storyNode = document.getElementById('archify-story-data');
-        if (!storyNode) return false;
+        if (!storyDocumentPresent()) return false;
         try {
-          var doc = JSON.parse(storyNode.textContent || '{}');
+          var doc = JSON.parse(document.getElementById('archify-story-data').textContent || '{}');
           if (doc.showGlobalSwitcher === true) return false;
         } catch (_) {}
         return true;

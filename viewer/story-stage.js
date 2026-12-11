@@ -55,6 +55,7 @@
       var sheetModeFlag = false;
       var userHeldCamera = false;
       var SAFE_MARGIN = 32;
+      var sheetStack = null;
 
       function overlays() {
         return Archify.storyOverlays;
@@ -1152,12 +1153,12 @@
         pane.setAttribute('data-story-view-pane', view);
         pane.setAttribute('data-story-panel', panelEl && !panelEl.hidden ? 'true' : 'false');
         if (view === 'stage') {
-          if (cardEl && cardEl.parentNode !== host) host.insertBefore(cardEl, calloutEl || drawer || bar);
-          if (panelEl && panelEl.parentNode !== host) host.insertBefore(panelEl, calloutEl || drawer || bar);
           if (bar && bar.parentNode !== host) host.appendChild(bar);
           if (pane.parentNode) pane.parentNode.removeChild(pane);
           pane.hidden = true;
+          placeSheetStack();
         } else {
+          if (sheetStack) sheetStack.hidden = true;
           var root = document.querySelector('.container') || document.body;
           if (pane.parentNode !== root) root.appendChild(pane);
           pane.hidden = false;
@@ -1187,6 +1188,34 @@
         frameStep(api.step && api.step(), { instant: true, force: true });
       }
 
+      function placeSheetStack() {
+        if (!sheetStack || !host || !cardEl) return;
+        if (sheetMode() && !dockedDesktop()) {
+          sheetStack.hidden = false;
+          if (cardEl.parentNode !== sheetStack) sheetStack.appendChild(cardEl);
+          if (panelEl && !panelEl.hidden) {
+            if (panelEl.parentNode !== sheetStack) sheetStack.appendChild(panelEl);
+          } else if (panelEl && panelEl.parentNode === sheetStack) {
+            host.insertBefore(panelEl, sheetStack.nextSibling);
+          }
+          if (sheetStack.parentNode !== host) host.insertBefore(sheetStack, calloutEl || drawer || bar);
+          cardEl.style.top = '';
+          cardEl.style.left = '';
+          cardEl.style.right = '';
+          cardEl.style.bottom = '';
+          if (panelEl) {
+            panelEl.style.top = '';
+            panelEl.style.left = '';
+            panelEl.style.right = '';
+            panelEl.style.bottom = '';
+          }
+          return;
+        }
+        sheetStack.hidden = true;
+        if (cardEl.parentNode === sheetStack) host.insertBefore(cardEl, sheetStack);
+        if (panelEl && panelEl.parentNode === sheetStack) host.insertBefore(panelEl, sheetStack);
+      }
+
       function placeSheet() {
         var mobile = sheetMode();
         sheetModeFlag = mobile;
@@ -1194,6 +1223,7 @@
         if (mobile) host.setAttribute('data-story-sheet-mode', 'true');
         else host.removeAttribute('data-story-sheet-mode');
         document.documentElement.toggleAttribute('data-story-sheet-mode', mobile);
+        placeSheetStack();
         if (!drawer) return;
         if (mobile && !drawer.hidden) {
           if (drawer.parentNode !== document.body) document.body.appendChild(drawer);
@@ -1430,8 +1460,14 @@
           'data-story-view-pane': '',
           hidden: true
         }, [paneBody, paneFoot]);
+        sheetStack = el('div', {
+          class: 'story-sheet-stack',
+          'data-story-sheet-stack': '',
+          hidden: true
+        });
         host.appendChild(cardEl);
         host.appendChild(panelEl);
+        host.appendChild(sheetStack);
         host.appendChild(calloutEl);
         host.appendChild(drawer);
         host.appendChild(bar);
@@ -1529,7 +1565,7 @@
         if (pane && pane.parentNode) pane.parentNode.removeChild(pane);
         if (host && host.parentNode) host.parentNode.removeChild(host);
         document.documentElement.removeAttribute('data-story-sheet-mode');
-        host = pane = paneBody = paneFoot = cardEl = panelEl = calloutEl = bar = prevBtn = nextBtn = countEl = segments = drawer = info = api = svg = container = null;
+        host = pane = paneBody = paneFoot = cardEl = panelEl = calloutEl = bar = prevBtn = nextBtn = countEl = segments = drawer = info = api = svg = container = sheetStack = null;
       }
 
       function sync(state) {

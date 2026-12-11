@@ -1328,15 +1328,29 @@ svg[data-story-trace] { filter: drop-shadow(0 0 6px var(--frontend-stroke)); }
     padding: 0 0.4rem 0.4rem;
     gap: 0;
   }
+  .story-stage[data-story-sheet-mode] .story-sheet-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    width: auto;
+    max-width: none;
+    pointer-events: auto;
+  }
+  .story-stage[data-story-sheet-mode] .story-sheet-stack[hidden] { display: none; }
+  .story-stage[data-story-sheet-mode] .story-sheet-stack .story-card,
+  .story-stage[data-story-sheet-mode] .story-sheet-stack .story-panel,
   .story-stage[data-story-sheet-mode] .story-card,
   .story-stage[data-story-sheet-mode] .story-panel,
   .story-stage[data-story-sheet-mode] .story-callout,
   html[data-story-sheet-mode] .story-drawer[data-story-sheet] {
     position: relative;
+    inset: auto;
     left: auto;
     right: auto;
     top: auto;
     bottom: auto;
+    transform: none;
     width: auto;
     max-height: min(28vh, 14rem);
     overflow: auto;
@@ -1349,6 +1363,7 @@ svg[data-story-trace] { filter: drop-shadow(0 0 6px var(--frontend-stroke)); }
     border-radius: 0;
   }
   .story-stage[data-story-sheet-mode] .story-card:not([hidden]) + .story-panel,
+  .story-stage[data-story-sheet-mode] .story-sheet-stack .story-card:not([hidden]) + .story-panel,
   .story-stage[data-story-sheet-mode] .story-card:not([hidden]) + .story-callout {
     border-top: 0;
   }
@@ -1385,6 +1400,40 @@ svg[data-story-trace] { filter: drop-shadow(0 0 6px var(--frontend-stroke)); }
   }
   .story-stage .story-step-segment-title { display: none; }
   .story-stage .story-nav-btn { font-size: 15px; padding: 8px 12px; }
+}
+
+@media (max-width: 639px) {
+  html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-sheet-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-sheet-stack .story-card,
+  html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-card {
+    overflow: visible;
+    max-height: none;
+    z-index: 41;
+  }
+  html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-sheet-stack .story-card .story-card-body {
+    max-height: 4.8rem;
+    overflow: auto;
+  }
+  html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-sheet-stack .story-panel,
+  html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-panel {
+    position: relative;
+    inset: auto;
+    left: auto;
+    right: auto;
+    top: auto;
+    bottom: auto;
+    transform: none;
+    overflow: auto;
+    max-height: min(22vh, 11rem);
+    z-index: 39;
+  }
+  html[data-story-sheet-mode] .story-stage[data-story-sheet-mode] .story-director-chrome {
+    overflow: visible;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
