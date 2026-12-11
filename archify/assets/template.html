@@ -4391,9 +4391,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .toolbar .preset-option[aria-checked="true"] .layout-option-thumb {
       box-shadow: 0 0 0 2px var(--toolbar-menu-bg), 0 0 0 3.5px var(--frontend-stroke);
     }
-    html[data-story-layout="stage"][data-story-view="stage"]:not([data-embed="true"]) .toolbar .layout-menu {
-      /* Keep the open menu left of the floating top-right card. */
-      right: min(34rem, max(0px, calc(100vw - 19.5rem)));
+    .toolbar .layout-menu {
+      width: 19rem;
+    }
+    .toolbar .layout-menu .preset-option {
+      align-items: start;
+      min-height: 3.55rem;
+    }
+    .toolbar .layout-menu .preset-option-copy small {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: unset;
+      line-height: 1.35;
+    }
+    .toolbar .layout-menu .layout-option-thumb,
+    .toolbar .layout-menu .preset-option-check {
+      margin-top: 0.35rem;
     }
     .preset-option-swatch {
       position: relative;
@@ -6770,7 +6783,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .story-nav-btn { min-height: 1.7rem; padding-inline: 0.4rem; font-size: 0.68rem; }
       .story-info-title { font-size: 0.82rem; }
       .story-stepper-row { flex-wrap: wrap; }
-      .story-stage .story-stepper-row { flex-wrap: nowrap; }
+      .story-stage .story-stepper-row,
+      .story-view-pane .story-stepper-row { flex-wrap: nowrap; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -6854,7 +6868,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     html:not([data-story-active="true"]) .layout-wrap,
     html:not([data-story-active="true"]) [data-story-layout-shortcut] { display: none; }
-    html[data-story-active="true"] [data-story-layout-shortcut] { display: inline; }
+    html[data-story-active="true"] [data-story-lens-shortcut] { display: none; }
+    html[data-story-active="true"] [data-story-layout-shortcut] { display: inline-flex; }
 
     .story-view-pane {
       display: none;
@@ -6908,6 +6923,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       box-shadow: none;
       backdrop-filter: none;
     }
+    .story-view-pane .story-stepper-row {
+      flex-wrap: nowrap;
+      min-width: 0;
+      width: 100%;
+    }
+    .story-view-pane .story-nav-btn,
+    .story-view-pane .story-step-count {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .story-view-pane .story-step-segments {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .story-view-pane .story-panel {
+      overflow: auto;
+    }
+    .story-view-pane .story-diff-code-body {
+      overflow-y: auto;
+      padding-bottom: 1rem;
+    }
 
     @media (min-width: 720px) {
       html[data-story-layout="stage"][data-story-view="split"]:not([data-embed="true"]) .container {
@@ -6946,7 +6985,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         flex: none;
         flex-direction: column;
         width: 100%;
-        max-height: min(38vh, 22rem);
+        max-height: min(42vh, 24rem);
         box-shadow: inset 0 1px 0 color-mix(in srgb, var(--panel-border) 80%, transparent);
       }
       html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-body {
@@ -6959,14 +6998,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane[data-story-panel="true"] .story-view-body > .story-panel {
         flex: 1 1 0;
         min-width: 0;
-        max-height: min(28vh, 16rem);
+        max-height: min(30vh, 18rem);
         overflow: auto;
       }
       html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane:not([data-story-panel="true"]) .story-view-body > .story-card {
         flex: 1 1 auto;
         width: 100%;
-        max-height: min(28vh, 16rem);
+        max-height: min(30vh, 18rem);
         overflow: auto;
+      }
+    }
+
+    @media (min-width: 720px) and (max-height: 820px) {
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane {
+        max-height: min(48vh, 26rem);
+      }
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-body {
+        padding-bottom: 0.75rem;
+      }
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane[data-story-panel="true"] .story-view-body > .story-card,
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane[data-story-panel="true"] .story-view-body > .story-panel,
+      html[data-story-layout="stage"][data-story-view="dock"]:not([data-embed="true"]) .story-view-pane:not([data-story-panel="true"]) .story-view-body > .story-card {
+        max-height: min(36vh, 20rem);
       }
     }
 
@@ -7886,7 +7939,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           </button>
         </div>
         <div class="diagram-guide-shortcuts" aria-label="{{i18n:viewer.guide.shortcuts}}">
-          <span><kbd>E</kbd> {{i18n:viewer.guide.shortcut.export}}</span><span><kbd>T</kbd> {{i18n:viewer.guide.shortcut.theme}}</span><span><kbd>S</kbd> {{i18n:viewer.guide.shortcut.style}}</span><span data-story-layout-shortcut=""><kbd>L</kbd> {{i18n:viewer.guide.shortcut.layout}}</span><span><kbd>0</kbd> {{i18n:viewer.guide.shortcut.reset}}</span><span><kbd>+</kbd> {{i18n:viewer.guide.shortcut.zoomIn}}</span><span><kbd>-</kbd> {{i18n:viewer.guide.shortcut.zoomOut}}</span><span><kbd>Esc</kbd> {{i18n:viewer.guide.shortcut.close}}</span>
+          <span><kbd>E</kbd> {{i18n:viewer.guide.shortcut.export}}</span><span><kbd>T</kbd> {{i18n:viewer.guide.shortcut.theme}}</span><span><kbd>S</kbd> {{i18n:viewer.guide.shortcut.style}}</span><span data-story-layout-shortcut=""><kbd>L</kbd> {{i18n:viewer.guide.shortcut.layout}}</span><span data-story-lens-shortcut=""><kbd>L</kbd> {{i18n:viewer.guide.shortcut.lens}}</span><span><kbd>0</kbd> {{i18n:viewer.guide.shortcut.reset}}</span><span><kbd>+</kbd> {{i18n:viewer.guide.shortcut.zoomIn}}</span><span><kbd>-</kbd> {{i18n:viewer.guide.shortcut.zoomOut}}</span><span><kbd>Esc</kbd> {{i18n:viewer.guide.shortcut.close}}</span>
         </div>
         <p class="diagram-guide-feedback" id="diagram-guide-feedback" aria-live="polite"></p>
         <a class="diagram-guide-credit" href="https://github.com/tt-a1i/archify" target="_blank" rel="noopener noreferrer"><span>{{i18n:viewer.guide.credit}}</span><span class="diagram-guide-credit-link"><span class="diagram-guide-star" aria-hidden="true"></span>{{i18n:viewer.guide.star}} <span aria-hidden="true">&#8599;</span></span></a>
@@ -8568,6 +8621,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           } catch (_) {}
         }
         if (options.refit && storyActive()) refitCamera();
+        if (isOpen()) requestAnimationFrame(placeMenu);
         return true;
       }
       function nextAfter(view) {
@@ -8579,12 +8633,43 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return apply(nextAfter(current()), { persist: true, refit: true });
       }
       function isOpen() { return Boolean(menu && menu.classList.contains('open')); }
+      function placeMenu() {
+        if (!menu || !btn) return;
+        if (!isOpen() || current() !== 'stage' || window.innerWidth < 720) {
+          menu.style.removeProperty('right');
+          return;
+        }
+        var group = btn.closest('.toolbar-group') || btn.closest('.toolbar');
+        if (!group) return;
+        var groupRect = group.getBoundingClientRect();
+        var menuRect = menu.getBoundingClientRect();
+        var menuWidth = Math.max(menuRect.width, 304);
+        var pad = 8;
+        var gap = 12;
+        var defaultLeft = groupRect.right - menuWidth;
+        var desiredLeft = defaultLeft;
+        var card = document.querySelector('.story-card:not([hidden])');
+        if (card) {
+          var cardRect = card.getBoundingClientRect();
+          var menuTop = groupRect.bottom;
+          var menuBottom = menuTop + Math.max(menuRect.height, 200);
+          var overlapsY = menuBottom > cardRect.top && menuTop < cardRect.bottom;
+          if (overlapsY) desiredLeft = Math.min(desiredLeft, cardRect.left - menuWidth - gap);
+        }
+        var maxLeft = Math.min(defaultLeft, window.innerWidth - menuWidth - pad);
+        if (maxLeft < pad) maxLeft = pad;
+        if (desiredLeft < pad) desiredLeft = pad;
+        if (desiredLeft > maxLeft) desiredLeft = maxLeft;
+        menu.style.right = (groupRect.right - (desiredLeft + menuWidth)) + 'px';
+      }
       function open(focusLast) {
         if (!storyActive() || html.getAttribute('data-embed') === 'true') return false;
         if (Archify.preset && Archify.preset.isOpen()) Archify.preset.close(false);
         if (Archify.exportMenu && Archify.exportMenu.isOpen()) Archify.exportMenu.close(false);
         menu.classList.add('open');
         btn.setAttribute('aria-expanded', 'true');
+        placeMenu();
+        requestAnimationFrame(placeMenu);
         var available = options();
         var selected = available.find(function (option) { return option.getAttribute('aria-checked') === 'true'; });
         var target = focusLast ? available[available.length - 1] : (selected || available[0]);
@@ -8594,6 +8679,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function close(focusTrigger) {
         if (!menu || !btn) return false;
         menu.classList.remove('open');
+        menu.style.removeProperty('right');
         btn.setAttribute('aria-expanded', 'false');
         if (focusTrigger) btn.focus();
         return false;
@@ -8623,6 +8709,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       document.addEventListener('click', function (e) {
         if (!menu || !btn) return;
         if (!menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(false);
+      });
+      window.addEventListener('resize', function () {
+        if (isOpen()) placeMenu();
       });
       if (menu) {
         menu.addEventListener('click', function (e) {
@@ -14589,6 +14678,34 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return insets;
       }
 
+      function shiftPoseClearingPartialLeft(pose) {
+        var m = metrics();
+        var vb = viewBox();
+        var origin = containerRect();
+        if (!m || !vb || !pose || !svg) return pose;
+        var kinds = svg.querySelectorAll('[data-legend-kind]');
+        if (!kinds.length) return pose;
+        var pad = 16;
+        var shift = 0;
+        Array.prototype.forEach.call(kinds, function (node) {
+          var box = boxOf(node);
+          if (!box) return;
+          var projected = projectBox(box, pose, m, origin, vb);
+          if (projected.right > origin.left + 4 && projected.left < origin.left + pad) {
+            var need = origin.left + pad - projected.left;
+            if (need > shift) shift = need;
+          }
+        });
+        if (shift <= 0) return pose;
+        return {
+          x: pose.x + shift,
+          y: pose.y,
+          scale: pose.scale,
+          mode: pose.mode,
+          overscan: pose.overscan
+        };
+      }
+
       function poseForBox(box, insets, zoom) {
         var m = metrics();
         var vb = viewBox();
@@ -14601,10 +14718,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var right;
         var bottom;
         if (dockedDesktop()) {
-          left = 16;
-          top = 16;
-          right = m.width - 16;
-          bottom = m.height - 16;
+          var edge = storyView() === 'split' ? 44 : 28;
+          left = edge;
+          top = 24;
+          right = m.width - 24;
+          bottom = m.height - 24;
         } else {
           left = Math.max(0, insets.left - origin.left);
           top = Math.max(0, insets.top - origin.top);
@@ -14724,6 +14842,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         insets.padding = padding;
         pose = poseForBox(union, insets, zoom);
         pose.overscan = !docked;
+        if (docked) pose = shiftPoseClearingPartialLeft(pose);
         var overlayRects = [];
         if (!sheetMode() && !docked) {
           overlayRects.push(cardSlot(choice.anchor, measuredCard()));
@@ -18018,8 +18137,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         // Overscan and the unified story stage paint into the live window.
         // clip-path here is the ordinary-reader contract: keep zoomed SVG
         // paint inside the layout box so it does not spill into padding.
-        // Docked Split/Dock still clip so the canvas never bleeds under chrome.
-        if ((stage && !docked) || (!docked && (state.overscan || camera.overscan || camera.scale <= 1.001))) {
+        // Split/Dock clip to `.diagram-container` via overflow; a camera-derived
+        // clip-path on the transformed SVG cuts the left legend on step 1.
+        if (stage || (!docked && (state.overscan || camera.overscan || camera.scale <= 1.001))) {
           svg.style.removeProperty('clip-path');
           return;
         }
