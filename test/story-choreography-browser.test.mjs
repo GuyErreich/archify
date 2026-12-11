@@ -491,12 +491,31 @@ test('story SVGs render in <img>/<picture>, settle under prefers-reduced-motion,
     const vUrl = URL.createObjectURL(vidBlob);
     const video = document.createElement('video');
     video.muted = true;
+    video.playsInline = true;
+    video.width = 96;
+    video.height = 54;
+    // rvfc presents a decoded frame only after the element is in the document.
+    video.style.cssText = 'position:fixed;left:0;top:0;width:96px;height:54px;pointer-events:none';
+    document.body.append(video);
     video.src = vUrl;
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('WebM decode timeout')), 5000);
-      video.onloadeddata = () => { clearTimeout(timer); resolve(); };
-      video.onerror = () => { clearTimeout(timer); reject(new Error('WebM decode failed')); };
+    const untilVideo = (ok, errorMessage, events) => new Promise((resolve, reject) => {
+      if (ok()) return resolve();
+      const timer = setTimeout(() => { cleanup(); reject(new Error(errorMessage)); }, 5000);
+      const fail = () => { cleanup(); reject(new Error('WebM decode failed')); };
+      const check = () => { if (ok()) { cleanup(); resolve(); } };
+      const cleanup = () => {
+        clearTimeout(timer);
+        video.removeEventListener('error', fail);
+        for (const event of events) video.removeEventListener(event, check);
+      };
+      video.addEventListener('error', fail);
+      for (const event of events) video.addEventListener(event, check);
     });
+    await untilVideo(() => video.readyState >= 2, 'WebM decode timeout', ['loadeddata', 'canplay']);
+    await untilVideo(() => (
+      Number.isFinite(video.duration) && video.duration >= 4
+      && video.seekable.length > 0 && video.seekable.end(video.seekable.length - 1) >= 4
+    ), 'WebM duration timeout', ['durationchange', 'loadedmetadata', 'progress', 'canplaythrough']);
     const videoDims = { width: video.videoWidth, height: video.videoHeight, duration: video.duration };
     // Compare decoded frames with the requested timeline stills.
     const thumbnail = document.createElement('canvas');
@@ -509,16 +528,45 @@ test('story SVGs render in <img>/<picture>, settle under prefers-reduced-motion,
       ctx.drawImage(source, x, 0, width, thumbnail.height);
       return ctx.getImageData(0, 0, thumbnail.width, thumbnail.height).data;
     };
-    const seekVideo = (video, time) => new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Video seek timeout')), 5000);
-      video.onseeked = () => { clearTimeout(timer); resolve(); };
-      video.currentTime = time;
+    // Paused Chromium often skips rvfc after seeked. Play until a presented
+    // frame matches the seek target, then sample inside that callback.
+    const seekAndSample = (el, time) => new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error, pixels) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        el.pause();
+        error ? reject(error) : resolve(pixels);
+      };
+      const timer = setTimeout(() => finish(new Error('Video seek timeout')), 5000);
+      const nearTarget = (mediaTime) => el.ended || (Number.isFinite(mediaTime) && Math.abs(mediaTime - time) <= 1);
+      const onFrame = (_now, meta) => {
+        if (settled) return;
+        if (el.readyState >= 2 && nearTarget(meta.mediaTime)) {
+          finish(null, frameSample(el));
+          return;
+        }
+        if (typeof el.requestVideoFrameCallback === 'function') el.requestVideoFrameCallback(onFrame);
+      };
+      const startPlayback = () => {
+        if (typeof el.requestVideoFrameCallback === 'function') el.requestVideoFrameCallback(onFrame);
+        else if (el.readyState >= 2) {
+          finish(null, frameSample(el));
+          return;
+        }
+        Promise.resolve(el.play()).catch(error => finish(error instanceof Error ? error : new Error('WebM decode failed')));
+      };
+      el.addEventListener('error', () => finish(new Error('WebM decode failed')), { once: true });
+      el.addEventListener('seeked', startPlayback, { once: true });
+      el.pause();
+      const already = Math.abs(el.currentTime - time) < 1e-3 && el.readyState >= 2;
+      el.currentTime = time;
+      if (already) startPlayback();
     });
-    // loadeddata can precede the first frame being drawable into a canvas.
-    await seekVideo(video, 0.25);
-    const firstFrame = frameSample(video);
-    await seekVideo(video, video.duration - 0.5);
-    const lastFrame = frameSample(video);
+    const firstFrame = await seekAndSample(video, 0.25);
+    const lastFrame = await seekAndSample(video, video.duration - 0.5);
+    video.remove();
     video.removeAttribute('src');
     video.load();
     URL.revokeObjectURL(vUrl);
