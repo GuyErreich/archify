@@ -25169,8 +25169,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var exitT = instant ? 1 : ease(phase(t, 0, exitEnd));
         var flipT = instant ? 1 : ease(phase(t, flipStart, flipEnd));
         var enterT = instant ? 1 : ease(phase(t, enterStart, DURATION));
-        var enterOrigin = (preset === &#39;expand-fanout&#39;) ? sharedAnchor(fromId, toId, &#39;enter&#39;) : null;
-        var exitOrigin = (preset === &#39;collapse-merge&#39;) ? sharedAnchor(fromId, toId, &#39;exit&#39;) : null;
+        var enterOrigin = (!instant &amp;&amp; preset === &#39;expand-fanout&#39;) ? sharedAnchor(fromId, toId, &#39;enter&#39;) : null;
+        var exitOrigin = (!instant &amp;&amp; preset === &#39;collapse-merge&#39;) ? sharedAnchor(fromId, toId, &#39;exit&#39;) : null;
         var nodes = nodeEls();
         var frames = frameEls();
         var edges = edgeEls();
@@ -25384,17 +25384,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       }
 
-      function finish(toId, fromId, instant, preset) {
-        transitioning = false;
-        settled = true;
+      function commitVisual(toId) {
         applyVisibility(toId);
         html.setAttribute(&#39;data-director-ready&#39;, &#39;true&#39;);
         html.setAttribute(&#39;data-director-state&#39;, toId);
         syncSwitcher();
         syncBadges();
-        document.dispatchEvent(new CustomEvent(&#39;archify:state-settled&#39;, {
+      }
+
+      function emitDirectorEvent(name, fromId, toId, instant, preset) {
+        document.dispatchEvent(new CustomEvent(name, {
           detail: { mode: mode, from: fromId, to: toId, instant: !!instant, preset: preset || &#39;standard&#39; }
         }));
+      }
+
+      function finish(toId, fromId, instant, preset) {
+        transitioning = false;
+        settled = true;
+        commitVisual(toId);
+        emitDirectorEvent(&#39;archify:state-settled&#39;, fromId, toId, instant, preset);
       }
 
       function goTo(stateId, options) {
@@ -25430,14 +25438,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         transitioning = !instant;
         settled = instant;
         syncSwitcher();
-        document.dispatchEvent(new CustomEvent(&#39;archify:state-change&#39;, {
-          detail: { mode: mode, from: fromId, to: stateId, instant: instant, preset: preset }
-        }));
         if (instant) {
           paintFrame(fromId, stateId, DURATION, true, preset);
-          finish(stateId, fromId, true, preset);
+          transitioning = false;
+          settled = true;
+          commitVisual(stateId);
+          emitDirectorEvent(&#39;archify:state-change&#39;, fromId, stateId, true, preset);
+          emitDirectorEvent(&#39;archify:state-settled&#39;, fromId, stateId, true, preset);
           return true;
         }
+        emitDirectorEvent(&#39;archify:state-change&#39;, fromId, stateId, false, preset);
         var started = 0;
         function tick(now) {
           if (localId !== transitionId) return;
@@ -48678,8 +48688,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var exitT = instant ? 1 : ease(phase(t, 0, exitEnd));
         var flipT = instant ? 1 : ease(phase(t, flipStart, flipEnd));
         var enterT = instant ? 1 : ease(phase(t, enterStart, DURATION));
-        var enterOrigin = (preset === &#39;expand-fanout&#39;) ? sharedAnchor(fromId, toId, &#39;enter&#39;) : null;
-        var exitOrigin = (preset === &#39;collapse-merge&#39;) ? sharedAnchor(fromId, toId, &#39;exit&#39;) : null;
+        var enterOrigin = (!instant &amp;&amp; preset === &#39;expand-fanout&#39;) ? sharedAnchor(fromId, toId, &#39;enter&#39;) : null;
+        var exitOrigin = (!instant &amp;&amp; preset === &#39;collapse-merge&#39;) ? sharedAnchor(fromId, toId, &#39;exit&#39;) : null;
         var nodes = nodeEls();
         var frames = frameEls();
         var edges = edgeEls();
@@ -48893,17 +48903,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       }
 
-      function finish(toId, fromId, instant, preset) {
-        transitioning = false;
-        settled = true;
+      function commitVisual(toId) {
         applyVisibility(toId);
         html.setAttribute(&#39;data-director-ready&#39;, &#39;true&#39;);
         html.setAttribute(&#39;data-director-state&#39;, toId);
         syncSwitcher();
         syncBadges();
-        document.dispatchEvent(new CustomEvent(&#39;archify:state-settled&#39;, {
+      }
+
+      function emitDirectorEvent(name, fromId, toId, instant, preset) {
+        document.dispatchEvent(new CustomEvent(name, {
           detail: { mode: mode, from: fromId, to: toId, instant: !!instant, preset: preset || &#39;standard&#39; }
         }));
+      }
+
+      function finish(toId, fromId, instant, preset) {
+        transitioning = false;
+        settled = true;
+        commitVisual(toId);
+        emitDirectorEvent(&#39;archify:state-settled&#39;, fromId, toId, instant, preset);
       }
 
       function goTo(stateId, options) {
@@ -48939,14 +48957,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         transitioning = !instant;
         settled = instant;
         syncSwitcher();
-        document.dispatchEvent(new CustomEvent(&#39;archify:state-change&#39;, {
-          detail: { mode: mode, from: fromId, to: stateId, instant: instant, preset: preset }
-        }));
         if (instant) {
           paintFrame(fromId, stateId, DURATION, true, preset);
-          finish(stateId, fromId, true, preset);
+          transitioning = false;
+          settled = true;
+          commitVisual(stateId);
+          emitDirectorEvent(&#39;archify:state-change&#39;, fromId, stateId, true, preset);
+          emitDirectorEvent(&#39;archify:state-settled&#39;, fromId, stateId, true, preset);
           return true;
         }
+        emitDirectorEvent(&#39;archify:state-change&#39;, fromId, stateId, false, preset);
         var started = 0;
         function tick(now) {
           if (localId !== transitionId) return;

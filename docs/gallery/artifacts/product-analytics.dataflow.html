@@ -17688,8 +17688,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var exitT = instant ? 1 : ease(phase(t, 0, exitEnd));
         var flipT = instant ? 1 : ease(phase(t, flipStart, flipEnd));
         var enterT = instant ? 1 : ease(phase(t, enterStart, DURATION));
-        var enterOrigin = (preset === 'expand-fanout') ? sharedAnchor(fromId, toId, 'enter') : null;
-        var exitOrigin = (preset === 'collapse-merge') ? sharedAnchor(fromId, toId, 'exit') : null;
+        var enterOrigin = (!instant && preset === 'expand-fanout') ? sharedAnchor(fromId, toId, 'enter') : null;
+        var exitOrigin = (!instant && preset === 'collapse-merge') ? sharedAnchor(fromId, toId, 'exit') : null;
         var nodes = nodeEls();
         var frames = frameEls();
         var edges = edgeEls();
@@ -17903,17 +17903,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       }
 
-      function finish(toId, fromId, instant, preset) {
-        transitioning = false;
-        settled = true;
+      function commitVisual(toId) {
         applyVisibility(toId);
         html.setAttribute('data-director-ready', 'true');
         html.setAttribute('data-director-state', toId);
         syncSwitcher();
         syncBadges();
-        document.dispatchEvent(new CustomEvent('archify:state-settled', {
+      }
+
+      function emitDirectorEvent(name, fromId, toId, instant, preset) {
+        document.dispatchEvent(new CustomEvent(name, {
           detail: { mode: mode, from: fromId, to: toId, instant: !!instant, preset: preset || 'standard' }
         }));
+      }
+
+      function finish(toId, fromId, instant, preset) {
+        transitioning = false;
+        settled = true;
+        commitVisual(toId);
+        emitDirectorEvent('archify:state-settled', fromId, toId, instant, preset);
       }
 
       function goTo(stateId, options) {
@@ -17949,14 +17957,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         transitioning = !instant;
         settled = instant;
         syncSwitcher();
-        document.dispatchEvent(new CustomEvent('archify:state-change', {
-          detail: { mode: mode, from: fromId, to: stateId, instant: instant, preset: preset }
-        }));
         if (instant) {
           paintFrame(fromId, stateId, DURATION, true, preset);
-          finish(stateId, fromId, true, preset);
+          transitioning = false;
+          settled = true;
+          commitVisual(stateId);
+          emitDirectorEvent('archify:state-change', fromId, stateId, true, preset);
+          emitDirectorEvent('archify:state-settled', fromId, stateId, true, preset);
           return true;
         }
+        emitDirectorEvent('archify:state-change', fromId, stateId, false, preset);
         var started = 0;
         function tick(now) {
           if (localId !== transitionId) return;
