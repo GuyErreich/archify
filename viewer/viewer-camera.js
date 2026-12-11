@@ -150,8 +150,9 @@
         // Overscan and the unified story stage paint into the live window.
         // clip-path here is the ordinary-reader contract: keep zoomed SVG
         // paint inside the layout box so it does not spill into padding.
-        // Docked Split/Dock still clip so the canvas never bleeds under chrome.
-        if ((stage && !docked) || (!docked && (state.overscan || camera.overscan || camera.scale <= 1.001))) {
+        // Split/Dock clip to `.diagram-container` via overflow; a camera-derived
+        // clip-path on the transformed SVG cuts the left legend on step 1.
+        if (stage || (!docked && (state.overscan || camera.overscan || camera.scale <= 1.001))) {
           svg.style.removeProperty('clip-path');
           return;
         }

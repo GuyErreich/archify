@@ -366,6 +366,34 @@
         return insets;
       }
 
+      function shiftPoseClearingPartialLeft(pose) {
+        var m = metrics();
+        var vb = viewBox();
+        var origin = containerRect();
+        if (!m || !vb || !pose || !svg) return pose;
+        var kinds = svg.querySelectorAll('[data-legend-kind]');
+        if (!kinds.length) return pose;
+        var pad = 16;
+        var shift = 0;
+        Array.prototype.forEach.call(kinds, function (node) {
+          var box = boxOf(node);
+          if (!box) return;
+          var projected = projectBox(box, pose, m, origin, vb);
+          if (projected.right > origin.left + 4 && projected.left < origin.left + pad) {
+            var need = origin.left + pad - projected.left;
+            if (need > shift) shift = need;
+          }
+        });
+        if (shift <= 0) return pose;
+        return {
+          x: pose.x + shift,
+          y: pose.y,
+          scale: pose.scale,
+          mode: pose.mode,
+          overscan: pose.overscan
+        };
+      }
+
       function poseForBox(box, insets, zoom) {
         var m = metrics();
         var vb = viewBox();
@@ -378,10 +406,11 @@
         var right;
         var bottom;
         if (dockedDesktop()) {
-          left = 16;
-          top = 16;
-          right = m.width - 16;
-          bottom = m.height - 16;
+          var edge = storyView() === 'split' ? 44 : 28;
+          left = edge;
+          top = 24;
+          right = m.width - 24;
+          bottom = m.height - 24;
         } else {
           left = Math.max(0, insets.left - origin.left);
           top = Math.max(0, insets.top - origin.top);
@@ -501,6 +530,7 @@
         insets.padding = padding;
         pose = poseForBox(union, insets, zoom);
         pose.overscan = !docked;
+        if (docked) pose = shiftPoseClearingPartialLeft(pose);
         var overlayRects = [];
         if (!sheetMode() && !docked) {
           overlayRects.push(cardSlot(choice.anchor, measuredCard()));

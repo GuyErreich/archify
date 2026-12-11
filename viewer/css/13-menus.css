@@ -327,9 +327,22 @@ html[data-preset="editorial"] .toolbar { border-radius: 0.45rem; }
 .toolbar .preset-option[aria-checked="true"] .layout-option-thumb {
   box-shadow: 0 0 0 2px var(--toolbar-menu-bg), 0 0 0 3.5px var(--frontend-stroke);
 }
-html[data-story-layout="stage"][data-story-view="stage"]:not([data-embed="true"]) .toolbar .layout-menu {
-  /* Keep the open menu left of the floating top-right card. */
-  right: min(34rem, max(0px, calc(100vw - 19.5rem)));
+.toolbar .layout-menu {
+  width: 19rem;
+}
+.toolbar .layout-menu .preset-option {
+  align-items: start;
+  min-height: 3.55rem;
+}
+.toolbar .layout-menu .preset-option-copy small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  line-height: 1.35;
+}
+.toolbar .layout-menu .layout-option-thumb,
+.toolbar .layout-menu .preset-option-check {
+  margin-top: 0.35rem;
 }
 .preset-option-swatch {
   position: relative;
