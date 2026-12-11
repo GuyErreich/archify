@@ -6679,33 +6679,59 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     html[data-preset="blueprint"] .story-stepper,
     html[data-preset="blueprint"] .story-step-caption { border-radius: 0.2rem; }
 
-    /* Unified full-canvas stage. Overlays sit on the diagram and never
-       capture the empty canvas; interactive chrome re-enables pointers. */
+    /* Unified full-canvas stage. The diagram fills the window; page chrome
+       does not inset a second clip rect. Overlays sit on the canvas and
+       never capture empty margin; interactive chrome re-enables pointers. */
+    html[data-story-layout="stage"]:not([data-embed="true"]) {
+      --archify-page-top: 0px;
+    }
     html[data-story-layout="stage"]:not([data-embed="true"]) body {
       height: 100dvh;
       min-height: 0;
+      padding: 0;
       overflow: hidden;
     }
     html[data-story-layout="stage"]:not([data-embed="true"]) .container {
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
+      gap: 0;
       width: 100%;
-      height: calc(100dvh - var(--archify-page-top) - 2rem);
-      max-height: calc(100dvh - var(--archify-page-top) - 2rem);
+      max-width: none;
+      height: 100dvh;
+      max-height: 100dvh;
       min-height: 0;
+      margin: 0;
     }
-    html[data-story-layout="stage"]:not([data-embed="true"]) .header {
-      flex: none;
-      margin-bottom: 0;
+    html[data-story-layout="stage"]:not([data-embed="true"]) .header,
+    html[data-story-layout="stage"]:not([data-embed="true"]) .cards,
+    html[data-story-layout="stage"]:not([data-embed="true"]) .page-feedback,
+    html[data-story-layout="stage"]:not([data-embed="true"]) .reader-rail,
+    html[data-story-layout="stage"]:not([data-embed="true"]) .rail-reveal,
+    html[data-story-layout="stage"]:not([data-embed="true"]) .diagram-nav,
+    html[data-story-layout="stage"]:not([data-embed="true"]) [data-reader-legend-corner] {
+      display: none;
+    }
+    html[data-story-layout="stage"]:not([data-embed="true"]) .toolbar {
+      top: 1rem;
+      right: 1rem;
     }
     html[data-story-layout="stage"]:not([data-embed="true"]) .diagram-container {
       display: flex;
       flex: 1 1 auto;
-      align-items: center;
-      justify-content: center;
+      align-items: stretch;
+      justify-content: stretch;
       min-height: 0;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
       overflow: hidden;
+    }
+    html[data-story-layout="stage"]:not([data-embed="true"]) .diagram-container::before,
+    html[data-story-layout="stage"]:not([data-embed="true"]) .diagram-container::after {
+      display: none;
     }
     html[data-story-layout="stage"]:not([data-embed="true"]) .diagram-container > svg {
       flex: 1 1 auto;
@@ -6713,12 +6739,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       width: 100%;
       min-height: 0;
       min-width: 0;
-    }
-    html[data-story-layout="stage"]:not([data-embed="true"]) .reader-rail,
-    html[data-story-layout="stage"]:not([data-embed="true"]) .rail-reveal,
-    html[data-story-layout="stage"]:not([data-embed="true"]) .diagram-nav,
-    html[data-story-layout="stage"]:not([data-embed="true"]) [data-reader-legend-corner] {
-      display: none;
+      max-width: none;
+      margin: 0;
+      overflow: visible;
     }
 
     .story-stage {
@@ -7134,9 +7157,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
 
     @media (max-width: 720px) {
-      html[data-story-layout="stage"]:not([data-embed="true"]) .container {
-        padding-bottom: 4.6rem;
-      }
       .story-stage[data-story-sheet-mode] {
         display: flex;
         flex-direction: column;
@@ -16366,6 +16386,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           window.innerWidth >= MIN_DESKTOP_WIDTH &&
           html.getAttribute('data-embed') !== 'true' &&
           html.getAttribute('data-present') !== 'true' &&
+          html.getAttribute('data-story-layout') !== 'stage' &&
           (!window.matchMedia || !window.matchMedia('print').matches)
         );
       }
@@ -16685,7 +16706,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (typeof MutationObserver === 'function') {
         var contentObserver = new MutationObserver(schedule);
         if (cards) contentObserver.observe(cards, { attributes: true, childList: true, subtree: true });
-        contentObserver.observe(html, { attributes: true, attributeFilter: ['data-embed', 'data-present'] });
+        contentObserver.observe(html, { attributes: true, attributeFilter: ['data-embed', 'data-present', 'data-story-layout'] });
       }
       // Reader choices persist across artifacts; a resize-style remeasure
       // applies them without reloading.
@@ -17311,7 +17332,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       function clipToViewport(camera) {
         camera = camera || state;
-        if (camera.scale <= 1.001) {
+        var stage = false;
+        try { stage = document.documentElement.getAttribute('data-story-layout') === 'stage'; } catch (_) {}
+        // Overscan and the unified story stage paint into the live window.
+        // clip-path here is the ordinary-reader contract: keep zoomed SVG
+        // paint inside the layout box so it does not spill into padding.
+        if (stage || state.overscan || camera.overscan || camera.scale <= 1.001) {
           svg.style.removeProperty('clip-path');
           return;
         }
@@ -17342,6 +17368,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var html = document.documentElement;
         return html.getAttribute('data-embed') !== 'true' &&
           html.getAttribute('data-present') !== 'true' &&
+          html.getAttribute('data-story-layout') !== 'stage' &&
           (!window.matchMedia || !window.matchMedia('print').matches);
       }
       function syncPageFlow(camera) {
@@ -17870,7 +17897,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       if (typeof MutationObserver === 'function') {
         new MutationObserver(function () { syncPageFlow(sampleRenderedState()); })
-          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-embed', 'data-present'] });
+          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-embed', 'data-present', 'data-story-layout'] });
       }
       var printMedia = window.matchMedia && window.matchMedia('print');
       if (printMedia && printMedia.addEventListener) printMedia.addEventListener('change', function () { syncPageFlow(sampleRenderedState()); });
