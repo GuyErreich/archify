@@ -3,8 +3,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { compileV2StageWalkthrough, V2_STAGE_STEPS } from './helpers/interactive-story.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  browserArchitectureDiagram,
+  compileV2StageWalkthrough,
+  renderArchitectureHtml,
+  V2_STAGE_STEPS,
+} from './helpers/interactive-story.mjs';
 import {
   createStoryBrowserSession,
   resolveStoryChrome,
@@ -361,3 +366,169 @@ test('v2 stage visual contract covers typography, geometry, camera, and overlays
     assert.deepEqual(await run('storyTestErrors'), []);
   });
 });
+
+const STAGE_CLIP_VIEWPORTS = [
+  { name: 'desktop-wide', width: 1920, height: 1080 },
+  { name: 'laptop', width: 1440, height: 900 },
+  { name: 'laptop-narrow', width: 1280, height: 800 },
+];
+
+// Zoomed/overscan stage steps. `routeStory` parks its card bottom-left with a
+// bottom-left panel so camera bias/overscan is in play.
+const STAGE_OVERSCAN_STEPS = [
+  { name: 'fit-zoom-auto', ...V2_STAGE_STEPS.auto },
+  { name: 'zoomed-code-diff-panel', ...V2_STAGE_STEPS.codeDiff, panelType: 'code-diff' },
+  { name: 'bottom-left-panel-overscan', ...V2_STAGE_STEPS.precedence, panelType: 'precedence' },
+  { name: 'zoomed-data-panel', ...V2_STAGE_STEPS.data, panelType: 'data' },
+  { name: 'zoomed-callout', ...V2_STAGE_STEPS.callout },
+];
+
+const STAGE_CLIP_SCRIPT = `(() => {
+  const diagram = document.querySelector('.diagram-container');
+  const svg = document.querySelector('.diagram-container > svg');
+  const panel = document.querySelector('[data-story-panel]');
+  const diagramRect = diagram.getBoundingClientRect();
+  const state = ArchifyStory.state();
+  return {
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    layout: document.documentElement.getAttribute('data-story-layout'),
+    stepAttr: svg.getAttribute('data-story-step'),
+    diagram: {
+      left: diagramRect.left,
+      width: diagramRect.width,
+      right: diagramRect.right,
+      top: diagramRect.top,
+      height: diagramRect.height,
+    },
+    clipPath: svg.style.clipPath,
+    computedClipPath: getComputedStyle(svg).clipPath,
+    containerMaxWidth: getComputedStyle(document.querySelector('.container')).maxWidth,
+    camera: state.camera,
+    cameraSettled: state.cameraSettled,
+    step: state.step,
+    panelType: panel && !panel.hidden ? panel.getAttribute('data-story-panel-type') : null,
+  };
+})()`;
+
+test('v2 stage is full-bleed with no SVG clip-path, and Adaptive Reader zoom clip stays on non-stage diagrams', {
+  skip: skipStoryChrome(chrome),
+}, async (t) => {
+  const dir = createScratchDirectory(path.join(os.tmpdir(), 'archify-story-v2-stage-clip-browser-'));
+  const compiled = compileV2StageWalkthrough(dir, {
+    revision: gitHeadRevision(repoRoot),
+    repoRoot,
+  });
+  const native = renderArchitectureHtml(dir, browserArchitectureDiagram(), { repoRoot });
+  const session = await createStoryBrowserSession(chrome);
+  t.after(() => session.browser.close());
+  const { run, load, wait, send } = session;
+
+  async function settle(description) {
+    await wait('ArchifyStory.state().cameraSettled === true', description);
+  }
+
+  async function goTo(index, description) {
+    const current = await run('ArchifyStory.state().step');
+    if (current !== index) {
+      const moved = await run(`ArchifyStory.goTo(${index})`);
+      assert.equal(moved, true, description);
+      await wait(`ArchifyStory.state().step === ${index}`, description);
+    }
+    await settle(`${description} camera`);
+  }
+
+  async function loadPlain(file, { width = 1440, height = 900, theme = 'dark', reducedMotion = true } = {}) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await send('Emulation.setEmulatedMedia', { features: [
+      { name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' },
+      { name: 'prefers-color-scheme', value: theme },
+    ] });
+    const loaded = session.browser.cdp.waitFor('Page.loadEventFired', session.session);
+    const url = pathToFileURL(file).href + `?theme=${theme}&t=${Date.now()}`;
+    const navigated = await send('Page.navigate', { url });
+    assert.equal(navigated.errorText, undefined, navigated.errorText);
+    await loaded;
+    await run('document.fonts.ready');
+    await run(`storyWait(() => Boolean(window.Archify && Archify.view && document.querySelector('.diagram-container > svg')), 'plain diagram boot')`);
+    await run(`(async () => {
+      if (Archify.viewerChromeLayout && typeof Archify.viewerChromeLayout.whenStable === 'function') {
+        await Archify.viewerChromeLayout.whenStable();
+      }
+      if (Archify.readerLayout && typeof Archify.readerLayout.whenStable === 'function') {
+        await Archify.readerLayout.whenStable();
+      }
+    })()`);
+    await wait('Archify.view.settled()', 'plain diagram camera');
+    assert.deepEqual(await run('storyTestErrors'), []);
+  }
+
+  for (const viewport of STAGE_CLIP_VIEWPORTS) {
+    await t.test(`stage fills the window with no inner SVG clip at ${viewport.width}×${viewport.height}`, async () => {
+      await load(compiled.file, { width: viewport.width, height: viewport.height });
+      await settle(`boot ${viewport.name} clip`);
+      let zoomedPastOne = false;
+      for (const meta of STAGE_OVERSCAN_STEPS) {
+        await goTo(meta.index, `${viewport.name} ${meta.name}`);
+        const shot = await run(STAGE_CLIP_SCRIPT);
+        assert.equal(shot.layout, 'stage', meta.name);
+        assert.equal(shot.step, meta.index, meta.name);
+        assert.equal(shot.stepAttr, meta.id, meta.name);
+        assert.equal(shot.cameraSettled, true, `${meta.name} cameraSettled`);
+        assert.equal(Math.round(shot.diagram.left), 0, `${viewport.name} ${meta.name} diagram left ${shot.diagram.left}`);
+        assert.equal(
+          Math.round(shot.diagram.width),
+          shot.viewport.width,
+          `${viewport.name} ${meta.name} diagram width ${shot.diagram.width} vs viewport ${shot.viewport.width}`,
+        );
+        assert.equal(shot.clipPath, '', `${viewport.name} ${meta.name} svg.style.clipPath ${JSON.stringify(shot.clipPath)}`);
+        assert.equal(shot.computedClipPath, 'none', `${viewport.name} ${meta.name} computed clip-path ${JSON.stringify(shot.computedClipPath)}`);
+        assert.equal(shot.containerMaxWidth, 'none', `${viewport.name} ${meta.name} container max-width`);
+        if (meta.panelType) {
+          assert.equal(shot.panelType, meta.panelType, `${meta.name} panel`);
+        }
+        if (shot.camera && shot.camera.scale > 1.001) zoomedPastOne = true;
+      }
+      assert.equal(zoomedPastOne, true, `${viewport.name} must include an overscan step with camera.scale > 1 so clip-path skip is exercised`);
+      assert.deepEqual(await run('storyTestErrors'), []);
+    });
+  }
+
+  await t.test('non-stage Adaptive Reader still applies zoom clip-path: inset(...)', async () => {
+    await loadPlain(native, { width: 1440, height: 900 });
+    const before = await run(`(() => {
+      const svg = document.querySelector('.diagram-container > svg');
+      return {
+        layout: document.documentElement.getAttribute('data-story-layout'),
+        scale: Archify.view.state().scale,
+        clipPath: svg.style.clipPath,
+        computedClipPath: getComputedStyle(svg).clipPath,
+      };
+    })()`);
+    assert.equal(before.layout, null);
+    assert.equal(before.scale, 1);
+    assert.equal(before.clipPath, '');
+    assert.equal(before.computedClipPath, 'none');
+
+    await run('Archify.view.zoomIn()');
+    await wait(`Archify.view.settled() && Archify.view.state().scale > 1.001 && /^inset\\(/.test(document.querySelector('.diagram-container > svg').style.clipPath)`, 'Adaptive Reader zoom clip');
+    const after = await run(`(() => {
+      const svg = document.querySelector('.diagram-container > svg');
+      return {
+        scale: Archify.view.state().scale,
+        clipPath: svg.style.clipPath,
+        computedClipPath: getComputedStyle(svg).clipPath,
+      };
+    })()`);
+    assert.ok(after.scale > 1, `zoomed scale ${after.scale}`);
+    assert.match(after.clipPath, /^inset\(/);
+    assert.match(after.computedClipPath, /^inset\(/);
+    assert.notEqual(after.computedClipPath, 'none');
+    assert.deepEqual(await run('storyTestErrors'), []);
+  });
+});
+
