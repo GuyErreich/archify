@@ -7558,6 +7558,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       visibility: hidden !important;
       pointer-events: none !important;
     }
+    [data-graph-role="automatic-crossover"]:has(> [data-director-hidden="true"]) {
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    [data-graph-role="automatic-crossover"]:has(> [data-director-hidden="true"]) > path,
+    [data-graph-role="automatic-crossover"]:has(> [data-director-hidden="true"]) > line,
+    [data-graph-role="automatic-crossover"]:has(> [data-director-hidden="true"]) > polyline {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
 
     [data-director-switcher] {
       z-index: 101;
@@ -17239,6 +17250,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       next: function () { return false; },
       prev: function () { return false; },
       replay: function () { return false; },
+      getStateBoxes: function () { return null; },
       state: function () {
         return { mode: null, current: null, states: [], transitioning: false, settled: true };
       }
@@ -17279,6 +17291,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var FLIP_END = 500;
       var ENTER_START = 180;
       var SAMPLE_COUNT = 24;
+      var PRESETS = {
+        standard: true,
+        'insert-between': true,
+        'swap-in-place': true,
+        'expand-fanout': true,
+        'collapse-merge': true,
+        instant: true
+      };
       var liveNodes = {};
       var liveEdges = {};
       var liveLabels = {};
@@ -17440,11 +17460,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return out;
       }
 
-      function setShift(el, dx, dy, scale) {
+      function setShift(el, dx, dy, scale, box) {
         var x = finiteNumber(dx) ? dx : 0;
         var y = finiteNumber(dy) ? dy : 0;
         var s = finiteNumber(scale) ? scale : 1;
+        var w;
+        var h;
         var parts = [];
+        if (box && Math.abs(s - 1) > 0.001) {
+          w = finiteNumber(box.width) ? box.width : 0;
+          h = finiteNumber(box.height) ? box.height : 0;
+          x += (1 - s) * w / 2;
+          y += (1 - s) * h / 2;
+        }
         if (Math.abs(x) > 0.01 || Math.abs(y) > 0.01) parts.push('translate(' + x + 'px, ' + y + 'px)');
         if (Math.abs(s - 1) > 0.001) parts.push('scale(' + s + ')');
         el.style.transform = parts.join(' ');
@@ -17454,6 +17482,106 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var next = clamp01(value);
         if (next >= 0.995) el.style.opacity = '';
         else el.style.opacity = String(next);
+      }
+
+      function edgeFamily(el) {
+        var host = el && el.parentNode;
+        var role = host && host.getAttribute && host.getAttribute('data-graph-role');
+        var edges;
+        var kids;
+        var out;
+        var n;
+        if (!host || host === svg) return [el];
+        edges = host.querySelectorAll('[data-director-el="edge"]');
+        if (role !== 'automatic-crossover' && edges.length !== 1) return [el];
+        kids = host.querySelectorAll('path, line, polyline');
+        out = [];
+        for (n = 0; n < kids.length; n += 1) out.push(kids[n]);
+        return out.length ? out : [el];
+      }
+
+      function paintEdgeFamily(el, opacity, hidden, d) {
+        var family = edgeFamily(el);
+        var n;
+        var node;
+        var host = el && el.parentNode;
+        var role = host && host.getAttribute && host.getAttribute('data-graph-role');
+        for (n = 0; n < family.length; n += 1) {
+          node = family[n];
+          if (d) node.setAttribute('d', d);
+          setOpacity(node, opacity);
+          if (hidden) {
+            node.style.visibility = 'hidden';
+            node.style.pointerEvents = 'none';
+          } else {
+            node.style.visibility = '';
+            node.style.pointerEvents = '';
+          }
+        }
+        if (host && (role === 'automatic-crossover' || host.querySelectorAll('[data-director-el="edge"]').length === 1)) {
+          if (hidden) {
+            host.style.visibility = 'hidden';
+            host.style.pointerEvents = 'none';
+          } else {
+            host.style.visibility = '';
+            host.style.pointerEvents = '';
+          }
+        }
+      }
+
+      function boxCentroid(box) {
+        if (!box) return null;
+        var x = finiteNumber(box.cx) ? box.cx : (box.x || 0) + (box.width || 0) / 2;
+        var y = finiteNumber(box.cy) ? box.cy : (box.y || 0) + (box.height || 0) / 2;
+        if (!finiteNumber(x) || !finiteNumber(y)) return null;
+        return { x: x, y: y };
+      }
+
+      function resolvePreset(fromId, toId, options) {
+        var named = options && options.transition;
+        if (named && PRESETS[named]) return named;
+        var pair = transitionFor(fromId, toId);
+        named = pair && pair.preset;
+        if (named && PRESETS[named]) return named;
+        return 'standard';
+      }
+
+      function sharedAnchor(fromId, toId, kind) {
+        var wanted = kind === 'enter' ? 'added' : 'removed';
+        var transition = transitionFor(fromId, toId);
+        var state = stateById[kind === 'enter' ? toId : fromId];
+        if (!transition || !transition.nodes || !state || !state.edges) return null;
+        var ids = {};
+        var id;
+        for (id in transition.nodes) {
+          if (transition.nodes[id] === wanted) ids[id] = true;
+        }
+        var counts = {};
+        var key;
+        var edge;
+        for (key in state.edges) {
+          edge = state.edges[key];
+          if (!edge) continue;
+          if (ids[edge.to] && !ids[edge.from]) counts[edge.from] = (counts[edge.from] || 0) + 1;
+          else if (ids[edge.from] && !ids[edge.to]) counts[edge.to] = (counts[edge.to] || 0) + 1;
+        }
+        var best = null;
+        var n = 0;
+        for (id in counts) {
+          if (counts[id] > n) {
+            best = id;
+            n = counts[id];
+          }
+        }
+        if (!best) return null;
+        return boxCentroid((state.nodes && state.nodes[best]) || firstBox(best, 'nodes'));
+      }
+
+      function restShiftToPoint(rest, point) {
+        if (!rest || !point) return { dx: 0, dy: 0 };
+        var cx = (rest.x || 0) + (rest.width || 0) / 2;
+        var cy = (rest.y || 0) + (rest.height || 0) / 2;
+        return { dx: point.x - cx, dy: point.y - cy };
       }
 
       function statusOf(transition, field, id) {
@@ -17471,13 +17599,42 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var g;
         var n;
         var el;
+        var visible;
         for (g = 0; g < groups.length; g += 1) {
           for (n = 0; n < groups[g].length; n += 1) {
             el = groups[g][n];
-            if (ownsState(el, stateId)) el.removeAttribute('data-director-hidden');
+            visible = ownsState(el, stateId);
+            if (visible) el.removeAttribute('data-director-hidden');
             else el.setAttribute('data-director-hidden', 'true');
+            if (el.getAttribute('data-director-el') === 'edge') {
+              paintEdgeFamily(el, visible ? 1 : 0, !visible);
+            }
           }
         }
+      }
+
+      function copyBoxes(source) {
+        var out = {};
+        var id;
+        var box;
+        for (id in (source || {})) {
+          box = source[id];
+          if (!box) continue;
+          out[id] = {
+            id: id,
+            x: box.x,
+            y: box.y,
+            width: box.width,
+            height: box.height
+          };
+        }
+        return out;
+      }
+
+      function getStateBoxes(stateId) {
+        var state = stateById[stateId];
+        if (!state) return null;
+        return { nodes: copyBoxes(state.nodes), frames: copyBoxes(state.frames) };
       }
 
       function clearMarks(el) {
@@ -17566,13 +17723,37 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       }
 
-      function paintFrame(fromId, toId, t, instant) {
+      function paintFrame(fromId, toId, t, instant, preset) {
         var transition = transitionFor(fromId, toId);
         var toState = stateById[toId];
         var fromState = stateById[fromId];
-        var exitT = instant ? 1 : ease(phase(t, 0, EXIT_END));
-        var flipT = instant ? 1 : ease(phase(t, FLIP_START, FLIP_END));
-        var enterT = instant ? 1 : ease(phase(t, ENTER_START, DURATION));
+        preset = preset && PRESETS[preset] ? preset : resolvePreset(fromId, toId);
+        var exitEnd = EXIT_END;
+        var flipStart = FLIP_START;
+        var flipEnd = FLIP_END;
+        var enterStart = ENTER_START;
+        if (preset === 'insert-between') {
+          flipStart = 0;
+          flipEnd = 420;
+          enterStart = 240;
+          exitEnd = 180;
+        } else if (preset === 'swap-in-place') {
+          flipStart = 0;
+          flipEnd = 120;
+          enterStart = 40;
+          exitEnd = 420;
+        } else if (preset === 'expand-fanout') {
+          enterStart = 40;
+          flipStart = 40;
+        } else if (preset === 'collapse-merge') {
+          exitEnd = 500;
+          flipStart = 80;
+        }
+        var exitT = instant ? 1 : ease(phase(t, 0, exitEnd));
+        var flipT = instant ? 1 : ease(phase(t, flipStart, flipEnd));
+        var enterT = instant ? 1 : ease(phase(t, enterStart, DURATION));
+        var enterOrigin = (!instant && preset === 'expand-fanout') ? sharedAnchor(fromId, toId, 'enter') : null;
+        var exitOrigin = (!instant && preset === 'collapse-merge') ? sharedAnchor(fromId, toId, 'exit') : null;
         var nodes = nodeEls();
         var frames = frameEls();
         var edges = edgeEls();
@@ -17619,9 +17800,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           element.removeAttribute('data-director-hidden');
           if (inFrom && !inTo) {
             opacity = lerp(live.opacity, 0, exitT);
-            dx = lerp(live.dx, live.dx, 1);
-            dy = lerp(live.dy, live.dy, 1);
+            dx = live.dx;
+            dy = live.dy;
             scale = 1;
+            if (preset === 'collapse-merge' && exitOrigin) {
+              var collapse = restShiftToPoint(rest, exitOrigin);
+              dx = lerp(live.dx, collapse.dx, exitT);
+              dy = lerp(live.dy, collapse.dy, exitT);
+              scale = lerp(live.scale || 1, 0.2, exitT);
+            } else if (preset === 'swap-in-place') {
+              scale = lerp(live.scale || 1, 0.86, exitT);
+            }
             element.setAttribute('data-director-phase', 'exit');
             element.setAttribute('data-director-mark', mode === 'diff' ? 'removed' : 'exit');
           } else if (!inFrom && inTo) {
@@ -17629,6 +17818,26 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             scale = lerp(live.scale || 0.94, 1, enterT);
             dx = lerp(live.dx, delta.dx, flipT);
             dy = lerp(live.dy, delta.dy, flipT);
+            if (preset === 'swap-in-place') {
+              if (live.opacity < 0.05) {
+                live.dx = delta.dx;
+                live.dy = delta.dy;
+                live.scale = 0.86;
+              }
+              dx = lerp(live.dx, delta.dx, enterT);
+              dy = lerp(live.dy, delta.dy, enterT);
+              scale = lerp(live.scale || 0.86, 1, enterT);
+            } else if (preset === 'expand-fanout' && enterOrigin) {
+              var radiate = restShiftToPoint(rest, enterOrigin);
+              if (live.opacity < 0.05) {
+                live.dx = radiate.dx;
+                live.dy = radiate.dy;
+                live.scale = 0.2;
+              }
+              dx = lerp(live.dx, delta.dx, enterT);
+              dy = lerp(live.dy, delta.dy, enterT);
+              scale = lerp(live.scale || 0.2, 1, enterT);
+            }
             element.setAttribute('data-director-phase', 'enter');
             element.setAttribute('data-director-mark', mode === 'diff' ? 'added' : 'enter');
           } else {
@@ -17645,7 +17854,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               element.removeAttribute('data-director-mark');
             }
           }
-          setShift(element, dx, dy, scale);
+          setShift(element, dx, dy, scale, rest);
           setOpacity(element, opacity);
           liveNodes[liveKey] = { dx: dx, dy: dy, opacity: opacity, scale: scale };
         }
@@ -17672,7 +17881,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           toPts = edgePointsFor(toId, id);
           if (!inFrom && !inTo) {
             el.setAttribute('data-director-hidden', 'true');
-            setOpacity(el, 0);
+            paintEdgeFamily(el, 0, true);
             liveEdges[id] = { t: 0, opacity: 0 };
             continue;
           }
@@ -17682,15 +17891,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             pts = fromPts;
             el.setAttribute('data-director-phase', 'exit');
             el.setAttribute('data-director-mark', mode === 'diff' ? 'removed' : 'exit');
-            el.setAttribute('d', pointsPath(pts));
-            el.style.strokeDasharray = '';
-            el.style.strokeDashoffset = '';
+            if (preset === 'collapse-merge') dashDraw(el, 1 - exitT);
+            else {
+              el.style.strokeDasharray = '';
+              el.style.strokeDashoffset = '';
+            }
+            paintEdgeFamily(el, opacity, opacity < 0.02, pointsPath(pts));
           } else if (!inFrom && inTo) {
             opacity = lerp(live.opacity, 1, enterT);
             pts = toPts;
             el.setAttribute('data-director-phase', 'enter');
             el.setAttribute('data-director-mark', mode === 'diff' ? 'added' : 'enter');
-            el.setAttribute('d', pointsPath(pts));
+            paintEdgeFamily(el, opacity, false, pointsPath(pts));
             dashDraw(el, enterT);
           } else {
             opacity = 1;
@@ -17701,11 +17913,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             } else {
               el.removeAttribute('data-director-mark');
             }
-            el.setAttribute('d', pointsPath(pts));
             el.style.strokeDasharray = '';
             el.style.strokeDashoffset = '';
+            paintEdgeFamily(el, opacity, false, pointsPath(pts));
           }
-          setOpacity(el, opacity);
           liveEdges[id] = { t: flipT, opacity: opacity };
         }
 
@@ -17756,23 +17967,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       }
 
-      function finish(toId, fromId, instant) {
-        transitioning = false;
-        settled = true;
+      function commitVisual(toId) {
         applyVisibility(toId);
         html.setAttribute('data-director-ready', 'true');
         html.setAttribute('data-director-state', toId);
         syncSwitcher();
         syncBadges();
-        document.dispatchEvent(new CustomEvent('archify:state-settled', {
-          detail: { mode: mode, from: fromId, to: toId, instant: !!instant }
+      }
+
+      function emitDirectorEvent(name, fromId, toId, instant, preset) {
+        document.dispatchEvent(new CustomEvent(name, {
+          detail: { mode: mode, from: fromId, to: toId, instant: !!instant, preset: preset || 'standard' }
         }));
+      }
+
+      function finish(toId, fromId, instant, preset) {
+        transitioning = false;
+        settled = true;
+        commitVisual(toId);
+        emitDirectorEvent('archify:state-settled', fromId, toId, instant, preset);
       }
 
       function goTo(stateId, options) {
         options = options || {};
         if (!stateById[stateId]) return false;
-        var instant = !!options.instant || prefersStill();
         var fromId = currentId;
         if (options.replay && lastFrom && lastFrom !== stateId) fromId = lastFrom;
         if (options.replay && fromId === stateId) {
@@ -17797,27 +18015,31 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
         lastFrom = fromId;
         currentId = stateId;
+        var preset = resolvePreset(fromId, stateId, options);
+        var instant = !!options.instant || prefersStill() || preset === 'instant';
         html.setAttribute('data-director-state', stateId);
         transitioning = !instant;
         settled = instant;
         syncSwitcher();
-        document.dispatchEvent(new CustomEvent('archify:state-change', {
-          detail: { mode: mode, from: fromId, to: stateId, instant: instant }
-        }));
         if (instant) {
-          paintFrame(fromId, stateId, DURATION, true);
-          finish(stateId, fromId, true);
+          paintFrame(fromId, stateId, DURATION, true, preset);
+          transitioning = false;
+          settled = true;
+          commitVisual(stateId);
+          emitDirectorEvent('archify:state-change', fromId, stateId, true, preset);
+          emitDirectorEvent('archify:state-settled', fromId, stateId, true, preset);
           return true;
         }
+        emitDirectorEvent('archify:state-change', fromId, stateId, false, preset);
         var started = 0;
         function tick(now) {
           if (localId !== transitionId) return;
           if (!started) started = now;
           var elapsed = now - started;
-          paintFrame(fromId, stateId, elapsed, false);
+          paintFrame(fromId, stateId, elapsed, false, preset);
           if (elapsed >= DURATION) {
             raf = 0;
-            finish(stateId, fromId, false);
+            finish(stateId, fromId, false, preset);
             return;
           }
           raf = requestAnimationFrame(tick);
@@ -18014,6 +18236,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         next: next,
         prev: prev,
         replay: replay,
+        getStateBoxes: getStateBoxes,
         state: snapshot
       };
 

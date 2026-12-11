@@ -15,6 +15,17 @@
   visibility: hidden !important;
   pointer-events: none !important;
 }
+[data-graph-role="automatic-crossover"]:has(> [data-director-hidden="true"]) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+[data-graph-role="automatic-crossover"]:has(> [data-director-hidden="true"]) > path,
+[data-graph-role="automatic-crossover"]:has(> [data-director-hidden="true"]) > line,
+[data-graph-role="automatic-crossover"]:has(> [data-director-hidden="true"]) > polyline {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
 
 [data-director-switcher] {
   z-index: 101;
