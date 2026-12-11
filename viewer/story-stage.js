@@ -1190,7 +1190,11 @@
 
       function placeSheetStack() {
         if (!sheetStack || !host || !cardEl) return;
-        if (sheetMode() && !dockedDesktop()) {
+        if (dockedDesktop()) {
+          sheetStack.hidden = true;
+          return;
+        }
+        if (sheetMode()) {
           sheetStack.hidden = false;
           if (cardEl.parentNode !== sheetStack) sheetStack.appendChild(cardEl);
           if (panelEl && !panelEl.hidden) {
@@ -1212,8 +1216,8 @@
           return;
         }
         sheetStack.hidden = true;
-        if (cardEl.parentNode === sheetStack) host.insertBefore(cardEl, sheetStack);
-        if (panelEl && panelEl.parentNode === sheetStack) host.insertBefore(panelEl, sheetStack);
+        if (cardEl.parentNode !== host) host.insertBefore(cardEl, sheetStack);
+        if (panelEl && panelEl.parentNode !== host) host.insertBefore(panelEl, sheetStack);
       }
 
       function placeSheet() {
