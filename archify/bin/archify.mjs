@@ -66,6 +66,8 @@ async function commandDoctor() {
       'references/authoring-contract.md', 'references/viewer-runtime.md', 'references/delivery-contract.md'],
     ['Architecture compare runtime and proof fixtures', 'delta/architecture-delta.mjs',
       'examples/checkout-platform.base.architecture.json', 'examples/checkout-platform.head.architecture.json'],
+    ['Director compiler', 'director/compile-states.mjs', 'director/cli.mjs', 'director/emit-union.mjs',
+      'director/match-elements.mjs', 'director/svg-extract.mjs', 'director/resample.mjs', 'schemas/states.schema.json'],
   ];
   for (const [label, ...files] of requiredFiles) {
     const missing = files.filter(file => !fs.existsSync(path.join(skillRoot, file))).length;
@@ -230,6 +232,9 @@ async function dispatchCommand(command, args) {
       }
       case 'render':
         commandRender(args);
+        break;
+      case 'director':
+        await (await import('../director/cli.mjs')).commandDirector(args);
         break;
       case 'story':
         await (await import('../story/cli.mjs')).commandStory(args);
