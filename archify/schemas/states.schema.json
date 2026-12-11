@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tt-a1i/archify/schemas/states.schema.json",
+  "title": "Archify Multi-State Director Document",
+  "description": "Compiled multi-state payload consumed by viewer/director.js. Produced by `archify director`; not a typed diagram IR.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "mode", "defaultState", "viewBox", "states"],
+  "properties": {
+    "version": { "const": 1 },
+    "mode": { "enum": ["diff", "switch"] },
+    "defaultState": { "$ref": "common.schema.json#/$defs/id" },
+    "viewBox": {
+      "description": "Compiled union [x, y, w, h] shared by every state so switching never shifts the coordinate origin.",
+      "type": "array",
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number", "exclusiveMinimum": 0 },
+        { "type": "number", "exclusiveMinimum": 0 }
+      ],
+      "items": false,
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "states": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 12,
+      "items": { "$ref": "#/$defs/compiledState" }
+    },
+    "transitions": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/transition" }
+    }
+  },
+  "$defs": {
+    "id": { "$ref": "common.schema.json#/$defs/id" },
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "box": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "cx": { "type": "number" },
+        "cy": { "type": "number" },
+        "label": { "type": "string" },
+        "kind": { "type": "string" }
+      }
+    },
+    "edgeGeometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "points"],
+      "properties": {
+        "from": { "type": "string", "minLength": 1 },
+        "to": { "type": "string", "minLength": 1 },
+        "label": { "type": "string" },
+        "points": {
+          "type": "array",
+          "minItems": 24,
+          "maxItems": 24,
+          "items": { "$ref": "#/$defs/point" }
+        },
+        "labelPos": { "$ref": "#/$defs/point" }
+      }
+    },
+    "status": {
+      "enum": ["unchanged", "moved", "modified", "added", "removed", "rewired"]
+    },
+    "compiledState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "nodes", "frames", "edges"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "tradeoffs": { "type": "string", "maxLength": 400 },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "number"] },
+          "maxProperties": 24
+        },
+        "nodes": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": { "$ref": "#/$defs/box" }
+        },
+        "frames": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/box" }
+        },
+        "edges": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/edgeGeometry" }
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodes", "frames", "edges"],
+      "properties": {
+        "nodes": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/status" }
+        },
+        "frames": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/status" }
+        },
+        "edges": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/status" }
+        }
+      }
+    }
+  }
+}
