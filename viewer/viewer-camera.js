@@ -242,6 +242,10 @@
       function easeInOutCubic(t) {
         return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       }
+      function easeOutCubic(t) {
+        var x = t < 0 ? 0 : (t > 1 ? 1 : t);
+        return 1 - Math.pow(1 - x, 3);
+      }
       function apply() {
         clamp();
         svg.style.transform = 'translate(' + state.x + 'px,' + state.y + 'px) scale(' + state.scale + ')';
@@ -583,7 +587,7 @@
           if (cameraTransaction !== transaction || transaction.settled) return;
           if (!startedAt) startedAt = timestamp;
           var fraction = Math.max(0, Math.min(1, (timestamp - startedAt) / duration));
-          var eased = easeInOutCubic(fraction);
+          var eased = options.easing === 'easeOutCubic' ? easeOutCubic(fraction) : easeInOutCubic(fraction);
           state = {
             scale: start.scale + (next.scale - start.scale) * eased,
             x: start.x + (next.x - start.x) * eased,

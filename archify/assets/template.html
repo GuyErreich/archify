@@ -7132,6 +7132,140 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       line-height: 1.45;
     }
 
+    .story-director-replay {
+      appearance: none;
+      margin: 0 0 0 auto;
+      padding: 0.2rem 0.55rem;
+      border: 1px solid color-mix(in srgb, var(--toolbar-border) 85%, transparent);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--panel) 70%, transparent);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.68rem;
+      font-weight: 650;
+      line-height: 1;
+      min-height: 1.5rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .story-director-replay:hover,
+    .story-director-replay-icon:hover,
+    .story-director-pill:hover {
+      background: color-mix(in srgb, var(--text) 8%, transparent);
+    }
+    .story-director-replay:focus-visible,
+    .story-director-replay-icon:focus-visible,
+    .story-director-pill:focus-visible {
+      outline: 2px solid var(--frontend-stroke);
+      outline-offset: 1px;
+    }
+    .story-director-chrome {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      margin-top: 0.7rem;
+      max-height: 88px;
+      overflow: hidden;
+    }
+    .story-director-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem;
+      max-height: 3.4rem;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+    .story-director-chrome[data-story-director-count]:not([data-story-director-count="2"]):not([data-story-director-count="3"]):not([data-story-director-count="4"]) .story-director-pills {
+      flex-wrap: nowrap;
+    }
+    .story-director-pill,
+    .story-director-replay-icon {
+      appearance: none;
+      flex: 0 0 auto;
+      border: 1px solid color-mix(in srgb, var(--toolbar-border) 80%, transparent);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--panel) 62%, transparent);
+      color: var(--text-muted, var(--text-dim));
+      font: inherit;
+      font-size: 0.7rem;
+      font-weight: 600;
+      line-height: 1;
+      min-height: 1.55rem;
+      padding: 0 0.65rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .story-director-replay-icon {
+      padding: 0 0.45rem;
+      min-width: 1.55rem;
+    }
+    .story-director-pill[aria-pressed="true"] {
+      color: var(--text);
+      background: color-mix(in srgb, var(--text) 10%, transparent);
+      border-color: color-mix(in srgb, var(--frontend-stroke) 55%, var(--toolbar-border));
+    }
+    html[data-director-mode="switch"] .story-director-pill[aria-pressed="true"] {
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frontend-stroke) 50%, transparent);
+    }
+    .story-director-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.3rem 0.45rem;
+      min-height: 1.2rem;
+      max-height: 1.4rem;
+      overflow: hidden;
+      color: var(--text-dim);
+      font-size: 0.68rem;
+      line-height: 1.2;
+    }
+    .story-director-line {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .story-director-chip {
+      flex: 0 0 auto;
+      padding: 0.1rem 0.4rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font-weight: 650;
+    }
+    .story-director-chip.is-added {
+      color: #059669;
+      background: color-mix(in srgb, #34d399 16%, transparent);
+    }
+    .story-director-chip.is-moved {
+      color: #b45309;
+      background: color-mix(in srgb, #fbbf24 18%, transparent);
+    }
+    .story-director-chip.is-removed {
+      color: #e11d48;
+      background: color-mix(in srgb, #fb7185 16%, transparent);
+    }
+    .story-director-chip.is-metric {
+      color: var(--text);
+      background: color-mix(in srgb, var(--text) 7%, transparent);
+      border-color: color-mix(in srgb, var(--toolbar-border) 80%, transparent);
+    }
+    .story-panel[data-story-panel-state] {
+      animation: story-panel-crossfade 220ms ease;
+    }
+    @keyframes story-panel-crossfade {
+      from { opacity: 0.35; }
+      to { opacity: 1; }
+    }
+    html[data-motion="still"] .story-panel[data-story-panel-state] { animation: none; }
+
+    @media (max-width: 639px) {
+      .story-view-pane .story-director-pills,
+      .story-stage[data-story-sheet-mode] .story-director-pills {
+        flex-wrap: nowrap;
+      }
+    }
+
     .story-panel {
       left: 40px;
       bottom: 118px;
@@ -7528,6 +7662,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     @media (prefers-reduced-motion: reduce) {
       .story-card,
       .story-panel,
+      .story-panel[data-story-panel-state],
       .story-callout,
       .story-pulse-glow,
       .story-pulse-march,
@@ -7699,6 +7834,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     html[data-embed="true"] [data-director-switcher],
     html[data-share-playback] [data-director-switcher],
     html[data-embed="true"] [data-director-badge-layer] {
+      display: none !important;
+    }
+    html[data-story-layout]:not([data-director-global="true"]) [data-director-switcher] {
       display: none !important;
     }
 
@@ -14331,6 +14469,74 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return host;
       }
 
+      function metricChips(metrics) {
+        var chips = [];
+        var key;
+        if (!metrics || typeof metrics !== 'object') return chips;
+        for (key in metrics) {
+          if (!Object.prototype.hasOwnProperty.call(metrics, key) || chips.length >= 3) continue;
+          if (metrics[key] == null || metrics[key] === '') continue;
+          chips.push(clip(key) + ': ' + clip(metrics[key]));
+        }
+        return chips;
+      }
+
+      function renderDirectorChrome(chrome) {
+        chrome = chrome || {};
+        var options = Array.isArray(chrome.options) ? chrome.options : [];
+        var wrap = el('div', {
+          class: 'story-director-chrome',
+          'data-story-director-chrome': '',
+          'data-story-director-mode': chrome.mode || 'diff',
+          'data-story-director-count': String(options.length)
+        });
+        var pills = el('div', {
+          class: 'story-director-pills',
+          role: 'tablist',
+          'aria-label': 'Diagram states'
+        });
+        options.forEach(function (option) {
+          var pressed = option && option.pressed === true;
+          pills.appendChild(el('button', {
+            type: 'button',
+            class: 'story-director-pill',
+            role: 'tab',
+            'data-story-director-option': option && option.id,
+            'aria-pressed': pressed ? 'true' : 'false',
+            'aria-selected': pressed ? 'true' : 'false',
+            text: clip(option && (option.label || option.id))
+          }));
+        });
+        if (chrome.replayIcon) {
+          pills.appendChild(el('button', {
+            type: 'button',
+            class: 'story-director-replay-icon',
+            'data-story-director-replay': '',
+            title: 'Replay',
+            'aria-label': 'Replay',
+            text: '↻'
+          }));
+        }
+        wrap.appendChild(pills);
+        if (chrome.diff && (chrome.diff.added || chrome.diff.moved || chrome.diff.removed)) {
+          wrap.appendChild(el('div', { class: 'story-director-summary', 'data-story-director-summary': 'diff' }, [
+            el('span', { class: 'story-director-chip is-added', text: '+ ' + String(chrome.diff.added || 0) + ' added' }),
+            el('span', { class: 'story-director-chip is-moved', text: '~ ' + String(chrome.diff.moved || 0) + ' moved' }),
+            el('span', { class: 'story-director-chip is-removed', text: '− ' + String(chrome.diff.removed || 0) + ' removed' })
+          ]));
+        } else if (chrome.summaryLine || (chrome.chips && chrome.chips.length)) {
+          var row = el('div', { class: 'story-director-summary', 'data-story-director-summary': 'switch' });
+          if (chrome.summaryLine) {
+            row.appendChild(el('span', { class: 'story-director-line', text: chrome.summaryLine }));
+          }
+          (chrome.chips || []).forEach(function (chip) {
+            row.appendChild(el('span', { class: 'story-director-chip is-metric', text: chip }));
+          });
+          wrap.appendChild(row);
+        }
+        return wrap;
+      }
+
       function renderExplanationCard(host, options) {
         options = options || {};
         clear(host);
@@ -14340,10 +14546,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var body = clip(options.body);
         var dots = el('span', { class: 'story-card-dots', 'aria-hidden': 'true' });
         var i;
-        for (i = 0; i < count; i += 1) {
-          dots.appendChild(el('b', i === index ? { class: 'on' } : {}));
-        }
-        host.appendChild(el('div', { class: 'story-card-row' }, [
+        var header = [
           el('span', {
             class: 'story-card-step',
             'data-story-card-step': '',
@@ -14353,7 +14556,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             })
           }),
           dots
-        ]));
+        ];
+        for (i = 0; i < count; i += 1) {
+          dots.appendChild(el('b', i === index ? { class: 'on' } : {}));
+        }
+        if (options.replay) {
+          header.push(el('button', {
+            type: 'button',
+            class: 'story-director-replay',
+            'data-story-director-replay': '',
+            title: 'Replay',
+            text: '↻ Replay'
+          }));
+        }
+        host.appendChild(el('div', { class: 'story-card-row' }, header));
         host.appendChild(el('h2', {
           class: 'story-card-title',
           'data-story-caption-title': '',
@@ -14364,7 +14580,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           'data-story-card-body': '',
           text: body
         }));
-        host.hidden = !title && !body;
+        if (options.directorChrome) host.appendChild(renderDirectorChrome(options.directorChrome));
+        host.hidden = !title && !body && !options.directorChrome && !options.replay;
         return host;
       }
 
@@ -14477,6 +14694,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         text: text,
         pad: pad,
         renderExplanationCard: renderExplanationCard,
+        renderDirectorChrome: renderDirectorChrome,
+        metricChips: metricChips,
         renderPanel: renderPanel,
         renderFloatingCallout: renderFloatingCallout
       };
@@ -14538,6 +14757,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var resizeRaf = 0;
       var lastPose = { x: 0, y: 0, scale: 1, mode: 'overview' };
       var sheetModeFlag = false;
+      var userHeldCamera = false;
+      var SAFE_MARGIN = 32;
 
       function overlays() {
         return Archify.storyOverlays;
@@ -14614,6 +14835,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return { x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) };
       }
 
+      function finiteNumber(value) {
+        return typeof value === 'number' && Number.isFinite(value);
+      }
+
+      function directorBoxes(stateId) {
+        if (!stateId || !window.ArchifyDirector || typeof ArchifyDirector.getStateBoxes !== 'function') return null;
+        return ArchifyDirector.getStateBoxes(stateId);
+      }
+
+      function directorPayload() {
+        var node = document.getElementById('archify-states-data');
+        if (!node) return null;
+        try { return JSON.parse(node.textContent || '{}'); } catch (_) { return null; }
+      }
+
+      function cameraFrameName(step) {
+        var camera = (step && step.camera) || {};
+        if (camera.frame) return camera.frame;
+        if (camera.mode === 'overview') return 'overview';
+        if (camera.keepInView && camera.keepInView.length) return 'balanced';
+        if (step && (step.state || (step.switchOptions && step.switchOptions.length))) return 'balanced';
+        return null;
+      }
+
       function idsOf(step) {
         if (!step) return [];
         var seen = Object.create(null);
@@ -14632,23 +14877,43 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return ids;
       }
 
-      function cameraTargets(step) {
+      function cameraTargets(step, compiled) {
         var camera = (step && step.camera) || {};
         var mode = camera.mode || 'auto';
-        if (mode === 'overview') return { mode: mode, boxes: overviewBox() ? [overviewBox()] : [], ids: [] };
-        if (mode === 'focus' && Array.isArray(camera.targets) && camera.targets.length) {
-          return { mode: mode, boxes: boxesForIds(camera.targets), ids: camera.targets.slice() };
-        }
+        var frame = cameraFrameName(step);
+        var keep = Array.isArray(camera.keepInView) ? camera.keepInView.slice() : [];
         var ids = [];
         function add(list) {
           (list || []).forEach(function (id) { if (id && ids.indexOf(id) === -1) ids.push(id); });
         }
-        if (Array.isArray(step && step.focus)) add(step.focus);
-        else add(step && step.focus && step.focus.nodes);
-        add(step && step.highlight);
-        add(step && step.trace && step.trace.edges);
-        if (!ids.length) add(idsOf(step));
-        return { mode: mode, boxes: boxesForIds(ids), ids: ids };
+        if (frame === 'overview' || mode === 'overview') {
+          return { mode: 'overview', frame: 'overview', boxes: overviewBox() ? [overviewBox()] : [], ids: [], keep: keep, focusBoxes: [] };
+        }
+        if (mode === 'focus' && Array.isArray(camera.targets) && camera.targets.length) add(camera.targets);
+        else {
+          if (Array.isArray(step && step.focus)) add(step.focus);
+          else add(step && step.focus && step.focus.nodes);
+          add(step && step.highlight);
+          add(step && step.trace && step.trace.edges);
+          if (!ids.length) add(idsOf(step));
+          if (!ids.length && compiled) {
+            add(Object.keys(compiled.nodes || {}));
+            add(Object.keys(compiled.frames || {}));
+          }
+        }
+        var focusBoxes = boxesForIds(ids, compiled);
+        var keepBoxes = boxesForIds(keep, compiled);
+        var unionIds = ids.slice();
+        keep.forEach(function (id) { if (id && unionIds.indexOf(id) === -1) unionIds.push(id); });
+        return {
+          mode: mode,
+          frame: frame,
+          boxes: boxesForIds(unionIds, compiled),
+          ids: ids,
+          keep: keep,
+          focusBoxes: focusBoxes,
+          keepBoxes: keepBoxes
+        };
       }
 
       function overviewBox() {
@@ -14657,8 +14922,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return { x: box.x, y: box.y, width: box.width, height: box.height };
       }
 
-      function boxesForIds(ids) {
+      function boxesForIds(ids, compiled) {
         return (ids || []).map(function (id) {
+          var box;
+          if (compiled) {
+            box = (compiled.nodes && compiled.nodes[id]) || (compiled.frames && compiled.frames[id]);
+            if (box && finiteNumber(box.x) && finiteNumber(box.y)) return box;
+          }
           return boxOf(findNode(id)) || boxOf(findEdge(id));
         }).filter(Boolean);
       }
@@ -14952,15 +15222,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return makeRect(16, top, window.innerWidth - 16, bottom);
       }
 
-      function chromeRects(anchor, hasPanel) {
+      function hudSlot() {
+        return visibleRect(document.querySelector('.diagram-nav'))
+          || visibleRect(document.querySelector('[data-view="reset"]'));
+      }
+
+      function chromeRects(anchor, hasPanel, margin) {
+        var gap = finiteNumber(margin) ? margin : OVERLAY_GAP;
         var rects = [
-          growRect(cardRectFor(anchor), OVERLAY_GAP),
+          growRect(cardRectFor(anchor), gap),
           growRect(toolbarSlot(), 12),
-          growRect(barSlot(), 12)
+          growRect(barSlot(), 12),
+          growRect(hudSlot(), 12)
         ];
         if (hasPanel) {
           var panel = panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H });
-          if (panel) rects.push(growRect(panel, OVERLAY_GAP));
+          if (panel) rects.push(growRect(panel, gap));
         }
         return rects.filter(Boolean);
       }
@@ -14984,15 +15261,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (regionClear(region, obstacles)) list.push(region);
       }
 
-      function candidateRegions(anchor, hasPanel, hasCallout) {
+      function candidateRegions(anchor, hasPanel, hasCallout, margin) {
+        var gap = finiteNumber(margin) ? margin : OVERLAY_GAP;
         var safe = safeViewport(hasCallout);
-        var card = growRect(cardRectFor(anchor), OVERLAY_GAP);
+        var card = growRect(cardRectFor(anchor), gap);
         var panel = null;
         if (hasPanel) {
-          panel = growRect(panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H }), OVERLAY_GAP);
+          panel = growRect(panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H }), gap);
         }
         var toolbar = growRect(toolbarSlot(), 12);
-        var obstacles = [card, panel, toolbar].filter(Boolean);
+        var hud = growRect(hudSlot(), 12);
+        var obstacles = [card, panel, toolbar, hud].filter(Boolean);
         var regions = [];
         pushRegion(regions, safe.left, safe.top, safe.right, safe.bottom, safe, obstacles);
         var xs = uniqueSorted([safe.left, safe.right].concat(obstacles.map(function (box) { return box.left; }), obstacles.map(function (box) { return box.right; })));
@@ -15038,11 +15317,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var right;
         var bottom;
         if (dockedDesktop()) {
-          var edge = storyView() === 'split' ? 44 : 28;
+          var splitPad = options.frame ? 32 : 44;
+          var dockPad = options.frame ? 28 : 28;
+          var edge = storyView() === 'split' ? splitPad : dockPad;
           left = edge;
-          top = 24;
-          right = m.width - 24;
-          bottom = m.height - 24;
+          top = edge === 32 ? 32 : 24;
+          right = m.width - (options.frame ? 32 : 24);
+          bottom = m.height - (options.frame ? (storyView() === 'dock' ? 28 : 32) : 24);
         } else {
           left = Math.max(0, insets.left - origin.left);
           top = Math.max(0, insets.top - origin.top);
@@ -15066,9 +15347,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var fit = Math.min(availW / (content.width + padding * 2), availH / (content.height + padding * 2));
         if (!Number.isFinite(fit) || fit <= 0) fit = ZOOM_MIN;
         var scale = zoom != null ? zoom : fit;
+        if (options.frame === 'overview') scale = Math.min(1, scale);
+        else if (options.frame === 'tight') scale = Math.max(1.1, Math.min(1.6, scale));
+        else if (options.frame === 'wide') scale = Math.max(ZOOM_MIN, Math.min(1.2, scale));
+        else if (options.frame === 'balanced') scale = Math.max(0.85, Math.min(1.35, scale));
+        if (finiteNumber(options.minScale)) scale = Math.max(options.minScale, scale);
         scale = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, scale));
-        var cx = content.x + content.width / 2;
-        var cy = content.y + content.height / 2;
+        var center = options.centerBox ? contentPoint(options.centerBox, m, vb) : content;
+        var cx = center.x + center.width / 2;
+        var cy = center.y + center.height / 2;
         var x = (left + right) / 2 - cx * scale;
         var y = (top + bottom) / 2 - cy * scale;
         if (options.centerViewport) {
@@ -15093,15 +15380,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return pose.scale * 1000 - dist * 0.55;
       }
 
-      function pickFraming(union, nodeBoxes, anchor, hasPanel, hasCallout, zoom, padding, m, origin, vb) {
-        var chrome = chromeRects(anchor, hasPanel);
-        var regions = candidateRegions(anchor, hasPanel, hasCallout);
+      function pickFraming(union, nodeBoxes, anchor, hasPanel, hasCallout, zoom, padding, m, origin, vb, frame, poseOptions) {
+        var gap = frame ? SAFE_MARGIN : OVERLAY_GAP;
+        var chrome = chromeRects(anchor, hasPanel, gap);
+        var regions = candidateRegions(anchor, hasPanel, hasCallout, gap);
         var best = null;
         var bestScore = -1e12;
+        poseOptions = poseOptions || {};
         regions.forEach(function (region) {
           var pose = poseForBox(union, insetsFromRegion(region, padding), zoom, {
             expandTiny: false,
-            centerViewport: true
+            centerViewport: true,
+            frame: frame,
+            minScale: poseOptions.minScale,
+            centerBox: poseOptions.centerBox
           });
           pose.overscan = true;
           if (overlayHit(pose, nodeBoxes, chrome, m, origin, vb) > 1) return;
@@ -15114,7 +15406,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (best) return best;
         var insets = usableInsets(anchor, { hasPanel: hasPanel, hasCallout: hasCallout });
         insets.padding = padding;
-        var fallback = poseForBox(union, insets, zoom);
+        var fallback = poseForBox(union, insets, zoom, {
+          frame: frame,
+          minScale: poseOptions.minScale,
+          centerBox: poseOptions.centerBox
+        });
         fallback.overscan = true;
         if (overlayHit(fallback, nodeBoxes, chrome, m, origin, vb) > 1) {
           fallback = biasPose(fallback, chrome, nodeBoxes, m, origin, vb);
@@ -15183,14 +15479,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           cameraSettled = true;
           return;
         }
-        var target = cameraTargets(step);
+        if (userHeldCamera && options.force !== true) {
+          cameraSettled = true;
+          return;
+        }
+        var stateId = options.stateId || (api && typeof api.directorState === 'function' ? api.directorState() : null)
+          || (step && step.state) || null;
+        var compiled = directorBoxes(stateId);
+        var target = cameraTargets(step, compiled);
         var union = unionBoxes(target.boxes);
         if (!union) {
           cameraSettled = true;
           if (typeof Archify.view.reset === 'function') Archify.view.reset({ automatic: true });
           return;
         }
-        var hasPanel = Boolean(step && step.panel);
+        var hasPanel = Boolean(step && (step.panel || (step.statePanels && stateId && step.statePanels[stateId])));
         var hasCallout = Boolean(step && step.floatingCallout);
         var insetOptions = { hasPanel: hasPanel, hasCallout: hasCallout };
         var m = metrics();
@@ -15202,6 +15505,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var padding = step && step.camera && step.camera.padding != null ? Number(step.camera.padding) : 36;
         var preferred = preferredAnchor(step);
         var docked = dockedDesktop();
+        var frame = target.frame;
+        var poseOpts = {
+          frame: frame,
+          minScale: sheetMode() && target.ids.length ? 0.72 : null,
+          centerBox: frame === 'wide' && target.focusBoxes && target.focusBoxes.length
+            ? unionBoxes(target.focusBoxes)
+            : null
+        };
         var pose;
         var choice;
         var panelRect = hasPanel && !sheetMode() && !docked
@@ -15210,34 +15521,41 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (sheetMode()) {
           var sheetInsets = usableInsets(preferred, insetOptions);
           sheetInsets.padding = padding;
-          pose = poseForBox(union, sheetInsets, zoom);
+          if (frame) {
+            sheetInsets.left = Math.max(sheetInsets.left, origin.left + 16);
+            sheetInsets.right = Math.max(sheetInsets.right, window.innerWidth - origin.right + 16);
+          }
+          pose = poseForBox(union, sheetInsets, zoom, poseOpts);
           choice = { anchor: preferred, score: 0 };
         } else if (docked) {
           var dockInsets = usableInsets(preferred, insetOptions);
           dockInsets.padding = padding;
-          pose = poseForBox(union, dockInsets, zoom);
+          pose = poseForBox(union, dockInsets, zoom, poseOpts);
           pose.overscan = false;
           pose = shiftPoseClearingPartialLeft(pose);
           choice = { anchor: preferred, score: 0 };
         } else {
-          pose = pickFraming(union, target.boxes, preferred, hasPanel, hasCallout, zoom, padding, m, origin, vb);
+          pose = pickFraming(union, target.boxes, preferred, hasPanel, hasCallout, zoom, padding, m, origin, vb, frame, poseOpts);
           choice = chooseAnchor(step, pose, target.boxes, panelRect, m, origin, vb);
           if (choice.anchor !== preferred) {
-            pose = pickFraming(union, target.boxes, choice.anchor, hasPanel, hasCallout, zoom, padding, m, origin, vb);
+            pose = pickFraming(union, target.boxes, choice.anchor, hasPanel, hasCallout, zoom, padding, m, origin, vb, frame, poseOpts);
           }
           pose.overscan = true;
         }
 
         applyAnchor(choice.anchor);
+        var directorLock = Boolean(stateId && window.ArchifyDirector);
         var duration = step && step.camera && step.camera.durationMs != null
           ? Number(step.camera.durationMs)
-          : 520;
+          : (directorLock ? 550 : 520);
+        if (!finiteNumber(duration) || duration < 0) duration = directorLock ? 550 : 520;
         var generation = ++frameGeneration;
         cameraSettled = false;
+        userHeldCamera = false;
         var transaction = Archify.view.frameTo(pose, {
           duration: duration,
-          easing: 'easeInOutCubic',
-          instant: options.instant === true || reducedMotion(),
+          easing: directorLock ? 'easeOutCubic' : 'easeInOutCubic',
+          instant: options.instant === true || reducedMotion() || document.documentElement.getAttribute('data-motion') === 'still',
           padding: padding,
           overscan: !docked
         });
@@ -15568,6 +15886,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function onViewChange() {
         applyView();
         placeSheet();
+        if (!api) return;
+        renderOverlays(snapshotState());
+        frameStep(api.step && api.step(), { instant: true, force: true });
       }
 
       function placeSheet() {
@@ -15587,20 +15908,106 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       }
 
+      function directorStateRecord(id) {
+        var payload = directorPayload();
+        var n;
+        if (!payload || !Array.isArray(payload.states) || !id) return null;
+        for (n = 0; n < payload.states.length; n += 1) {
+          if (payload.states[n] && payload.states[n].id === id) return payload.states[n];
+        }
+        return null;
+      }
+
+      function boxMoved(a, b) {
+        if (!a || !b) return false;
+        return a.x !== b.x || a.y !== b.y || a.width !== b.width || a.height !== b.height;
+      }
+
+      function countDiff(fromId, toId) {
+        var from = directorStateRecord(fromId);
+        var to = directorStateRecord(toId);
+        var added = 0;
+        var removed = 0;
+        var moved = 0;
+        function walk(fromMap, toMap) {
+          var id;
+          fromMap = fromMap || {};
+          toMap = toMap || {};
+          for (id in toMap) {
+            if (!Object.prototype.hasOwnProperty.call(toMap, id)) continue;
+            if (!fromMap[id]) added += 1;
+            else if (boxMoved(fromMap[id], toMap[id])) moved += 1;
+          }
+          for (id in fromMap) {
+            if (!Object.prototype.hasOwnProperty.call(fromMap, id)) continue;
+            if (!toMap[id]) removed += 1;
+          }
+        }
+        if (!from || !to) return { added: 0, moved: 0, removed: 0 };
+        walk(from.nodes, to.nodes);
+        walk(from.frames, to.frames);
+        walk(from.edges, to.edges);
+        return { added: added, moved: moved, removed: removed };
+      }
+
+      function activePanel(step, stateId) {
+        if (step && step.statePanels && stateId && step.statePanels[stateId]) return step.statePanels[stateId];
+        return step && step.panel ? step.panel : null;
+      }
+
+      function directorChrome(step, stateId) {
+        var payload = directorPayload();
+        var options = [];
+        var mode = payload && payload.mode === 'switch' ? 'switch' : 'diff';
+        var ids = step && Array.isArray(step.switchOptions) ? step.switchOptions : [];
+        var current = directorStateRecord(stateId);
+        var baseline = payload && payload.defaultState;
+        var summaryLine = '';
+        if (!ids.length) return null;
+        ids.forEach(function (id) {
+          var record = directorStateRecord(id);
+          options.push({
+            id: id,
+            label: record && record.label ? record.label : id,
+            pressed: id === stateId
+          });
+        });
+        if (current && current.summary) summaryLine = current.summary;
+        else if (current && current.tradeoffs) summaryLine = current.tradeoffs;
+        return {
+          mode: mode,
+          options: options,
+          replayIcon: true,
+          diff: mode === 'diff' && stateId && stateId !== baseline ? countDiff(baseline, stateId) : null,
+          summaryLine: mode === 'switch' ? summaryLine : '',
+          chips: mode === 'switch' && overlays() ? overlays().metricChips(current && current.metrics) : []
+        };
+      }
+
       function renderOverlays(state) {
         var step = (state && state.steps && state.steps[state.stepIndex]) || (api && api.step && api.step()) || {};
+        var stateId = api && typeof api.directorState === 'function' ? api.directorState() : (step.state || null);
+        var panel = activePanel(step, stateId);
+        var chrome = directorChrome(step, stateId);
+        var replay = Boolean(step.state && !(step.switchOptions && step.switchOptions.length) && window.ArchifyDirector);
         if (overlays()) {
           overlays().renderExplanationCard(cardEl, {
             title: step.title,
             body: step.body,
             stepIndex: state.stepIndex || 0,
-            stepCount: (state.steps || []).length || 1
+            stepCount: (state.steps || []).length || 1,
+            replay: replay,
+            directorChrome: chrome
           });
-          overlays().renderPanel(panelEl, step.panel || null);
+          overlays().renderPanel(panelEl, panel);
           overlays().renderFloatingCallout(calloutEl, step.floatingCallout || null);
         }
+        if (panelEl) {
+          if (stateId) panelEl.setAttribute('data-story-panel-state', stateId);
+          else panelEl.removeAttribute('data-story-panel-state');
+        }
         if (cardEl) cardEl.hidden = sheetMode() && Boolean(state && state.nodeId);
-        if (panelEl) panelEl.hidden = !step.panel || (sheetMode() && Boolean(state && state.nodeId));
+        if (panelEl) panelEl.hidden = !panel || (sheetMode() && Boolean(state && state.nodeId));
         if (calloutEl) calloutEl.hidden = !step.floatingCallout || (sheetMode() && Boolean(state && state.nodeId));
         applyView();
         applyAnchor(currentAnchor);
@@ -15650,6 +16057,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function onCameraFrame(pose) {
         lastPose = pose || lastPose;
+        if (pose && pose.mode === 'manual') userHeldCamera = true;
         schedulePlaceCallout();
       }
 
@@ -15734,6 +16142,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         (root.body || document.body).appendChild(host);
         prevBtn.addEventListener('click', function () { api.prev(); });
         nextBtn.addEventListener('click', function () { api.next(); });
+        cardEl.addEventListener('click', function (event) {
+          var option = event.target && event.target.closest && event.target.closest('[data-story-director-option]');
+          if (option && api && typeof api.selectDirectorOption === 'function') {
+            event.preventDefault();
+            api.selectDirectorOption(option.getAttribute('data-story-director-option'));
+            return;
+          }
+          if (event.target && event.target.closest && event.target.closest('[data-story-director-replay]')
+              && api && typeof api.replayDirector === 'function') {
+            event.preventDefault();
+            api.replayDirector();
+          }
+        });
         window.addEventListener('resize', onResize);
         if (Archify.view && typeof Archify.view.onFrame === 'function') {
           unsubCamera = Archify.view.onFrame(onCameraFrame);
@@ -15774,7 +16195,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if (!api) return;
           var state = snapshotState();
           renderOverlays(state);
-          frameStep(api.step && api.step(), { instant: true });
+          if (userHeldCamera) return;
+          frameStep(api.step && api.step(), { instant: true, force: true });
         });
       }
 
@@ -15822,7 +16244,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var stepId = step && step.id;
         if (stepId !== lastStepId) {
           lastStepId = stepId;
-          frameStep(step, { instant: false });
+          userHeldCamera = false;
+          frameStep(step, { instant: false, force: true });
           startPulses(step);
         } else {
           placeCallout(step);
@@ -15848,6 +16271,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var sample = Archify.view && typeof Archify.view.sample === 'function'
           ? Archify.view.sample()
           : lastPose;
+        var sid = api && typeof api.directorState === 'function' ? api.directorState() : (step && step.state);
+        var resolvedPanel = activePanel(step, sid);
         return {
           camera: {
             x: sample && sample.x,
@@ -15861,7 +16286,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           cameraSettled: cameraSettled && (!Archify.view || typeof Archify.view.settled !== 'function' || Archify.view.settled()),
           overlays: {
             card: cardEl && !cardEl.hidden ? { anchor: currentAnchor } : null,
-            panel: step && step.panel ? { type: step.panel.type } : null,
+            panel: resolvedPanel ? { type: resolvedPanel.type } : null,
             floatingCallout: step && step.floatingCallout
               ? { targetId: step.floatingCallout.targetId, targetType: step.floatingCallout.targetType, side: currentCalloutSide }
               : null
@@ -16546,6 +16971,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var adapter = null;
       var badges = [];
       var writingHash = false;
+      var optionState = null;
       var LAYOUTS = { stage: true, stepper: true, popover: true, rail: true };
       var LEGACY_LAYOUTS = { stepper: true, popover: true, rail: true };
 
@@ -16567,6 +16993,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       html.setAttribute('data-story-layout', layoutName);
       html.setAttribute('data-story-active', 'true');
+      if (documentPayload.showGlobalSwitcher === true) html.setAttribute('data-director-global', 'true');
+      else if (document.getElementById('archify-states-data')) html.removeAttribute('data-director-global');
       if (Archify.storyView && typeof Archify.storyView.attach === 'function') Archify.storyView.attach();
       disableGuidedViews();
 
@@ -16599,6 +17027,110 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function currentStep() {
         return steps[stepIndex] || null;
+      }
+
+      function prefersStill() {
+        if (html.getAttribute('data-motion') === 'still') return true;
+        try {
+          return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function directorActive() {
+        return Boolean(window.ArchifyDirector && typeof ArchifyDirector.goTo === 'function'
+          && document.getElementById('archify-states-data'));
+      }
+
+      function resetDirectorOption(step) {
+        if (step && Array.isArray(step.switchOptions) && step.switchOptions.length) {
+          if (step.state && step.switchOptions.indexOf(step.state) !== -1) optionState = step.state;
+          else optionState = step.switchOptions[0];
+          return optionState;
+        }
+        optionState = step && step.state ? step.state : null;
+        return optionState;
+      }
+
+      function directorTarget(step) {
+        if (step && Array.isArray(step.switchOptions) && step.switchOptions.length) {
+          if (optionState && step.switchOptions.indexOf(optionState) !== -1) return optionState;
+          return resetDirectorOption(step);
+        }
+        return step && step.state ? step.state : null;
+      }
+
+      function syncDirector(step, options) {
+        var id = directorTarget(step);
+        if (!id || !directorActive()) return null;
+        optionState = id;
+        ArchifyDirector.goTo(id, {
+          transition: step && step.transition,
+          instant: (options && options.instant === true) || prefersStill()
+        });
+        return id;
+      }
+
+      function selectDirectorOption(id) {
+        var step = currentStep();
+        var instant;
+        var current;
+        if (!step || !id || !directorActive()) return false;
+        if (Array.isArray(step.switchOptions) && step.switchOptions.indexOf(id) === -1 && id !== step.state) {
+          return false;
+        }
+        optionState = id;
+        instant = prefersStill();
+        current = ArchifyDirector.state && ArchifyDirector.state().current;
+        if (current === id) {
+          writeDom();
+          syncAdapter();
+          return true;
+        }
+        function onChange() {
+          document.removeEventListener('archify:state-change', onChange);
+          if (adapter && typeof adapter.frame === 'function') {
+            adapter.frame(step, { instant: instant, force: true, stateId: id });
+          }
+        }
+        document.addEventListener('archify:state-change', onChange);
+        ArchifyDirector.goTo(id, { transition: step.transition, instant: instant });
+        writeDom();
+        syncAdapter();
+        return true;
+      }
+
+      function cycleDirector() {
+        var step = currentStep();
+        var idx;
+        if (!step) return false;
+        if (Array.isArray(step.switchOptions) && step.switchOptions.length >= 2) {
+          idx = step.switchOptions.indexOf(directorTarget(step));
+          return selectDirectorOption(step.switchOptions[(idx + 1) % step.switchOptions.length]);
+        }
+        if (step.state && directorActive()) return replayDirector();
+        return false;
+      }
+
+      function replayDirector() {
+        var step = currentStep();
+        var id = directorTarget(step);
+        var instant;
+        if (!id || !directorActive()) return false;
+        optionState = id;
+        instant = prefersStill();
+        function onChange() {
+          document.removeEventListener('archify:state-change', onChange);
+          if (adapter && typeof adapter.frame === 'function') {
+            adapter.frame(step, { instant: instant, force: true, stateId: id });
+          }
+        }
+        document.addEventListener('archify:state-change', onChange);
+        ArchifyDirector.goTo(id, { replay: true, transition: step && step.transition, instant: instant });
+        writeDom();
+        syncAdapter();
+        return true;
       }
 
       function idsOf(step) {
@@ -16818,6 +17350,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           camera: extras.camera || null,
           overlays: extras.overlays || null,
           cameraSettled: extras.cameraSettled !== false,
+          directorState: optionState,
           view: (Archify.storyView && typeof Archify.storyView.current === 'function'
             ? Archify.storyView.current()
             : (html.getAttribute('data-story-view') === 'split' || html.getAttribute('data-story-view') === 'dock'
@@ -16850,8 +17383,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function restoreStepView(options) {
         options = options || {};
         applyStep(currentStep(), { instant: options.instant !== false });
+        syncDirector(currentStep(), { instant: options.instant !== false });
         if (layoutName === 'stage' && adapter && typeof adapter.frame === 'function') {
-          adapter.frame(currentStep(), { instant: true });
+          adapter.frame(currentStep(), { instant: true, force: true, stateId: optionState });
           return;
         }
         if (Archify.focusHandoff && typeof Archify.focusHandoff.restoreView === 'function') {
@@ -16878,7 +17412,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var keepId = Object.prototype.hasOwnProperty.call(options, 'keepNode') ? options.keepNode : openNodeId;
         var keepFace = Object.prototype.hasOwnProperty.call(options, 'keepFace') ? options.keepFace : face;
         stepIndex = index;
+        resetDirectorOption(currentStep());
         applyStep(currentStep(), options);
+        syncDirector(currentStep(), options);
         if (keepId) {
           if (isVisible(keepId)) {
             var nextFace = keepFace;
@@ -16995,7 +17531,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function storyChromeTarget(target) {
         if (!target || typeof target.closest !== 'function') return false;
-        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card], [data-story-card], [data-story-panel], [data-story-callout], [data-story-stage], [data-story-view-pane]'));
+        return Boolean(target.closest('[data-story-chrome], [data-story-drawer], [data-story-popover], [data-story-sheet], [data-story-info-host], [data-story-info-card], [data-story-card], [data-story-panel], [data-story-callout], [data-story-stage], [data-story-view-pane], [data-story-director-chrome]'));
       }
 
       function diagramTarget(target) {
@@ -17025,6 +17561,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             event.preventDefault();
             closeInfo();
           }
+          return;
+        }
+        if (!typingTarget(event.target) && (event.key === '[' || event.key === ']')) {
+          event.preventDefault();
+          if (event.key === '[') goto(Math.max(0, stepIndex - 1));
+          else goto(Math.min(steps.length - 1, stepIndex + 1));
+          return;
+        }
+        if (!typingTarget(event.target) && (event.key === 'd' || event.key === 'D')) {
+          if (cycleDirector()) event.preventDefault();
           return;
         }
         if (event.key === 'Enter') {
@@ -17129,7 +17675,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           openNode: function (id) { return openNode(id); },
           closeInfo: closeInfo,
           setFace: setFace,
-          setView: setView
+          setView: setView,
+          directorState: function () { return optionState; },
+          selectDirectorOption: selectDirectorOption,
+          replayDirector: replayDirector
         };
       }
 
@@ -18040,8 +18589,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (badge) badge.setAttribute('aria-pressed', badgesOn ? 'true' : 'false');
       }
 
+      function storyOwnsChrome() {
+        if (payload.showGlobalSwitcher === true) return false;
+        var storyNode = document.getElementById('archify-story-data');
+        if (!storyNode) return false;
+        try {
+          var doc = JSON.parse(storyNode.textContent || '{}');
+          if (doc.showGlobalSwitcher === true) return false;
+        } catch (_) {}
+        return true;
+      }
+
       function mountSwitcher() {
         if (html.getAttribute('data-embed') === 'true') return;
+        if (storyOwnsChrome()) {
+          html.removeAttribute('data-director-global');
+          return;
+        }
+        html.setAttribute('data-director-global', 'true');
         switcher = document.createElement('div');
         switcher.setAttribute('data-director-switcher', '');
         switcher.setAttribute('role', 'group');
@@ -18119,6 +18684,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function onKeydown(event) {
         if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
         if (typingTarget(event.target)) return;
+        if (html.getAttribute('data-story-layout') && html.getAttribute('data-director-global') !== 'true') return;
         if (event.key === 'd' || event.key === 'D') {
           event.preventDefault();
           next();
@@ -19609,6 +20175,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function easeInOutCubic(t) {
         return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       }
+      function easeOutCubic(t) {
+        var x = t < 0 ? 0 : (t > 1 ? 1 : t);
+        return 1 - Math.pow(1 - x, 3);
+      }
       function apply() {
         clamp();
         svg.style.transform = 'translate(' + state.x + 'px,' + state.y + 'px) scale(' + state.scale + ')';
@@ -19950,7 +20520,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if (cameraTransaction !== transaction || transaction.settled) return;
           if (!startedAt) startedAt = timestamp;
           var fraction = Math.max(0, Math.min(1, (timestamp - startedAt) / duration));
-          var eased = easeInOutCubic(fraction);
+          var eased = options.easing === 'easeOutCubic' ? easeOutCubic(fraction) : easeInOutCubic(fraction);
           state = {
             scale: start.scale + (next.scale - start.scale) * eased,
             x: start.x + (next.x - start.x) * eased,

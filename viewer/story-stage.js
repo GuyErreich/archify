@@ -53,6 +53,8 @@
       var resizeRaf = 0;
       var lastPose = { x: 0, y: 0, scale: 1, mode: 'overview' };
       var sheetModeFlag = false;
+      var userHeldCamera = false;
+      var SAFE_MARGIN = 32;
 
       function overlays() {
         return Archify.storyOverlays;
@@ -129,6 +131,30 @@
         return { x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) };
       }
 
+      function finiteNumber(value) {
+        return typeof value === 'number' && Number.isFinite(value);
+      }
+
+      function directorBoxes(stateId) {
+        if (!stateId || !window.ArchifyDirector || typeof ArchifyDirector.getStateBoxes !== 'function') return null;
+        return ArchifyDirector.getStateBoxes(stateId);
+      }
+
+      function directorPayload() {
+        var node = document.getElementById('archify-states-data');
+        if (!node) return null;
+        try { return JSON.parse(node.textContent || '{}'); } catch (_) { return null; }
+      }
+
+      function cameraFrameName(step) {
+        var camera = (step && step.camera) || {};
+        if (camera.frame) return camera.frame;
+        if (camera.mode === 'overview') return 'overview';
+        if (camera.keepInView && camera.keepInView.length) return 'balanced';
+        if (step && (step.state || (step.switchOptions && step.switchOptions.length))) return 'balanced';
+        return null;
+      }
+
       function idsOf(step) {
         if (!step) return [];
         var seen = Object.create(null);
@@ -147,23 +173,43 @@
         return ids;
       }
 
-      function cameraTargets(step) {
+      function cameraTargets(step, compiled) {
         var camera = (step && step.camera) || {};
         var mode = camera.mode || 'auto';
-        if (mode === 'overview') return { mode: mode, boxes: overviewBox() ? [overviewBox()] : [], ids: [] };
-        if (mode === 'focus' && Array.isArray(camera.targets) && camera.targets.length) {
-          return { mode: mode, boxes: boxesForIds(camera.targets), ids: camera.targets.slice() };
-        }
+        var frame = cameraFrameName(step);
+        var keep = Array.isArray(camera.keepInView) ? camera.keepInView.slice() : [];
         var ids = [];
         function add(list) {
           (list || []).forEach(function (id) { if (id && ids.indexOf(id) === -1) ids.push(id); });
         }
-        if (Array.isArray(step && step.focus)) add(step.focus);
-        else add(step && step.focus && step.focus.nodes);
-        add(step && step.highlight);
-        add(step && step.trace && step.trace.edges);
-        if (!ids.length) add(idsOf(step));
-        return { mode: mode, boxes: boxesForIds(ids), ids: ids };
+        if (frame === 'overview' || mode === 'overview') {
+          return { mode: 'overview', frame: 'overview', boxes: overviewBox() ? [overviewBox()] : [], ids: [], keep: keep, focusBoxes: [] };
+        }
+        if (mode === 'focus' && Array.isArray(camera.targets) && camera.targets.length) add(camera.targets);
+        else {
+          if (Array.isArray(step && step.focus)) add(step.focus);
+          else add(step && step.focus && step.focus.nodes);
+          add(step && step.highlight);
+          add(step && step.trace && step.trace.edges);
+          if (!ids.length) add(idsOf(step));
+          if (!ids.length && compiled) {
+            add(Object.keys(compiled.nodes || {}));
+            add(Object.keys(compiled.frames || {}));
+          }
+        }
+        var focusBoxes = boxesForIds(ids, compiled);
+        var keepBoxes = boxesForIds(keep, compiled);
+        var unionIds = ids.slice();
+        keep.forEach(function (id) { if (id && unionIds.indexOf(id) === -1) unionIds.push(id); });
+        return {
+          mode: mode,
+          frame: frame,
+          boxes: boxesForIds(unionIds, compiled),
+          ids: ids,
+          keep: keep,
+          focusBoxes: focusBoxes,
+          keepBoxes: keepBoxes
+        };
       }
 
       function overviewBox() {
@@ -172,8 +218,13 @@
         return { x: box.x, y: box.y, width: box.width, height: box.height };
       }
 
-      function boxesForIds(ids) {
+      function boxesForIds(ids, compiled) {
         return (ids || []).map(function (id) {
+          var box;
+          if (compiled) {
+            box = (compiled.nodes && compiled.nodes[id]) || (compiled.frames && compiled.frames[id]);
+            if (box && finiteNumber(box.x) && finiteNumber(box.y)) return box;
+          }
           return boxOf(findNode(id)) || boxOf(findEdge(id));
         }).filter(Boolean);
       }
@@ -467,15 +518,22 @@
         return makeRect(16, top, window.innerWidth - 16, bottom);
       }
 
-      function chromeRects(anchor, hasPanel) {
+      function hudSlot() {
+        return visibleRect(document.querySelector('.diagram-nav'))
+          || visibleRect(document.querySelector('[data-view="reset"]'));
+      }
+
+      function chromeRects(anchor, hasPanel, margin) {
+        var gap = finiteNumber(margin) ? margin : OVERLAY_GAP;
         var rects = [
-          growRect(cardRectFor(anchor), OVERLAY_GAP),
+          growRect(cardRectFor(anchor), gap),
           growRect(toolbarSlot(), 12),
-          growRect(barSlot(), 12)
+          growRect(barSlot(), 12),
+          growRect(hudSlot(), 12)
         ];
         if (hasPanel) {
           var panel = panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H });
-          if (panel) rects.push(growRect(panel, OVERLAY_GAP));
+          if (panel) rects.push(growRect(panel, gap));
         }
         return rects.filter(Boolean);
       }
@@ -499,15 +557,17 @@
         if (regionClear(region, obstacles)) list.push(region);
       }
 
-      function candidateRegions(anchor, hasPanel, hasCallout) {
+      function candidateRegions(anchor, hasPanel, hasCallout, margin) {
+        var gap = finiteNumber(margin) ? margin : OVERLAY_GAP;
         var safe = safeViewport(hasCallout);
-        var card = growRect(cardRectFor(anchor), OVERLAY_GAP);
+        var card = growRect(cardRectFor(anchor), gap);
         var panel = null;
         if (hasPanel) {
-          panel = growRect(panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H }), OVERLAY_GAP);
+          panel = growRect(panelRectFor() || panelSlot(measuredPanel() || { width: PANEL_W, height: PANEL_H }), gap);
         }
         var toolbar = growRect(toolbarSlot(), 12);
-        var obstacles = [card, panel, toolbar].filter(Boolean);
+        var hud = growRect(hudSlot(), 12);
+        var obstacles = [card, panel, toolbar, hud].filter(Boolean);
         var regions = [];
         pushRegion(regions, safe.left, safe.top, safe.right, safe.bottom, safe, obstacles);
         var xs = uniqueSorted([safe.left, safe.right].concat(obstacles.map(function (box) { return box.left; }), obstacles.map(function (box) { return box.right; })));
@@ -553,11 +613,13 @@
         var right;
         var bottom;
         if (dockedDesktop()) {
-          var edge = storyView() === 'split' ? 44 : 28;
+          var splitPad = options.frame ? 32 : 44;
+          var dockPad = options.frame ? 28 : 28;
+          var edge = storyView() === 'split' ? splitPad : dockPad;
           left = edge;
-          top = 24;
-          right = m.width - 24;
-          bottom = m.height - 24;
+          top = edge === 32 ? 32 : 24;
+          right = m.width - (options.frame ? 32 : 24);
+          bottom = m.height - (options.frame ? (storyView() === 'dock' ? 28 : 32) : 24);
         } else {
           left = Math.max(0, insets.left - origin.left);
           top = Math.max(0, insets.top - origin.top);
@@ -581,9 +643,15 @@
         var fit = Math.min(availW / (content.width + padding * 2), availH / (content.height + padding * 2));
         if (!Number.isFinite(fit) || fit <= 0) fit = ZOOM_MIN;
         var scale = zoom != null ? zoom : fit;
+        if (options.frame === 'overview') scale = Math.min(1, scale);
+        else if (options.frame === 'tight') scale = Math.max(1.1, Math.min(1.6, scale));
+        else if (options.frame === 'wide') scale = Math.max(ZOOM_MIN, Math.min(1.2, scale));
+        else if (options.frame === 'balanced') scale = Math.max(0.85, Math.min(1.35, scale));
+        if (finiteNumber(options.minScale)) scale = Math.max(options.minScale, scale);
         scale = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, scale));
-        var cx = content.x + content.width / 2;
-        var cy = content.y + content.height / 2;
+        var center = options.centerBox ? contentPoint(options.centerBox, m, vb) : content;
+        var cx = center.x + center.width / 2;
+        var cy = center.y + center.height / 2;
         var x = (left + right) / 2 - cx * scale;
         var y = (top + bottom) / 2 - cy * scale;
         if (options.centerViewport) {
@@ -608,15 +676,20 @@
         return pose.scale * 1000 - dist * 0.55;
       }
 
-      function pickFraming(union, nodeBoxes, anchor, hasPanel, hasCallout, zoom, padding, m, origin, vb) {
-        var chrome = chromeRects(anchor, hasPanel);
-        var regions = candidateRegions(anchor, hasPanel, hasCallout);
+      function pickFraming(union, nodeBoxes, anchor, hasPanel, hasCallout, zoom, padding, m, origin, vb, frame, poseOptions) {
+        var gap = frame ? SAFE_MARGIN : OVERLAY_GAP;
+        var chrome = chromeRects(anchor, hasPanel, gap);
+        var regions = candidateRegions(anchor, hasPanel, hasCallout, gap);
         var best = null;
         var bestScore = -1e12;
+        poseOptions = poseOptions || {};
         regions.forEach(function (region) {
           var pose = poseForBox(union, insetsFromRegion(region, padding), zoom, {
             expandTiny: false,
-            centerViewport: true
+            centerViewport: true,
+            frame: frame,
+            minScale: poseOptions.minScale,
+            centerBox: poseOptions.centerBox
           });
           pose.overscan = true;
           if (overlayHit(pose, nodeBoxes, chrome, m, origin, vb) > 1) return;
@@ -629,7 +702,11 @@
         if (best) return best;
         var insets = usableInsets(anchor, { hasPanel: hasPanel, hasCallout: hasCallout });
         insets.padding = padding;
-        var fallback = poseForBox(union, insets, zoom);
+        var fallback = poseForBox(union, insets, zoom, {
+          frame: frame,
+          minScale: poseOptions.minScale,
+          centerBox: poseOptions.centerBox
+        });
         fallback.overscan = true;
         if (overlayHit(fallback, nodeBoxes, chrome, m, origin, vb) > 1) {
           fallback = biasPose(fallback, chrome, nodeBoxes, m, origin, vb);
@@ -698,14 +775,21 @@
           cameraSettled = true;
           return;
         }
-        var target = cameraTargets(step);
+        if (userHeldCamera && options.force !== true) {
+          cameraSettled = true;
+          return;
+        }
+        var stateId = options.stateId || (api && typeof api.directorState === 'function' ? api.directorState() : null)
+          || (step && step.state) || null;
+        var compiled = directorBoxes(stateId);
+        var target = cameraTargets(step, compiled);
         var union = unionBoxes(target.boxes);
         if (!union) {
           cameraSettled = true;
           if (typeof Archify.view.reset === 'function') Archify.view.reset({ automatic: true });
           return;
         }
-        var hasPanel = Boolean(step && step.panel);
+        var hasPanel = Boolean(step && (step.panel || (step.statePanels && stateId && step.statePanels[stateId])));
         var hasCallout = Boolean(step && step.floatingCallout);
         var insetOptions = { hasPanel: hasPanel, hasCallout: hasCallout };
         var m = metrics();
@@ -717,6 +801,14 @@
         var padding = step && step.camera && step.camera.padding != null ? Number(step.camera.padding) : 36;
         var preferred = preferredAnchor(step);
         var docked = dockedDesktop();
+        var frame = target.frame;
+        var poseOpts = {
+          frame: frame,
+          minScale: sheetMode() && target.ids.length ? 0.72 : null,
+          centerBox: frame === 'wide' && target.focusBoxes && target.focusBoxes.length
+            ? unionBoxes(target.focusBoxes)
+            : null
+        };
         var pose;
         var choice;
         var panelRect = hasPanel && !sheetMode() && !docked
@@ -725,34 +817,41 @@
         if (sheetMode()) {
           var sheetInsets = usableInsets(preferred, insetOptions);
           sheetInsets.padding = padding;
-          pose = poseForBox(union, sheetInsets, zoom);
+          if (frame) {
+            sheetInsets.left = Math.max(sheetInsets.left, origin.left + 16);
+            sheetInsets.right = Math.max(sheetInsets.right, window.innerWidth - origin.right + 16);
+          }
+          pose = poseForBox(union, sheetInsets, zoom, poseOpts);
           choice = { anchor: preferred, score: 0 };
         } else if (docked) {
           var dockInsets = usableInsets(preferred, insetOptions);
           dockInsets.padding = padding;
-          pose = poseForBox(union, dockInsets, zoom);
+          pose = poseForBox(union, dockInsets, zoom, poseOpts);
           pose.overscan = false;
           pose = shiftPoseClearingPartialLeft(pose);
           choice = { anchor: preferred, score: 0 };
         } else {
-          pose = pickFraming(union, target.boxes, preferred, hasPanel, hasCallout, zoom, padding, m, origin, vb);
+          pose = pickFraming(union, target.boxes, preferred, hasPanel, hasCallout, zoom, padding, m, origin, vb, frame, poseOpts);
           choice = chooseAnchor(step, pose, target.boxes, panelRect, m, origin, vb);
           if (choice.anchor !== preferred) {
-            pose = pickFraming(union, target.boxes, choice.anchor, hasPanel, hasCallout, zoom, padding, m, origin, vb);
+            pose = pickFraming(union, target.boxes, choice.anchor, hasPanel, hasCallout, zoom, padding, m, origin, vb, frame, poseOpts);
           }
           pose.overscan = true;
         }
 
         applyAnchor(choice.anchor);
+        var directorLock = Boolean(stateId && window.ArchifyDirector);
         var duration = step && step.camera && step.camera.durationMs != null
           ? Number(step.camera.durationMs)
-          : 520;
+          : (directorLock ? 550 : 520);
+        if (!finiteNumber(duration) || duration < 0) duration = directorLock ? 550 : 520;
         var generation = ++frameGeneration;
         cameraSettled = false;
+        userHeldCamera = false;
         var transaction = Archify.view.frameTo(pose, {
           duration: duration,
-          easing: 'easeInOutCubic',
-          instant: options.instant === true || reducedMotion(),
+          easing: directorLock ? 'easeOutCubic' : 'easeInOutCubic',
+          instant: options.instant === true || reducedMotion() || document.documentElement.getAttribute('data-motion') === 'still',
           padding: padding,
           overscan: !docked
         });
@@ -1083,6 +1182,9 @@
       function onViewChange() {
         applyView();
         placeSheet();
+        if (!api) return;
+        renderOverlays(snapshotState());
+        frameStep(api.step && api.step(), { instant: true, force: true });
       }
 
       function placeSheet() {
@@ -1102,20 +1204,106 @@
         }
       }
 
+      function directorStateRecord(id) {
+        var payload = directorPayload();
+        var n;
+        if (!payload || !Array.isArray(payload.states) || !id) return null;
+        for (n = 0; n < payload.states.length; n += 1) {
+          if (payload.states[n] && payload.states[n].id === id) return payload.states[n];
+        }
+        return null;
+      }
+
+      function boxMoved(a, b) {
+        if (!a || !b) return false;
+        return a.x !== b.x || a.y !== b.y || a.width !== b.width || a.height !== b.height;
+      }
+
+      function countDiff(fromId, toId) {
+        var from = directorStateRecord(fromId);
+        var to = directorStateRecord(toId);
+        var added = 0;
+        var removed = 0;
+        var moved = 0;
+        function walk(fromMap, toMap) {
+          var id;
+          fromMap = fromMap || {};
+          toMap = toMap || {};
+          for (id in toMap) {
+            if (!Object.prototype.hasOwnProperty.call(toMap, id)) continue;
+            if (!fromMap[id]) added += 1;
+            else if (boxMoved(fromMap[id], toMap[id])) moved += 1;
+          }
+          for (id in fromMap) {
+            if (!Object.prototype.hasOwnProperty.call(fromMap, id)) continue;
+            if (!toMap[id]) removed += 1;
+          }
+        }
+        if (!from || !to) return { added: 0, moved: 0, removed: 0 };
+        walk(from.nodes, to.nodes);
+        walk(from.frames, to.frames);
+        walk(from.edges, to.edges);
+        return { added: added, moved: moved, removed: removed };
+      }
+
+      function activePanel(step, stateId) {
+        if (step && step.statePanels && stateId && step.statePanels[stateId]) return step.statePanels[stateId];
+        return step && step.panel ? step.panel : null;
+      }
+
+      function directorChrome(step, stateId) {
+        var payload = directorPayload();
+        var options = [];
+        var mode = payload && payload.mode === 'switch' ? 'switch' : 'diff';
+        var ids = step && Array.isArray(step.switchOptions) ? step.switchOptions : [];
+        var current = directorStateRecord(stateId);
+        var baseline = payload && payload.defaultState;
+        var summaryLine = '';
+        if (!ids.length) return null;
+        ids.forEach(function (id) {
+          var record = directorStateRecord(id);
+          options.push({
+            id: id,
+            label: record && record.label ? record.label : id,
+            pressed: id === stateId
+          });
+        });
+        if (current && current.summary) summaryLine = current.summary;
+        else if (current && current.tradeoffs) summaryLine = current.tradeoffs;
+        return {
+          mode: mode,
+          options: options,
+          replayIcon: true,
+          diff: mode === 'diff' && stateId && stateId !== baseline ? countDiff(baseline, stateId) : null,
+          summaryLine: mode === 'switch' ? summaryLine : '',
+          chips: mode === 'switch' && overlays() ? overlays().metricChips(current && current.metrics) : []
+        };
+      }
+
       function renderOverlays(state) {
         var step = (state && state.steps && state.steps[state.stepIndex]) || (api && api.step && api.step()) || {};
+        var stateId = api && typeof api.directorState === 'function' ? api.directorState() : (step.state || null);
+        var panel = activePanel(step, stateId);
+        var chrome = directorChrome(step, stateId);
+        var replay = Boolean(step.state && !(step.switchOptions && step.switchOptions.length) && window.ArchifyDirector);
         if (overlays()) {
           overlays().renderExplanationCard(cardEl, {
             title: step.title,
             body: step.body,
             stepIndex: state.stepIndex || 0,
-            stepCount: (state.steps || []).length || 1
+            stepCount: (state.steps || []).length || 1,
+            replay: replay,
+            directorChrome: chrome
           });
-          overlays().renderPanel(panelEl, step.panel || null);
+          overlays().renderPanel(panelEl, panel);
           overlays().renderFloatingCallout(calloutEl, step.floatingCallout || null);
         }
+        if (panelEl) {
+          if (stateId) panelEl.setAttribute('data-story-panel-state', stateId);
+          else panelEl.removeAttribute('data-story-panel-state');
+        }
         if (cardEl) cardEl.hidden = sheetMode() && Boolean(state && state.nodeId);
-        if (panelEl) panelEl.hidden = !step.panel || (sheetMode() && Boolean(state && state.nodeId));
+        if (panelEl) panelEl.hidden = !panel || (sheetMode() && Boolean(state && state.nodeId));
         if (calloutEl) calloutEl.hidden = !step.floatingCallout || (sheetMode() && Boolean(state && state.nodeId));
         applyView();
         applyAnchor(currentAnchor);
@@ -1165,6 +1353,7 @@
 
       function onCameraFrame(pose) {
         lastPose = pose || lastPose;
+        if (pose && pose.mode === 'manual') userHeldCamera = true;
         schedulePlaceCallout();
       }
 
@@ -1249,6 +1438,19 @@
         (root.body || document.body).appendChild(host);
         prevBtn.addEventListener('click', function () { api.prev(); });
         nextBtn.addEventListener('click', function () { api.next(); });
+        cardEl.addEventListener('click', function (event) {
+          var option = event.target && event.target.closest && event.target.closest('[data-story-director-option]');
+          if (option && api && typeof api.selectDirectorOption === 'function') {
+            event.preventDefault();
+            api.selectDirectorOption(option.getAttribute('data-story-director-option'));
+            return;
+          }
+          if (event.target && event.target.closest && event.target.closest('[data-story-director-replay]')
+              && api && typeof api.replayDirector === 'function') {
+            event.preventDefault();
+            api.replayDirector();
+          }
+        });
         window.addEventListener('resize', onResize);
         if (Archify.view && typeof Archify.view.onFrame === 'function') {
           unsubCamera = Archify.view.onFrame(onCameraFrame);
@@ -1289,7 +1491,8 @@
           if (!api) return;
           var state = snapshotState();
           renderOverlays(state);
-          frameStep(api.step && api.step(), { instant: true });
+          if (userHeldCamera) return;
+          frameStep(api.step && api.step(), { instant: true, force: true });
         });
       }
 
@@ -1337,7 +1540,8 @@
         var stepId = step && step.id;
         if (stepId !== lastStepId) {
           lastStepId = stepId;
-          frameStep(step, { instant: false });
+          userHeldCamera = false;
+          frameStep(step, { instant: false, force: true });
           startPulses(step);
         } else {
           placeCallout(step);
@@ -1363,6 +1567,8 @@
         var sample = Archify.view && typeof Archify.view.sample === 'function'
           ? Archify.view.sample()
           : lastPose;
+        var sid = api && typeof api.directorState === 'function' ? api.directorState() : (step && step.state);
+        var resolvedPanel = activePanel(step, sid);
         return {
           camera: {
             x: sample && sample.x,
@@ -1376,7 +1582,7 @@
           cameraSettled: cameraSettled && (!Archify.view || typeof Archify.view.settled !== 'function' || Archify.view.settled()),
           overlays: {
             card: cardEl && !cardEl.hidden ? { anchor: currentAnchor } : null,
-            panel: step && step.panel ? { type: step.panel.type } : null,
+            panel: resolvedPanel ? { type: resolvedPanel.type } : null,
             floatingCallout: step && step.floatingCallout
               ? { targetId: step.floatingCallout.targetId, targetType: step.floatingCallout.targetType, side: currentCalloutSide }
               : null
