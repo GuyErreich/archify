@@ -191,11 +191,12 @@ test('companion explain skill keeps the core prerequisite, v2 stage workflow, gr
   assert.doesNotMatch(explainDocumentation, /If the user names a layout/);
   assert.doesNotMatch(explainDocumentation, /--layout stepper\|popover\|rail/);
   assert.match(explainSkill, /1\.\s+\*\*Route & ground the subject\*\*/);
-  assert.match(explainSkill, /2\.\s+\*\*Build the base diagram\*\*/);
-  assert.match(explainSkill, /3\.\s+\*\*Structure 3–7 steps \(max 9\)\*\*/);
-  assert.match(explainSkill, /4\.\s+\*\*Set per-step camera focus & card anchor\*\*/);
-  assert.match(explainSkill, /5\.\s+\*\*Attach at most one secondary overlay\*\*/);
-  assert.match(explainSkill, /6\.\s+\*\*Compile & pass the v2 gate\*\*/);
+  assert.match(explainSkill, /2\.\s+\*\*Hard Gate — First-idea proposal\*\*/);
+  assert.match(explainSkill, /3\.\s+\*\*Build the base diagram\*\*/);
+  assert.match(explainSkill, /4\.\s+\*\*Structure 3–7 steps \(max 9\)\*\*/);
+  assert.match(explainSkill, /5\.\s+\*\*Set per-step camera focus & card anchor\*\*/);
+  assert.match(explainSkill, /6\.\s+\*\*Attach at most one secondary overlay\*\*/);
+  assert.match(explainSkill, /7\.\s+\*\*Compile & pass the v2 gate\*\*/);
   for (const field of ['floatingCallout', 'panel', 'camera', 'card.anchor', 'trace.pulse', 'body']) {
     assert.match(explainDocumentation, new RegExp(field.replace('.', '\\.')), `missing v2 field ${field}`);
   }
@@ -226,6 +227,38 @@ test('companion explain skill keeps the core prerequisite, v2 stage workflow, gr
   assert.match(explainDocumentation, /Edge labels carry the verb/);
   assert.match(explainDocumentation, /storyNotes\[stepId\]/);
   assert.match(explainSkill, /Never run `npx skills add`[\s\S]*unless the user explicitly asks/);
+});
+
+test('companion explain skill requires first-idea approval STOP and live viewer toolbar note', () => {
+  for (const [name, text] of [['SKILL.md', explainSkill], ['explain-workflow.md', explainWorkflow]]) {
+    assert.match(text, /\*\*STOP\*\*/, `${name} must include a STOP gate`);
+    assert.match(text, /Wait for explicit approval/, `${name} must wait for explicit approval`);
+    assert.match(text, /Hard Gate — First-idea proposal/, `${name} must name the first-idea Hard Gate`);
+    assert.doesNotMatch(text, /Hard Gate 1 — Style selection/, `${name} must not keep a blocking style-selection gate`);
+    assert.match(text, /never ask about `--layout`/i, `${name} must not ask for --layout`);
+    assert.match(text, /Do not write the full choreography JSON/, `${name} must block full choreography until approval`);
+    assert.match(text, /do not run `story interactive` until the user approves/i, `${name} must block story interactive until approval`);
+    assert.match(text, /visual identity/i, `${name} must mention live visual identity`);
+    assert.match(text, /`S`|\(S\)/, `${name} must mention toolbar shortcut S`);
+    assert.match(text, /`L`|\(L\)/, `${name} must mention toolbar shortcut L`);
+    assert.match(text, /`T`|\(T\)/, `${name} must mention toolbar shortcut T`);
+    assert.match(text, /Stage/, `${name} must name Stage layout`);
+    assert.match(text, /Split/, `${name} must name Split layout`);
+    assert.match(text, /Dock/, `${name} must name Dock layout`);
+    assert.match(text, /live-switchable/, `${name} must say the toolbar is live-switchable`);
+  }
+  assert.doesNotMatch(explainSkill, /Ask which \*\*preset\*\* and \*\*theme\*\* they want/);
+  assert.doesNotMatch(explainDocumentation, /Do not default to `classic` to skip this gate/);
+  assert.match(explainSkill, /Default visual preset is `classic`/);
+  assert.match(explainSkill, /Honor an explicit style, theme, or layout already named in the prompt/);
+  assert.match(explainSkill, /proposed diagram type, key nodes and transitions, 3–7 step arc/);
+  assert.match(explainWorkflow, /First-idea proposal template/);
+  assert.match(explainWorkflow, /Key nodes:/);
+  assert.match(explainWorkflow, /Key transitions:/);
+  assert.match(explainWorkflow, /Step arc \(3–7, max 9\):/);
+  assert.match(explainWorkflow, /Planned overlays:/);
+  assert.match(explainWorkflow, /Default visual preset is `classic`/);
+  assert.match(explainWorkflow, /Confirm the first-idea Hard Gate received explicit approval/);
 });
 
 test('companion PR skill keeps ask-first filtering, install boundaries and the rules switch', () => {

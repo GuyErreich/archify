@@ -1090,3 +1090,187 @@ test('v2 stage live page layout switcher keeps the SVG, camera, and chrome contr
   });
 });
 
+const CORNER_AWARE_VIEWPORTS = STAGE_CLIP_VIEWPORTS;
+
+// Dual-overlay steps: top-right explanation card + bottom-left typed panel.
+// Authored zoom stays readable; auto-fit `routeStory` uses the 2D L-region instead
+// of the old 1D corridor that crushed wide focus to ZOOM_MIN 0.60.
+const CORNER_AWARE_STEPS = [
+  { name: 'code-diff-panel', ...V2_STAGE_STEPS.codeDiff, panelType: 'code-diff' },
+  { name: 'route-story-auto-fit', ...V2_STAGE_STEPS.precedence, panelType: 'precedence' },
+  { name: 'compile-document-data-panel', ...V2_STAGE_STEPS.data, panelType: 'data' },
+];
+
+const CORNER_AWARE_SCRIPT = `(() => {
+  const box = (el) => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+  };
+  const visibleBox = (el) => {
+    if (!el || el.hidden) return null;
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return null;
+    const r = box(el);
+    return r && r.width > 1 && r.height > 1 ? r : null;
+  };
+  const overlapArea = (a, b) => {
+    if (!a || !b) return 0;
+    const x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+    const y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    return x * y;
+  };
+  const union = (boxes) => {
+    const valid = boxes.filter(Boolean);
+    if (!valid.length) return null;
+    const left = Math.min(...valid.map((item) => item.left));
+    const top = Math.min(...valid.map((item) => item.top));
+    const right = Math.max(...valid.map((item) => item.right));
+    const bottom = Math.max(...valid.map((item) => item.bottom));
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  };
+  const state = ArchifyStory.state();
+  const card = visibleBox(document.querySelector('[data-story-card]'));
+  const panel = visibleBox(document.querySelector('[data-story-panel]'));
+  const bar = visibleBox(document.querySelector('[data-story-stepper]'));
+  const header = visibleBox(document.querySelector('.toolbar'));
+  const diagram = document.querySelector('.diagram-container');
+  const svg = document.querySelector('.diagram-container > svg');
+  const nodes = (state.highlighted || []).map((id) => {
+    const el = document.querySelector('.diagram-container > svg [data-node-id="' + id + '"]');
+    const shape = el && (el.querySelector('[data-animate="node"], rect, ellipse, circle') || el);
+    return { id, box: visibleBox(shape) };
+  });
+  const focus = union(nodes.map((node) => node.box));
+  const chrome = [['card', card], ['panel', panel], ['bar', bar], ['header', header]];
+  const collisions = [];
+  for (const node of nodes) {
+    for (const [name, chromeBox] of chrome) {
+      const area = overlapArea(node.box, chromeBox);
+      if (area >= 1) collisions.push({ pair: 'node:' + node.id + '/' + name, area });
+    }
+  }
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const inViewport = Boolean(
+    focus
+    && focus.left >= -1
+    && focus.top >= -1
+    && focus.right <= vw + 1
+    && focus.bottom <= vh + 1,
+  );
+  const focusCx = focus ? focus.left + focus.width / 2 : null;
+  const focusCy = focus ? focus.top + focus.height / 2 : null;
+  const centerDx = focusCx == null ? null : focusCx - vw / 2;
+  const centerDy = focusCy == null ? null : focusCy - vh / 2;
+  const centerDist = focusCx == null ? null : Math.hypot(centerDx, centerDy);
+  const diagramRect = diagram.getBoundingClientRect();
+  return {
+    viewport: { width: vw, height: vh },
+    layout: document.documentElement.getAttribute('data-story-layout'),
+    step: state.step,
+    stepId: state.stepId,
+    highlighted: state.highlighted,
+    camera: state.camera,
+    cameraSettled: state.cameraSettled,
+    overlays: state.overlays,
+    collisions,
+    nodeCount: nodes.filter((node) => node.box).length,
+    focus,
+    inViewport,
+    centerDx,
+    centerDy,
+    centerDist,
+    card,
+    panel,
+    clipPath: svg.style.clipPath,
+    computedClipPath: getComputedStyle(svg).clipPath,
+    diagram: {
+      left: diagramRect.left,
+      width: diagramRect.width,
+      right: diagramRect.right,
+      top: diagramRect.top,
+      height: diagramRect.height,
+    },
+  };
+})()`;
+
+test('v2 stage 2D corner-aware framing keeps dual-overlay focus readable, centered, and clear of chrome', {
+  skip: skipStoryChrome(chrome),
+}, async (t) => {
+  const dir = createScratchDirectory(path.join(os.tmpdir(), 'archify-story-v2-corner-aware-browser-'));
+  const compiled = compileV2StageWalkthrough(dir, {
+    revision: gitHeadRevision(repoRoot),
+    repoRoot,
+  });
+  const session = await createStoryBrowserSession(chrome);
+  t.after(() => session.browser.close());
+  const { run, load, wait } = session;
+
+  async function settle(description) {
+    await wait('ArchifyStory.state().cameraSettled === true', description);
+  }
+
+  async function goTo(index, description) {
+    const current = await run('ArchifyStory.state().step');
+    if (current !== index) {
+      const moved = await run(`ArchifyStory.goTo(${index})`);
+      assert.equal(moved, true, description);
+      await wait(`ArchifyStory.state().step === ${index}`, description);
+    }
+    await settle(`${description} camera`);
+  }
+
+  for (const viewport of CORNER_AWARE_VIEWPORTS) {
+    await t.test(`dual overlays frame the active focus at ${viewport.width}×${viewport.height}`, async () => {
+      await load(compiled.file, { width: viewport.width, height: viewport.height });
+      await settle(`boot ${viewport.name} corner-aware`);
+
+      for (const meta of CORNER_AWARE_STEPS) {
+        await goTo(meta.index, `${viewport.name} ${meta.name}`);
+        const shot = await run(CORNER_AWARE_SCRIPT);
+        const label = `${viewport.name} ${meta.name}`;
+
+        assert.equal(shot.layout, 'stage', label);
+        assert.equal(shot.step, meta.index, label);
+        assert.equal(shot.cameraSettled, true, `${label} cameraSettled`);
+        assert.equal(shot.overlays.card != null, true, `${label} story card is open`);
+        assert.equal(shot.overlays.panel?.type, meta.panelType, `${label} panel`);
+        assert.ok(shot.card, `${label} rendered card`);
+        assert.ok(shot.panel, `${label} rendered panel`);
+        assert.ok(shot.card.left > shot.viewport.width / 2, `${label} card stays top-right ${JSON.stringify(shot.card)}`);
+        assert.ok(shot.panel.left < shot.viewport.width / 2, `${label} panel stays bottom-left ${JSON.stringify(shot.panel)}`);
+        assert.ok(shot.nodeCount >= 1, `${label} focused node count ${shot.nodeCount}`);
+
+        const scale = shot.camera && shot.camera.scale;
+        assert.ok(
+          Number.isFinite(scale) && scale >= 0.9,
+          `${label} readable focus scale ${scale} must stay well above the crushed 0.60 1D-corridor floor`,
+        );
+        assert.equal(shot.inViewport, true, `${label} focus stays in the viewport ${JSON.stringify(shot.focus)}`);
+        assert.equal(
+          shot.collisions.length,
+          0,
+          `${label} 0px overlap with card/panel/toolbar/step bar ${JSON.stringify(shot.collisions)}`,
+        );
+        assert.ok(
+          Number.isFinite(shot.centerDist) && shot.centerDist < 40,
+          `${label} focus is centered in the unobstructed 2D region (viewport-center distance ${shot.centerDist}px, dx=${shot.centerDx}, dy=${shot.centerDy})`,
+        );
+
+        assert.equal(Math.round(shot.diagram.left), 0, `${label} full-bleed left ${shot.diagram.left}`);
+        assert.equal(
+          Math.round(shot.diagram.width),
+          shot.viewport.width,
+          `${label} full-bleed width ${shot.diagram.width} vs viewport ${shot.viewport.width}`,
+        );
+        assert.equal(shot.clipPath, '', `${label} svg.style.clipPath ${JSON.stringify(shot.clipPath)}`);
+        assert.equal(shot.computedClipPath, 'none', `${label} computed clip-path ${JSON.stringify(shot.computedClipPath)}`);
+      }
+
+      assert.deepEqual(await run('storyTestErrors'), []);
+    });
+  }
+});
+
+
