@@ -289,6 +289,12 @@
         }
       }
 
+      function syncLiveMotion(stateId) {
+        var motion = Archify.motionGovernor;
+        if (!motion || typeof motion.syncDirectorState !== 'function') return;
+        motion.syncDirectorState(stateId || currentId);
+      }
+
       function edgeFamily(el) {
         var host = el && el.parentNode;
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
@@ -315,6 +321,9 @@
         var node;
         var host = el && el.parentNode;
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
+        var revealed = false;
+        var wasHidden;
+        var hostWasHidden = !!(host && host.style && host.style.visibility === 'hidden');
         for (n = 0; n < family.length; n += 1) {
           node = family[n];
           if (d) node.setAttribute('d', d);
@@ -332,6 +341,7 @@
             host.style.visibility = 'hidden';
             host.style.pointerEvents = 'none';
           } else {
+            if (hostWasHidden) revealed = true;
             host.style.visibility = '';
             host.style.pointerEvents = '';
           }
@@ -339,9 +349,12 @@
           // Grouped hosts hide the family through host visibility. Pausing
           // grouped overlays with display:none resets comet opacity to 0.
           for (n = 0; n < overlays.length; n += 1) {
+            wasHidden = overlays[n].classList.contains('director-flow-hidden');
             paintOverlay(overlays[n], hidden);
+            if (!hidden && wasHidden) revealed = true;
           }
         }
+        if (revealed) syncLiveMotion(currentId);
       }
 
       function boxCentroid(box) {
@@ -926,6 +939,7 @@
         html.setAttribute('data-director-state', toId);
         syncSwitcher();
         syncBadges();
+        syncLiveMotion(toId);
       }
 
       function emitDirectorEvent(name, fromId, toId, instant, preset) {
@@ -957,6 +971,7 @@
           settled = true;
           transitioning = false;
           syncSwitcher();
+          syncLiveMotion(stateId);
           return true;
         }
         if (raf) {
@@ -985,6 +1000,7 @@
           return true;
         }
         emitDirectorEvent('archify:state-change', fromId, stateId, false, preset);
+        syncLiveMotion(stateId);
         var started = 0;
         function tick(now) {
           if (localId !== transitionId) return;
@@ -1210,6 +1226,7 @@
       else html.removeAttribute('data-director-badges');
       paintFrame(defaultState, currentId, DURATION, true);
       applyVisibility(currentId);
+      syncLiveMotion(currentId);
       html.setAttribute('data-director-ready', 'true');
       mountSwitcher();
       syncBadges();

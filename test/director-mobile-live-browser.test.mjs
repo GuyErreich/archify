@@ -194,6 +194,85 @@ test('Director mobile Live chrome suppresses inactive pulses and keeps legend/to
     const frames = await run(`(() => { window.__restoreDirectorRaf(); return window.__directorFrames.slice(); })()`);
     return { frames, snap };
   }
+  const livePulseReady = `[...document.querySelectorAll('.ambient-edge-flow')].some((el) => {
+    if (el.classList.contains('director-flow-hidden') || getComputedStyle(el).display === 'none') return false;
+    const anims = el.getAnimations();
+    return anims.length > 0 && anims.some((a) => a.startTime != null);
+  })`;
+  const pulseEpochReport = `(() => {
+    const current = ArchifyDirector.state().current;
+    const extraData = (el) => [...el.attributes].map((a) => a.name).filter((name) => name.startsWith('data-') && name !== 'data-ambient-flow-overlay' && name !== 'data-tree-ancestors');
+    const rows = [...document.querySelectorAll('.ambient-edge-flow')].map((el) => {
+      const source = el.__archifySourceEdge || el.previousElementSibling;
+      const from = source?.getAttribute?.('data-edge-from') || '', to = source?.getAttribute?.('data-edge-to') || '';
+      const states = (source?.getAttribute?.('data-director-states') || '').split(/\\s+/).filter(Boolean);
+      const s = getComputedStyle(el), host = el.parentElement && getComputedStyle(el.parentElement);
+      const hidden = el.classList.contains('director-flow-hidden') || s.display === 'none' || !!(host && (host.display === 'none' || host.visibility === 'hidden'));
+      const inactive = states.length > 0 && !states.includes(current);
+      const anims = el.getAnimations();
+      return {
+        hop: from + '->' + to, extraData: extraData(el), hidden, inactive, play: s.animationPlayState,
+        running: anims.filter((a) => a.playState === 'running').length,
+        starts: anims.map((a) => Number(a.startTime)).filter((t) => Number.isFinite(t)),
+      };
+    });
+    const active = rows.filter((row) => !row.hidden && !row.inactive);
+    const starts = active.flatMap((row) => row.starts);
+    return {
+      current, timeline: document.timeline.currentTime, rows, active: active.length,
+      min: starts.length ? Math.min(...starts) : null, max: starts.length ? Math.max(...starts) : null,
+      spread: starts.length ? Math.max(...starts) - Math.min(...starts) : Infinity,
+    };
+  })()`;
+  const relayHopReport = `(() => {
+    const seconds = (el, name) => parseFloat(getComputedStyle(el).getPropertyValue(name));
+    const hop = (from, to) => {
+      const edge = [...document.querySelectorAll('[data-director-el="edge"]')].find((el) =>
+        el.getAttribute('data-edge-from') === from && el.getAttribute('data-edge-to') === to
+        && el.getAttribute('data-director-hidden') !== 'true');
+      if (!edge) return null;
+      let head = null, ripple = null;
+      for (let s = edge.nextElementSibling; s && s.hasAttribute('data-ambient-flow-overlay'); s = s.nextElementSibling) {
+        if (s.classList.contains('ambient-flow-head') && !s.classList.contains('packet')) head = s;
+        if (s.classList.contains('ambient-flow-ripple')) ripple = s;
+      }
+      const delay = seconds(head, '--flow-delay'), land = seconds(ripple, '--flow-delay');
+      return { from, to, delay, land, travel: land - delay };
+    };
+    return { 'users->cdn': hop('users', 'cdn'), 'cdn->api': hop('cdn', 'api'), 'api->db': hop('api', 'db'), 'users->api': hop('users', 'api') };
+  })()`;
+  async function settleTo(id) {
+    const result = await run(`(async () => {
+      const settled = new Promise((resolve) => {
+        const on = (event) => {
+          if (event.detail && event.detail.to === ${JSON.stringify(id)}) {
+            document.removeEventListener('archify:state-settled', on);
+            resolve(event.detail);
+          }
+        };
+        document.addEventListener('archify:state-settled', on);
+      });
+      return { moved: ArchifyDirector.goTo(${JSON.stringify(id)}), detail: await settled, state: ArchifyDirector.state() };
+    })()`);
+    assert.equal(result.moved && result.detail.to === id && result.state.current === id && result.state.settled, true, `settle ${id}`);
+    return result;
+  }
+  function assertEpoch(report, baseline, hops, name) {
+    assert.ok(report.active >= 1, `${name} active ${report.active}`);
+    assert.ok(report.spread <= 1, `${name} spread ${report.spread} ${report.min}..${report.max} tl=${report.timeline}`);
+    assert.ok(Math.abs(report.min - baseline) <= 1, `${name} epoch ${report.min} vs ${baseline} tl=${report.timeline}`);
+    const visible = new Set(report.rows.filter((row) => !row.hidden && !row.inactive).map((row) => row.hop));
+    for (const hop of hops) assert.ok(visible.has(hop), `${name} missing ${hop} ${[...visible]}`);
+    for (const row of report.rows) {
+      assert.deepEqual(row.extraData, [], `${name} attrs ${JSON.stringify(row)}`);
+      if (row.hidden || row.inactive) {
+        assert.equal(row.hidden, true, `${name} hidden ${JSON.stringify(row)}`);
+        assert.ok(row.play === 'paused' || row.hidden, `${name} paused ${JSON.stringify(row)}`);
+      } else {
+        assert.ok(row.running > 0 && row.starts.length > 0, `${name} run ${JSON.stringify(row)}`);
+      }
+    }
+  }
   async function snapGoTo(id) {
     return run(`(() => {
       const originalRaf = requestAnimationFrame; let scheduled = 0; let snap = null;
@@ -390,6 +469,47 @@ test('Director mobile Live chrome suppresses inactive pulses and keeps legend/to
     assert.equal(reduced.rafScheduled, 0, `reduced rAF ${reduced.rafScheduled}`);
     assertImmediate(reduced.snap, 'cache-queue', true, 'reduced cache-queue');
     assert.deepEqual(reduced.errors, []);
+  });
+
+  await t.test('#3 Live pulse epoch lock and active-state topological relay', async () => {
+    await load();
+    await settleTo('monolith');
+    await waitFor(livePulseReady, 'monolith pulses');
+    const primed = await run(`(async () => {
+      const startsOf = () => [...document.querySelectorAll('.ambient-edge-flow')].flatMap((el) => {
+        if (el.classList.contains('director-flow-hidden') || getComputedStyle(el).display === 'none') return [];
+        return el.getAnimations().map((a) => Number(a.startTime)).filter((t) => Number.isFinite(t));
+      });
+      const initial = { min: Math.min(...startsOf()), timeline: document.timeline.currentTime };
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return { initial, timeline: document.timeline.currentTime, min: Math.min(...startsOf()) };
+    })()`);
+    assert.ok(Number.isFinite(primed.initial.min), `monolith startTime ${JSON.stringify(primed)}`);
+    assert.ok(primed.timeline > primed.initial.min, `timeline after epoch ${JSON.stringify(primed)}`);
+    const baseline = primed.initial.min;
+    await settleTo('cache-queue');
+    await waitFor(livePulseReady, 'cache-queue pulses');
+    assertEpoch(await run(pulseEpochReport), baseline, ['users->api', 'api->db', 'api->cache', 'api->queue', 'queue->worker'], 'cache-queue');
+    await settleTo('edge');
+    await waitFor(livePulseReady, 'edge pulses');
+    assertEpoch(await run(pulseEpochReport), baseline, ['users->cdn', 'cdn->api', 'api->db'], 'edge');
+    const hops = await run(relayHopReport);
+    const usersCdn = hops['users->cdn'], cdnApi = hops['cdn->api'], apiDb = hops['api->db'];
+    assert.equal(hops['users->api'], null, `shortcut hidden ${JSON.stringify(hops)}`);
+    assert.ok(usersCdn && cdnApi && apiDb, JSON.stringify(hops));
+    assert.ok(cdnApi.delay + 1e-9 >= usersCdn.delay + usersCdn.travel, `cdn->api before users->cdn lands ${JSON.stringify(hops)}`);
+    assert.ok(apiDb.delay + 1e-9 >= cdnApi.delay + cdnApi.travel, `api->db before cdn->api lands ${JSON.stringify(hops)}`);
+    for (const row of [
+      { name: 'Still', setup: async () => { await run(`Archify.motionGovernor.pause()`); }, id: 'monolith' },
+      { name: 'prefers-reduced-motion', setup: async () => { await emulate(true); }, id: 'cache-queue' },
+    ]) {
+      await row.setup();
+      const snap = await snapGoTo(row.id);
+      assert.equal(snap.moved && snap.state.settled && snap.state.current === row.id, true, row.name);
+      assert.equal(snap.rafScheduled, 0, `${row.name} rAF ${snap.rafScheduled}`);
+      assert.equal(await run(`[...document.querySelectorAll('.ambient-edge-flow')].filter((el) => el.getAnimations().some((a) => a.playState === 'running')).length`), 0, `${row.name} pulses`);
+    }
+    assert.deepEqual(await run('directorTestErrors'), []);
   });
 
   await t.test('#4–#6 mobile toolbar, legend placement, [D] hint, and mobile legend counts', async () => {
