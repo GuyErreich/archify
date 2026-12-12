@@ -2,7 +2,7 @@ import { rectsOverlap } from './geometry.mjs';
 import { decodeNumericReferences, isSelfClosingTag, parseHtmlSvgAttrs, parseSvgLength, parseSvgNumberList, svgTagsWithViewports, SVG_TAG_TOKEN } from './svg-tags.mjs';
 
 const ARROWHEAD_POINTS = [[0, 7], [10, 3.5], [0, 0]];
-const STANDARD_ARROWHEAD = { refX: 9, refY: 3.5, scaleX: 1, scaleY: 1, markerUnits: 'strokeWidth', angle: null };
+const STANDARD_ARROWHEAD = { refX: 10, refY: 3.5, scaleX: 1, scaleY: 1, markerUnits: 'strokeWidth', angle: null };
 const ARROWHEAD_ID = /^arrowhead(?:-[\w-]+)?$/;
 const SVG_ANGLE = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(deg|rad|grad|turn)?$/i;
 const SVG_ALIGNMENT = /^x(Min|Mid|Max)Y(Min|Mid|Max)$/;
@@ -479,7 +479,7 @@ export function arrowheadMarkerDefinitions(svg) {
 export function fixedArrowheadScales(svg) {
   const scales = new Map();
   for (const [id, marker] of arrowheadMarkerDefinitions(svg)) {
-    if (marker?.markerUnits === 'userSpaceOnUse' && marker.refX === 9 && marker.refY === 3.5
+    if (marker?.markerUnits === 'userSpaceOnUse' && marker.refX === 10 && marker.refY === 3.5
       && marker.angle === null && !marker.points && Math.abs(marker.scaleY - marker.scaleX) * 7 < 0.0001) {
       scales.set(id, marker.scaleX);
     }

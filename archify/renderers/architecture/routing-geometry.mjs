@@ -19,7 +19,7 @@ export function labelFollowsRoute(rect, points, others) {
   return distance <= 20 && others.every(other => routeLabelDistance(other.points, rect, distance) > distance);
 }
 
-export const CONNECTION_LABEL_MASK_PAD_X = 8;
+export const CONNECTION_LABEL_MASK_PAD_X = 6;
 export const CONNECTION_LABEL_MASK_RX = 4;
 export const FANOUT_MIN_SPACING = 28;
 

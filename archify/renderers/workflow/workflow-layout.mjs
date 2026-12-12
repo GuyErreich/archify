@@ -31,8 +31,8 @@ const GROUP_NODE_INSET = 4;
 export const EDGE_LABEL_ASCENT = 10;
 export const EDGE_LABEL_HEIGHT = 14;
 
-// Shared arrow markers end at refX=9 in stroke-width units.
-const ARROWHEAD_BACK_LENGTH = 9;
+// Shared arrow markers end at refX=10 in stroke-width units.
+const ARROWHEAD_BACK_LENGTH = 10;
 
 export const HARD_ROUTE_RHYTHM = Object.freeze({ direct: 28, endpoint: 8, interior: 16 });
 

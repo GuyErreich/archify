@@ -230,7 +230,7 @@ const FIXED_FALLBACK_TONES = Object.freeze({
 
 function fixedMarker(id, tone) {
   return `
-          <marker id="${id}" markerUnits="userSpaceOnUse" viewBox="0 0 10 7" markerWidth="${FIXED_MARKER_WIDTH}" markerHeight="${FIXED_MARKER_HEIGHT}" refX="9" refY="3.5" orient="auto">
+          <marker id="${id}" markerUnits="userSpaceOnUse" viewBox="0 0 10 7" markerWidth="${FIXED_MARKER_WIDTH}" markerHeight="${FIXED_MARKER_HEIGHT}" refX="10" refY="3.5" orient="auto">
             <polygon points="0 0, 10 3.5, 0 7" class="m-${tone}" />
           </marker>`;
 }
