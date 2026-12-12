@@ -42,11 +42,11 @@
       var transitionId = 0;
       var raf = 0;
       var badgesOn = mode === 'diff';
-      var DURATION = 550;
-      var EXIT_END = 220;
-      var FLIP_START = 60;
-      var FLIP_END = 500;
-      var ENTER_START = 180;
+      var DURATION = 850;
+      var EXIT_END = 0.45 * DURATION;
+      var FLIP_START = 0.08 * DURATION;
+      var FLIP_END = 0.90 * DURATION;
+      var ENTER_START = 0.28 * DURATION;
       var SAMPLE_COUNT = 24;
       var PRESETS = {
         standard: true,
@@ -80,7 +80,7 @@
 
       function ease(t) {
         var x = clamp01(t);
-        return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        return x * x * x * (x * (x * 6 - 15) + 10);
       }
 
       function phase(now, start, end) {
@@ -551,7 +551,7 @@
         if (current && poseClose(current, pose)) return;
         Archify.view.frameTo(pose, {
           duration: DURATION,
-          easing: 'easeInOutCubic',
+          easing: 'smootherstep',
           instant: false
         });
       }
@@ -682,21 +682,23 @@
         var flipEnd = FLIP_END;
         var enterStart = ENTER_START;
         if (preset === 'insert-between') {
-          flipStart = 0;
-          flipEnd = 420;
-          enterStart = 240;
-          exitEnd = 180;
+          exitEnd = 0.35 * DURATION;
+          flipStart = 0.06 * DURATION;
+          flipEnd = 0.88 * DURATION;
+          enterStart = 0.38 * DURATION;
         } else if (preset === 'swap-in-place') {
           flipStart = 0;
-          flipEnd = 120;
-          enterStart = 40;
-          exitEnd = 420;
+          flipEnd = 0.22 * DURATION;
+          enterStart = 0.10 * DURATION;
+          exitEnd = 0.78 * DURATION;
         } else if (preset === 'expand-fanout') {
-          enterStart = 40;
-          flipStart = 40;
+          enterStart = 0.08 * DURATION;
+          flipStart = 0.08 * DURATION;
+          flipEnd = 0.92 * DURATION;
         } else if (preset === 'collapse-merge') {
-          exitEnd = 500;
-          flipStart = 80;
+          exitEnd = 0.90 * DURATION;
+          flipStart = 0.12 * DURATION;
+          flipEnd = 0.92 * DURATION;
         }
         var exitT = instant ? 1 : ease(phase(t, 0, exitEnd));
         var flipT = instant ? 1 : ease(phase(t, flipStart, flipEnd));
@@ -759,6 +761,8 @@
               scale = lerp(live.scale || 1, 0.2, exitT);
             } else if (preset === 'swap-in-place') {
               scale = lerp(live.scale || 1, 0.86, exitT);
+            } else if (preset === 'standard') {
+              scale = lerp(live.scale || 1, 0.94, exitT);
             }
             element.setAttribute('data-director-phase', 'exit');
             element.setAttribute('data-director-mark', mode === 'diff' ? 'removed' : 'exit');

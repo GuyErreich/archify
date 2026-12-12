@@ -579,7 +579,7 @@ test('ArchifyDirector Phase 1 viewer runtime and switcher in real Chrome', {
         const host = el.parentNode;
         const svg = el.ownerSVGElement;
         const grouped = host && host !== svg;
-        const kids = grouped ? [...host.querySelectorAll('path, line, polyline')] : [el];
+        const kids = grouped ? [...host.querySelectorAll('path:not([data-ambient-flow-overlay]), line, polyline')] : [el];
         const members = (kids.length ? kids : [el]).map(paint);
         const hostView = grouped ? paint(host) : null;
         return {
@@ -1068,5 +1068,121 @@ test('ArchifyDirector Phase 1 viewer runtime and switcher in real Chrome', {
       }
     }
     assert.deepEqual(await run('directorTestErrors'), []);
+  });
+
+  await t.test('live standard interpolates 1→0.94 scale, retargets mid-flight, and frameTo smootherstep locksteps', async () => {
+    await load(diffFile, { reducedMotion: false, motion: 'live' });
+    const waitRafs = (count) => run(`new Promise((resolve) => {
+      const step = (left) => { if (left <= 0) return resolve(true); requestAnimationFrame(() => step(left - 1)); };
+      requestAnimationFrame(() => step(${count} - 1));
+    })`);
+    const flight = await run(`(() => {
+      const orig = requestAnimationFrame.bind(window);
+      const frames = [];
+      const finite = (n) => typeof n === 'number' && Number.isFinite(n);
+      const paint = (el) => {
+        const style = getComputedStyle(el);
+        const opacity = style.opacity === '' ? 1 : Number(style.opacity);
+        let scale = 1;
+        if (style.transform && style.transform !== 'none') {
+          const matrix = new DOMMatrixReadOnly(style.transform);
+          scale = Math.hypot(matrix.a, matrix.b);
+        }
+        return {
+          id: el.getAttribute('data-node-id'),
+          phase: el.getAttribute('data-director-phase'),
+          hidden: el.getAttribute('data-director-hidden') === 'true',
+          opacity,
+          scale,
+          finite: finite(opacity) && finite(scale),
+        };
+      };
+      const snap = () => ({
+        transitioning: ArchifyDirector.state().transitioning,
+        settled: ArchifyDirector.state().settled,
+        nodes: [...document.querySelectorAll('[data-director-el="node"][data-node-id]')].map(paint),
+        camera: Archify.view && Archify.view.sample && Archify.view.sample(),
+      });
+      requestAnimationFrame = (cb) => orig((now) => {
+        const result = cb(now);
+        if (ArchifyDirector.state().transitioning) frames.push(snap());
+        return result;
+      });
+      const moved = ArchifyDirector.goTo('after', { transition: 'standard' });
+      return directorWait(
+        () => ArchifyDirector.state().current === 'after' && ArchifyDirector.state().settled === true && ArchifyDirector.state().transitioning === false,
+        'standard After',
+      ).then(() => ({ moved, frames, state: ArchifyDirector.state(), rest: snap(), errors: directorTestErrors.slice() }))
+        .finally(() => { requestAnimationFrame = orig; });
+    })()`);
+    assert.equal(flight.moved, true);
+    const inflight = flight.frames.filter((frame) => frame.transitioning === true);
+    assert.ok(inflight.length >= 3, `interpolated frames ${inflight.length}`);
+    assert.equal(inflight.every((frame) => frame.nodes.every((node) => node.finite)), true);
+    assert.ok(inflight.some((frame) => frame.nodes.some((node) => node.id === 'cdn' && node.phase === 'enter')));
+    assert.ok(inflight.some((frame) => frame.nodes.some((node) => node.id === 'users' && node.phase !== 'exit' && node.phase !== 'enter')));
+    const exiting = inflight.map((frame) => frame.nodes.find((node) => node.id === 'cache')).filter(Boolean);
+    assert.ok(
+      exiting.some((node) => node.opacity > 0 && node.opacity < 1 && node.scale > 0.935 && node.scale < 0.999),
+      JSON.stringify(exiting.map((node) => ({ opacity: node.opacity, scale: node.scale }))),
+    );
+    for (let i = 1; i < exiting.length; i += 1) {
+      assert.ok(exiting[i].opacity <= exiting[i - 1].opacity + 1e-6, `opacity reverse ${i}`);
+      assert.ok(exiting[i].scale <= exiting[i - 1].scale + 1e-6, `scale reverse ${i}`);
+    }
+    assert.equal(flight.state.current === 'after' && flight.state.settled && !flight.state.transitioning, true);
+    assert.deepEqual(flight.errors, []);
+
+    await goTo('before');
+    await run(`ArchifyDirector.goTo('after')`);
+    await waitRafs(2);
+    assert.equal((await run('ArchifyDirector.state()')).transitioning, true);
+    await run(`ArchifyDirector.goTo('before')`);
+    await waitRafs(2);
+    await run(`ArchifyDirector.goTo('after')`);
+    await waitForFunction(
+      `ArchifyDirector.state().current === 'after' && ArchifyDirector.state().settled === true && ArchifyDirector.state().transitioning === false`,
+      'retarget After',
+    );
+    const retarget = await run(`(() => {
+      const nodes = [...document.querySelectorAll('[data-director-el="node"][data-node-id]')].map((el) => {
+        const style = getComputedStyle(el);
+        const opacity = style.opacity === '' ? 1 : Number(style.opacity);
+        let scale = 1;
+        if (style.transform && style.transform !== 'none') {
+          const matrix = new DOMMatrixReadOnly(style.transform);
+          scale = Math.hypot(matrix.a, matrix.b);
+        }
+        return { id: el.getAttribute('data-node-id'), hidden: el.getAttribute('data-director-hidden') === 'true', opacity, scale };
+      });
+      return { nodes, errors: directorTestErrors.slice(), state: ArchifyDirector.state() };
+    })()`);
+    assert.equal(retarget.state.current === 'after' && retarget.state.settled && !retarget.state.transitioning, true);
+    assert.deepEqual(retarget.errors, []);
+    for (const node of retarget.nodes) {
+      if (node.hidden) continue;
+      assert.ok(node.opacity >= 0.995 && node.scale > 0.999 && node.scale < 1.001, JSON.stringify(node));
+    }
+
+    const camera = await run(`(() => {
+      const samples = [];
+      const start = Archify.view.sample();
+      const target = { x: start.x + 72, y: start.y + 48, scale: Math.max(0.55, start.scale * 0.82) };
+      const off = Archify.view.onFrame((cam) => samples.push({ x: cam.x, y: cam.y, scale: cam.scale }));
+      const tx = Archify.view.frameTo(target, { duration: 850, easing: 'smootherstep', instant: false });
+      return Promise.resolve(tx && tx.finished).then(() => {
+        off();
+        return { accepted: Boolean(tx), samples, start, end: Archify.view.sample(), errors: directorTestErrors.slice() };
+      }, (error) => { off(); throw error; });
+    })()`);
+    assert.equal(camera.accepted, true);
+    assert.ok(camera.samples.length >= 3, `camera samples ${camera.samples.length}`);
+    for (const sample of [camera.start, camera.end, ...camera.samples]) {
+      for (const key of ['x', 'y', 'scale']) {
+        assert.equal(Number.isFinite(sample[key]), true, `${key}=${sample[key]}`);
+      }
+    }
+    assert.ok(camera.samples.some((sample) => sample.x !== camera.start.x || sample.y !== camera.start.y || sample.scale !== camera.start.scale));
+    assert.deepEqual(camera.errors, []);
   });
 });

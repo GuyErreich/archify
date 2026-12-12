@@ -844,14 +844,14 @@
         var directorLock = Boolean(stateId && window.ArchifyDirector);
         var duration = step && step.camera && step.camera.durationMs != null
           ? Number(step.camera.durationMs)
-          : (directorLock ? 550 : 520);
-        if (!finiteNumber(duration) || duration < 0) duration = directorLock ? 550 : 520;
+          : (directorLock ? 850 : 520);
+        if (!finiteNumber(duration) || duration < 0) duration = directorLock ? 850 : 520;
         var generation = ++frameGeneration;
         cameraSettled = false;
         userHeldCamera = false;
         var transaction = Archify.view.frameTo(pose, {
           duration: duration,
-          easing: directorLock ? 'easeOutCubic' : 'easeInOutCubic',
+          easing: directorLock ? 'smootherstep' : 'easeInOutCubic',
           instant: options.instant === true || reducedMotion() || document.documentElement.getAttribute('data-motion') === 'still',
           padding: padding,
           overscan: !docked

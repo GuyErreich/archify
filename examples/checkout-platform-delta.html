@@ -23505,14 +23505,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var directorLock = Boolean(stateId &amp;&amp; window.ArchifyDirector);
         var duration = step &amp;&amp; step.camera &amp;&amp; step.camera.durationMs != null
           ? Number(step.camera.durationMs)
-          : (directorLock ? 550 : 520);
-        if (!finiteNumber(duration) || duration &lt; 0) duration = directorLock ? 550 : 520;
+          : (directorLock ? 850 : 520);
+        if (!finiteNumber(duration) || duration &lt; 0) duration = directorLock ? 850 : 520;
         var generation = ++frameGeneration;
         cameraSettled = false;
         userHeldCamera = false;
         var transaction = Archify.view.frameTo(pose, {
           duration: duration,
-          easing: directorLock ? &#39;easeOutCubic&#39; : &#39;easeInOutCubic&#39;,
+          easing: directorLock ? &#39;smootherstep&#39; : &#39;easeInOutCubic&#39;,
           instant: options.instant === true || reducedMotion() || document.documentElement.getAttribute(&#39;data-motion&#39;) === &#39;still&#39;,
           padding: padding,
           overscan: !docked
@@ -25742,11 +25742,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var transitionId = 0;
       var raf = 0;
       var badgesOn = mode === &#39;diff&#39;;
-      var DURATION = 550;
-      var EXIT_END = 220;
-      var FLIP_START = 60;
-      var FLIP_END = 500;
-      var ENTER_START = 180;
+      var DURATION = 850;
+      var EXIT_END = 0.45 * DURATION;
+      var FLIP_START = 0.08 * DURATION;
+      var FLIP_END = 0.90 * DURATION;
+      var ENTER_START = 0.28 * DURATION;
       var SAMPLE_COUNT = 24;
       var PRESETS = {
         standard: true,
@@ -25780,7 +25780,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function ease(t) {
         var x = clamp01(t);
-        return x &lt; 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        return x * x * x * (x * (x * 6 - 15) + 10);
       }
 
       function phase(now, start, end) {
@@ -26251,7 +26251,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (current &amp;&amp; poseClose(current, pose)) return;
         Archify.view.frameTo(pose, {
           duration: DURATION,
-          easing: &#39;easeInOutCubic&#39;,
+          easing: &#39;smootherstep&#39;,
           instant: false
         });
       }
@@ -26382,21 +26382,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var flipEnd = FLIP_END;
         var enterStart = ENTER_START;
         if (preset === &#39;insert-between&#39;) {
-          flipStart = 0;
-          flipEnd = 420;
-          enterStart = 240;
-          exitEnd = 180;
+          exitEnd = 0.35 * DURATION;
+          flipStart = 0.06 * DURATION;
+          flipEnd = 0.88 * DURATION;
+          enterStart = 0.38 * DURATION;
         } else if (preset === &#39;swap-in-place&#39;) {
           flipStart = 0;
-          flipEnd = 120;
-          enterStart = 40;
-          exitEnd = 420;
+          flipEnd = 0.22 * DURATION;
+          enterStart = 0.10 * DURATION;
+          exitEnd = 0.78 * DURATION;
         } else if (preset === &#39;expand-fanout&#39;) {
-          enterStart = 40;
-          flipStart = 40;
+          enterStart = 0.08 * DURATION;
+          flipStart = 0.08 * DURATION;
+          flipEnd = 0.92 * DURATION;
         } else if (preset === &#39;collapse-merge&#39;) {
-          exitEnd = 500;
-          flipStart = 80;
+          exitEnd = 0.90 * DURATION;
+          flipStart = 0.12 * DURATION;
+          flipEnd = 0.92 * DURATION;
         }
         var exitT = instant ? 1 : ease(phase(t, 0, exitEnd));
         var flipT = instant ? 1 : ease(phase(t, flipStart, flipEnd));
@@ -26459,6 +26461,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               scale = lerp(live.scale || 1, 0.2, exitT);
             } else if (preset === &#39;swap-in-place&#39;) {
               scale = lerp(live.scale || 1, 0.86, exitT);
+            } else if (preset === &#39;standard&#39;) {
+              scale = lerp(live.scale || 1, 0.94, exitT);
             }
             element.setAttribute(&#39;data-director-phase&#39;, &#39;exit&#39;);
             element.setAttribute(&#39;data-director-mark&#39;, mode === &#39;diff&#39; ? &#39;removed&#39; : &#39;exit&#39;);
@@ -28381,6 +28385,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var x = t &lt; 0 ? 0 : (t &gt; 1 ? 1 : t);
         return 1 - Math.pow(1 - x, 3);
       }
+      function smootherstep(t) {
+        var x = t &lt; 0 ? 0 : (t &gt; 1 ? 1 : t);
+        return x * x * x * (x * (x * 6 - 15) + 10);
+      }
+      function easeNamed(name, t) {
+        if (name === &#39;easeOutCubic&#39;) return easeOutCubic(t);
+        if (name === &#39;smootherstep&#39;) return smootherstep(t);
+        return easeInOutCubic(t);
+      }
       function apply() {
         clamp();
         svg.style.transform = &#39;translate(&#39; + state.x + &#39;px,&#39; + state.y + &#39;px) scale(&#39; + state.scale + &#39;)&#39;;
@@ -28722,7 +28735,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if (cameraTransaction !== transaction || transaction.settled) return;
           if (!startedAt) startedAt = timestamp;
           var fraction = Math.max(0, Math.min(1, (timestamp - startedAt) / duration));
-          var eased = options.easing === &#39;easeOutCubic&#39; ? easeOutCubic(fraction) : easeInOutCubic(fraction);
+          var eased = easeNamed(options.easing, fraction);
           state = {
             scale: start.scale + (next.scale - start.scale) * eased,
             x: start.x + (next.x - start.x) * eased,
@@ -48171,14 +48184,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var directorLock = Boolean(stateId &amp;&amp; window.ArchifyDirector);
         var duration = step &amp;&amp; step.camera &amp;&amp; step.camera.durationMs != null
           ? Number(step.camera.durationMs)
-          : (directorLock ? 550 : 520);
-        if (!finiteNumber(duration) || duration &lt; 0) duration = directorLock ? 550 : 520;
+          : (directorLock ? 850 : 520);
+        if (!finiteNumber(duration) || duration &lt; 0) duration = directorLock ? 850 : 520;
         var generation = ++frameGeneration;
         cameraSettled = false;
         userHeldCamera = false;
         var transaction = Archify.view.frameTo(pose, {
           duration: duration,
-          easing: directorLock ? &#39;easeOutCubic&#39; : &#39;easeInOutCubic&#39;,
+          easing: directorLock ? &#39;smootherstep&#39; : &#39;easeInOutCubic&#39;,
           instant: options.instant === true || reducedMotion() || document.documentElement.getAttribute(&#39;data-motion&#39;) === &#39;still&#39;,
           padding: padding,
           overscan: !docked
@@ -50408,11 +50421,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var transitionId = 0;
       var raf = 0;
       var badgesOn = mode === &#39;diff&#39;;
-      var DURATION = 550;
-      var EXIT_END = 220;
-      var FLIP_START = 60;
-      var FLIP_END = 500;
-      var ENTER_START = 180;
+      var DURATION = 850;
+      var EXIT_END = 0.45 * DURATION;
+      var FLIP_START = 0.08 * DURATION;
+      var FLIP_END = 0.90 * DURATION;
+      var ENTER_START = 0.28 * DURATION;
       var SAMPLE_COUNT = 24;
       var PRESETS = {
         standard: true,
@@ -50446,7 +50459,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function ease(t) {
         var x = clamp01(t);
-        return x &lt; 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        return x * x * x * (x * (x * 6 - 15) + 10);
       }
 
       function phase(now, start, end) {
@@ -50917,7 +50930,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (current &amp;&amp; poseClose(current, pose)) return;
         Archify.view.frameTo(pose, {
           duration: DURATION,
-          easing: &#39;easeInOutCubic&#39;,
+          easing: &#39;smootherstep&#39;,
           instant: false
         });
       }
@@ -51048,21 +51061,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var flipEnd = FLIP_END;
         var enterStart = ENTER_START;
         if (preset === &#39;insert-between&#39;) {
-          flipStart = 0;
-          flipEnd = 420;
-          enterStart = 240;
-          exitEnd = 180;
+          exitEnd = 0.35 * DURATION;
+          flipStart = 0.06 * DURATION;
+          flipEnd = 0.88 * DURATION;
+          enterStart = 0.38 * DURATION;
         } else if (preset === &#39;swap-in-place&#39;) {
           flipStart = 0;
-          flipEnd = 120;
-          enterStart = 40;
-          exitEnd = 420;
+          flipEnd = 0.22 * DURATION;
+          enterStart = 0.10 * DURATION;
+          exitEnd = 0.78 * DURATION;
         } else if (preset === &#39;expand-fanout&#39;) {
-          enterStart = 40;
-          flipStart = 40;
+          enterStart = 0.08 * DURATION;
+          flipStart = 0.08 * DURATION;
+          flipEnd = 0.92 * DURATION;
         } else if (preset === &#39;collapse-merge&#39;) {
-          exitEnd = 500;
-          flipStart = 80;
+          exitEnd = 0.90 * DURATION;
+          flipStart = 0.12 * DURATION;
+          flipEnd = 0.92 * DURATION;
         }
         var exitT = instant ? 1 : ease(phase(t, 0, exitEnd));
         var flipT = instant ? 1 : ease(phase(t, flipStart, flipEnd));
@@ -51125,6 +51140,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               scale = lerp(live.scale || 1, 0.2, exitT);
             } else if (preset === &#39;swap-in-place&#39;) {
               scale = lerp(live.scale || 1, 0.86, exitT);
+            } else if (preset === &#39;standard&#39;) {
+              scale = lerp(live.scale || 1, 0.94, exitT);
             }
             element.setAttribute(&#39;data-director-phase&#39;, &#39;exit&#39;);
             element.setAttribute(&#39;data-director-mark&#39;, mode === &#39;diff&#39; ? &#39;removed&#39; : &#39;exit&#39;);
@@ -53047,6 +53064,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var x = t &lt; 0 ? 0 : (t &gt; 1 ? 1 : t);
         return 1 - Math.pow(1 - x, 3);
       }
+      function smootherstep(t) {
+        var x = t &lt; 0 ? 0 : (t &gt; 1 ? 1 : t);
+        return x * x * x * (x * (x * 6 - 15) + 10);
+      }
+      function easeNamed(name, t) {
+        if (name === &#39;easeOutCubic&#39;) return easeOutCubic(t);
+        if (name === &#39;smootherstep&#39;) return smootherstep(t);
+        return easeInOutCubic(t);
+      }
       function apply() {
         clamp();
         svg.style.transform = &#39;translate(&#39; + state.x + &#39;px,&#39; + state.y + &#39;px) scale(&#39; + state.scale + &#39;)&#39;;
@@ -53388,7 +53414,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if (cameraTransaction !== transaction || transaction.settled) return;
           if (!startedAt) startedAt = timestamp;
           var fraction = Math.max(0, Math.min(1, (timestamp - startedAt) / duration));
-          var eased = options.easing === &#39;easeOutCubic&#39; ? easeOutCubic(fraction) : easeInOutCubic(fraction);
+          var eased = easeNamed(options.easing, fraction);
           state = {
             scale: start.scale + (next.scale - start.scale) * eased,
             x: start.x + (next.x - start.x) * eased,
