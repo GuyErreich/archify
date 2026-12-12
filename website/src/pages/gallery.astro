@@ -1,5 +1,5 @@
 ---
-import { version, versioned, jsonScript, gallery, cards } from '../data/site';
+import { version, versioned, jsonScript, gallery, cards, directorCards } from '../data/site';
 import { productChannel } from '../data/product-facts';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import GalleryCard from '../components/GalleryCard.astro';
@@ -66,6 +66,7 @@ const { lang = 'en' } = Astro.props;
           <p data-en="Every scenario supports focus, shareable links, dark/light rendering, self-contained export, and a machine-readable quality receipt. Reach and path exploration follow authored relationships where present." data-zh="每个场景都支持聚焦、可分享链接、深浅主题、自包含导出和机器可读质量凭证；存在已编写关系时，才可进行上下游与路径探索。">Every scenario supports focus, shareable links, dark/light rendering, self-contained export, and a machine-readable quality receipt. Reach and path exploration follow authored relationships where present.</p>
         </div>
         <div class="gallery-grid" id="gallery-grid">
+          {directorCards.map((entry, index) => <GalleryCard entry={entry} index={index} director />)}
           {cards.map((entry, index) => <GalleryCard entry={entry} index={index} />)}
         </div>
         <div class="empty-state" id="empty-state" data-en="No proof cards match this filter." data-zh="当前筛选条件下没有成品。">No proof cards match this filter.</div>

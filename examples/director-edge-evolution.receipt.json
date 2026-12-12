@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "director",
+  "type": "architecture",
+  "completeness": "complete",
+  "proofLevel": "authored",
+  "source": {
+    "path": "director-edge-evolution.states.json",
+    "title": "Monolith to Edge",
+    "rawSha256": "999a6c304b2c0b7b708a8d0cd3dadb4366eebe6650010318b676202ec589d6b3",
+    "bytes": 4842
+  },
+  "extras": [],
+  "artifact": {
+    "sha256": "5fbcdd4803546c91a0646a1f6e9fba491421adc8f43e76eec9e12668bab6fa98",
+    "bytes": 1260279
+  },
+  "validation": {
+    "checksPassed": 9,
+    "checkCount": 9,
+    "composition": "pass"
+  }
+}

@@ -29,7 +29,8 @@
     "test": "npm --prefix .. test",
     "code-analysis": "node bin/archify.mjs code-analysis serve",
     "test:code-analysis": "npm test --prefix modules/code-analysis",
-    "render:examples": "node scripts/render-examples.mjs ../examples"
+    "render:examples": "node scripts/render-examples.mjs ../examples",
+    "render:director-showcases": "node scripts/render-director-showcases.mjs ../examples"
   },
   "devDependencies": {
     "ajv": "^8.17.1",

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "mode": "diff",
+  "defaultState": "before",
+  "title": "Checkout Fraud Gate",
+  "states": [
+    {
+      "id": "before",
+      "label": "Before",
+      "file": "checkout-platform.base.architecture.json"
+    },
+    {
+      "id": "after",
+      "label": "After",
+      "file": "checkout-platform.head.architecture.json"
+    }
+  ],
+  "transitions": {
+    "before>after": { "preset": "insert-between" },
+    "after>before": { "preset": "collapse-merge" }
+  }
+}

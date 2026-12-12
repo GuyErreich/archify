@@ -1,7 +1,14 @@
 ---
-import { renderCard } from '../data/gallery-presentation.mjs';
-import type { cards } from '../data/site';
-interface Props { entry: (typeof cards)[number]; index: number }
-const { entry, index } = Astro.props;
+import { renderCard, renderDirectorCard } from '../data/gallery-presentation.mjs';
+import type { cards, directorCards } from '../data/site';
+interface Props {
+  entry: (typeof cards)[number] | (typeof directorCards)[number];
+  index: number;
+  director?: boolean;
+}
+const { entry, index, director = false } = Astro.props;
+const html = director
+  ? renderDirectorCard(entry as (typeof directorCards)[number], index)
+  : renderCard(entry as (typeof cards)[number], index, { includeCitation: true });
 ---
-<Fragment set:html={renderCard(entry, index, { includeCitation: true })} />
+<Fragment set:html={html} />

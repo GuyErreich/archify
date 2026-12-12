@@ -106,7 +106,7 @@
     .section-intro h2 { font-family:var(--font-display); font-optical-sizing:auto; font-size: clamp(1.75rem, 3.4vw, 2.75rem); font-weight:400; letter-spacing: -.026em; color:var(--ink-site); }
     .section-intro p { max-width: 440px; color: var(--muted); font-size: .8125rem; line-height: 1.7; text-align: right; }
     .gallery-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .showcase-card {
+    .showcase-card, .director-card {
       min-width: 0;
       position: relative;
       overflow: hidden;
@@ -117,11 +117,11 @@
       transform: translateY(18px);
       transition: opacity .5s var(--ease-out), transform .5s var(--ease-out), border-color .2s var(--ease-out), box-shadow .2s var(--ease-out);
     }
-    .showcase-card.visible { opacity: 1; transform: translateY(0); }
-    .showcase-card:hover { border-color: var(--ink-site); box-shadow:0 22px 54px rgba(20,23,26,.12); }
-    .showcase-card:target { scroll-margin-top: 86px; border-color: var(--accent, var(--accent-site)); box-shadow: 0 0 0 1px var(--accent, var(--accent-site)), 0 24px 60px rgba(20,23,26,.14); }
-    .showcase-card.is-featured { grid-column: 1 / -1; }
-    .showcase-card[hidden] { display: none; }
+    .showcase-card.visible, .director-card.visible { opacity: 1; transform: translateY(0); }
+    .showcase-card:hover, .director-card:hover { border-color: var(--ink-site); box-shadow:0 22px 54px rgba(20,23,26,.12); }
+    .showcase-card:target, .director-card:target { scroll-margin-top: 86px; border-color: var(--accent, var(--accent-site)); box-shadow: 0 0 0 1px var(--accent, var(--accent-site)), 0 24px 60px rgba(20,23,26,.14); }
+    .showcase-card.is-featured, .director-card.is-featured { grid-column: 1 / -1; }
+    .showcase-card[hidden], .director-card[hidden] { display: none; }
     .card-header { min-height: 76px; display: grid; grid-template-columns: 60px 1fr auto; align-items: center; border-bottom: 1px solid var(--line); }
     .card-index { height: 100%; display: grid; place-items: center; border-right: 1px solid var(--line); color: var(--dim); font-family:var(--font-display); font-style:italic; font-optical-sizing:auto; font-size: 1.125rem; }
     .card-title-wrap { min-width: 0; padding: 1rem 1.375rem; }
@@ -129,7 +129,7 @@
     .card-title { font-family:var(--font-display); font-optical-sizing:auto; font-size: 1.375rem; font-weight:500; letter-spacing: -.02em; color:var(--ink-site); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .card-mode { margin-right: 1.375rem; padding: .4rem .65rem; border: 1px solid var(--line); border-radius:999px; color: var(--muted); font-family:var(--font-mono); font-size: .5625rem; letter-spacing: .1em; text-transform: uppercase; }
     .preview-shell { position: relative; height: 370px; overflow: hidden; background: var(--plate); border-bottom: 1px solid var(--line); }
-    .showcase-card.is-featured .preview-shell { height: 600px; }
+    .showcase-card.is-featured .preview-shell, .director-card.is-featured .preview-shell { height: 600px; }
     .preview-shell iframe { width: 100%; height: 100%; border: 0; display: block; pointer-events: none; background: var(--plate); }
     .live-flag { position: absolute; z-index: 2; top: .875rem; left: .875rem; display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .6rem; border: 1px solid rgba(52,211,153,.35); border-radius:6px; background: rgba(15,18,22,.82); color: #34d399; font-family:var(--font-mono); font-size: .5rem; font-weight:600; letter-spacing: .14em; text-transform: uppercase; }
     .live-flag::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
@@ -183,8 +183,8 @@
       .proof-row { grid-template-columns: 1fr; align-content: center; gap: .35rem; border-bottom:0; border-right: 1px solid var(--line); }
       .proof-row:last-child { border-right:0; }
       .gallery-grid { grid-template-columns: 1fr; }
-      .showcase-card.is-featured { grid-column: auto; }
-      .showcase-card.is-featured .preview-shell { height: 440px; }
+      .showcase-card.is-featured, .director-card.is-featured { grid-column: auto; }
+      .showcase-card.is-featured .preview-shell, .director-card.is-featured .preview-shell { height: 440px; }
     }
     @media (max-width: 640px) {
       .shell { width: min(100% - 28px, var(--content)); }
@@ -201,7 +201,7 @@
       .card-mode { display: none; }
       .card-title-wrap { padding: .9rem 1rem; }
       .card-title { font-size: 1.125rem; }
-      .preview-shell, .showcase-card.is-featured .preview-shell { height: 310px; }
+      .preview-shell, .showcase-card.is-featured .preview-shell, .director-card.is-featured .preview-shell { height: 310px; }
       .card-body { padding: 1.125rem 1rem; }
       .engineering-proof { align-items: flex-start; flex-direction: column; gap: .35rem; }
       .receipt { grid-template-columns: 1fr 1fr; }
@@ -217,7 +217,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
-      .showcase-card { opacity:1; transform:none; transition:none; }
+      .showcase-card, .director-card { opacity:1; transform:none; transition:none; }
     }
   </style>
 </head>
@@ -287,6 +287,62 @@
           <p data-en="Every scenario supports focus, shareable links, dark/light rendering, self-contained export, and a machine-readable quality receipt. Reach and path exploration follow authored relationships where present." data-zh="每个场景都支持聚焦、可分享链接、深浅主题、自包含导出和机器可读质量凭证；存在已编写关系时，才可进行上下游与路径探索。">Every scenario supports focus, shareable links, dark/light rendering, self-contained export, and a machine-readable quality receipt. Reach and path exploration follow authored relationships where present.</p>
         </div>
         <div class="gallery-grid" id="gallery-grid">
+          <article class="director-card is-featured" id="proof-director-edge-evolution" data-proof-id="director-edge-evolution" data-type="architecture" style="--accent:#38bdf8">
+            <header class="card-header">
+              <div class="card-index">D1</div>
+              <div class="card-title-wrap">
+                <div class="card-kicker">ArchifyDirector / 3 nodes</div>
+                <h3 class="card-title" data-en="Monolith to Edge" data-zh="单体到边缘">Monolith to Edge</h3>
+              </div>
+              <div class="card-mode">switch</div>
+            </header>
+            <div class="preview-shell">
+              <div class="live-flag">Live artifact</div>
+              <iframe src="gallery/artifacts/director-edge-evolution.html?embed=1&amp;theme=dark" data-src-base="gallery/artifacts/director-edge-evolution.html" title="Monolith to Edge live ArchifyDirector preview" loading="eager"></iframe>
+            </div>
+            <div class="card-body">
+              <p class="card-description" data-en="Three ArchifyDirector states: Monolith, Cache &amp; Queue, then Edge. One transition preset per pair, 850ms smootherstep, Live on desktop and mobile." data-zh="三个 ArchifyDirector 状态：单体、缓存与队列、边缘。每对一种过渡预设，850ms smootherstep，桌面与移动均为 Live。">Three ArchifyDirector states: Monolith, Cache &amp; Queue, then Edge. One transition preset per pair, 850ms smootherstep, Live on desktop and mobile.</p>
+              <div class="receipt" aria-label="Validation receipt">
+                <div class="receipt-cell"><span class="receipt-label">Artifact</span><span class="receipt-value ok">9/9 pass</span></div>
+                <div class="receipt-cell"><span class="receipt-label">Composition</span><span class="receipt-value ok">SHOWCASE · PASS</span></div>
+                <div class="receipt-cell"><span class="receipt-label">Graph</span><span class="receipt-value">3N · 2E</span></div>
+                <div class="receipt-cell"><span class="receipt-label">SHA-256</span><span class="receipt-value" title="5fbcdd4803546c91a0646a1f6e9fba491421adc8f43e76eec9e12668bab6fa98">5fbcdd480354</span></div>
+              </div>
+              <div class="card-actions">
+                <a class="card-link primary" href="gallery/artifacts/director-edge-evolution.html#focus=api" target="_blank" rel="noopener" data-en="Explore focus ↗" data-zh="探索聚焦路径 ↗">Explore focus ↗</a>
+                <a class="card-link" href="gallery/artifacts/director-edge-evolution.html" target="_blank" rel="noopener" data-en="Full artifact" data-zh="完整成品">Full artifact</a>
+                <a class="card-link" href="gallery/sources/director-edge-evolution.states.json" target="_blank" rel="noopener">JSON IR</a>
+              </div>
+            </div>
+          </article>
+          <article class="director-card is-featured" id="proof-director-checkout-diff" data-proof-id="director-checkout-diff" data-type="architecture" style="--accent:#fb7185">
+            <header class="card-header">
+              <div class="card-index">D2</div>
+              <div class="card-title-wrap">
+                <div class="card-kicker">ArchifyDirector / 8 nodes</div>
+                <h3 class="card-title" data-en="Checkout Fraud Gate" data-zh="结账欺诈门">Checkout Fraud Gate</h3>
+              </div>
+              <div class="card-mode">story + director</div>
+            </header>
+            <div class="preview-shell">
+              <div class="live-flag">Live artifact</div>
+              <iframe src="gallery/artifacts/director-checkout-diff.html?embed=1&amp;theme=dark" data-src-base="gallery/artifacts/director-checkout-diff.html" title="Checkout Fraud Gate live ArchifyDirector preview" loading="eager"></iframe>
+            </div>
+            <div class="card-body">
+              <p class="card-description" data-en="A diff Interactive Story bound to ArchifyDirector: step.state, switchOptions, transition, statePanels, and camera.frame + keepInView, with Story owning chrome." data-zh="绑定 ArchifyDirector 的 diff Interactive Story：step.state、switchOptions、transition、statePanels，以及 camera.frame + keepInView，由 Story 持有控件。">A diff Interactive Story bound to ArchifyDirector: step.state, switchOptions, transition, statePanels, and camera.frame + keepInView, with Story owning chrome.</p>
+              <div class="receipt" aria-label="Validation receipt">
+                <div class="receipt-cell"><span class="receipt-label">Artifact</span><span class="receipt-value ok">9/9 pass</span></div>
+                <div class="receipt-cell"><span class="receipt-label">Composition</span><span class="receipt-value ok">STANDARD · PASS</span></div>
+                <div class="receipt-cell"><span class="receipt-label">Graph</span><span class="receipt-value">8N · 7E</span></div>
+                <div class="receipt-cell"><span class="receipt-label">SHA-256</span><span class="receipt-value" title="d9d5a5313440edde9fc5c2341c3971b4967436453f0336b5fc4ed5316f6875cb">d9d5a5313440</span></div>
+              </div>
+              <div class="card-actions">
+                <a class="card-link primary" href="gallery/artifacts/director-checkout-diff.html#focus=fraud" target="_blank" rel="noopener" data-en="Explore focus ↗" data-zh="探索聚焦路径 ↗">Explore focus ↗</a>
+                <a class="card-link" href="gallery/artifacts/director-checkout-diff.html" target="_blank" rel="noopener" data-en="Full artifact" data-zh="完整成品">Full artifact</a>
+                <a class="card-link" href="gallery/sources/director-checkout-diff.story.json" target="_blank" rel="noopener">JSON IR</a>
+              </div>
+            </div>
+          </article>
           <article class="showcase-card is-featured" id="proof-agent-tool-call" data-proof-id="agent-tool-call" data-type="workflow" style="--accent:#047857">
             <header class="card-header">
               <div class="card-index">01</div>
@@ -2934,12 +2990,337 @@ receipt 144 checks / 16 artifacts / deterministic hashes</pre>
         "issues": []
       }
     }
+  ],
+  "directorEntries": [
+    {
+      "id": "director-edge-evolution",
+      "type": "architecture",
+      "compile": "director",
+      "title": "Monolith to Edge",
+      "subtitle": "",
+      "input": "gallery/sources/director-edge-evolution.states.json",
+      "artifact": "gallery/artifacts/director-edge-evolution.html",
+      "focus": "api",
+      "schemaVersion": 1,
+      "visualPreset": "signal-flow",
+      "animation": "director",
+      "mode": "switch",
+      "nodeCount": 3,
+      "edgeCount": 2,
+      "artifactBytes": 1260279,
+      "artifactSha256": "5fbcdd4803546c91a0646a1f6e9fba491421adc8f43e76eec9e12668bab6fa98",
+      "sourceBytes": 4842,
+      "sourceSha256": "999a6c304b2c0b7b708a8d0cd3dadb4366eebe6650010318b676202ec589d6b3",
+      "checks": [
+        {
+          "name": "single_svg",
+          "ok": true
+        },
+        {
+          "name": "finite_svg",
+          "ok": true
+        },
+        {
+          "name": "orthogonal_arrows",
+          "ok": true
+        },
+        {
+          "name": "label_route_clearance",
+          "ok": true
+        },
+        {
+          "name": "relationship_crossings",
+          "ok": true
+        },
+        {
+          "name": "relationship_corridors",
+          "ok": true
+        },
+        {
+          "name": "container_border_runs",
+          "ok": true
+        },
+        {
+          "name": "route_rhythm",
+          "ok": true
+        },
+        {
+          "name": "legend_clearance",
+          "ok": true
+        }
+      ],
+      "composition": {
+        "schemaVersion": 1,
+        "profile": "showcase",
+        "status": "pass",
+        "summary": {
+          "errors": 0,
+          "warnings": 0
+        },
+        "metrics": {
+          "properCrossings": 0,
+          "resolvedCrossovers": 0,
+          "ambiguousCorridors": 0,
+          "arrowheadCollisions": 0,
+          "containerBorderRuns": 0,
+          "labelRouteClearanceIssues": 0,
+          "labelCanvasOverflowIssues": 0,
+          "minLabelRouteClearance": 168.1,
+          "desktopReadabilityIssues": 0,
+          "viewportHeightIssues": 0,
+          "minProjectedNodeTextPx": 10,
+          "maxBends": 0,
+          "routesOverSuggestedBends": 0,
+          "maxStretch": 1,
+          "routesOverSuggestedStretch": 0,
+          "minSegmentPx": 110,
+          "minInteriorSegmentPx": null,
+          "shortSegmentCount": 0,
+          "shortEndpointSegmentCount": 0,
+          "shortInteriorSegmentCount": 0,
+          "microSegmentCount": 0
+        },
+        "suggestedLimits": {
+          "bendsPerRelationship": 2,
+          "stretch": 1.35,
+          "segmentPx": 16,
+          "microSegmentPx": 8
+        },
+        "routeReview": {
+          "crossings": [],
+          "detours": []
+        },
+        "leadingSpace": {
+          "measured": true,
+          "emptyTopPx": 180,
+          "emptyTopRatio": 0.545,
+          "occupiedTop": 180,
+          "viewBoxTop": 0,
+          "canvasHeight": 330,
+          "typicalNodeHeight": 60,
+          "reviewSuggested": true
+        },
+        "desktopReadability": {
+          "budgetBasis": "recognized-declared-wide",
+          "readerContract": "declared-wide-v1",
+          "availableDiagramWidth": 930,
+          "actualBudgetPx": 930,
+          "actualReaderWidth": 960,
+          "desiredReaderWidth": 960,
+          "viewportCap": 1376,
+          "limit": "source-size",
+          "requestedTargetPx": 7.5,
+          "requestedTargetMet": true,
+          "hardFloorPx": 6,
+          "hardFloorMet": true,
+          "minimumOwner": {
+            "kind": "edge",
+            "id": "https",
+            "from": "users",
+            "to": "api"
+          },
+          "minimumSourceTextPx": 10,
+          "minimumProjectedTextPx": 10,
+          "semanticTextCount": 8
+        },
+        "issues": []
+      }
+    },
+    {
+      "id": "director-checkout-diff",
+      "type": "architecture",
+      "compile": "story-director",
+      "title": "Checkout Fraud Gate",
+      "subtitle": "",
+      "input": "gallery/sources/director-checkout-diff.story.json",
+      "artifact": "gallery/artifacts/director-checkout-diff.html",
+      "focus": "fraud",
+      "schemaVersion": 1,
+      "visualPreset": "signal-flow",
+      "animation": "director",
+      "mode": "story + director",
+      "nodeCount": 8,
+      "edgeCount": 7,
+      "artifactBytes": 1275120,
+      "artifactSha256": "d9d5a5313440edde9fc5c2341c3971b4967436453f0336b5fc4ed5316f6875cb",
+      "sourceBytes": 2639,
+      "sourceSha256": "0fbfdbb9bad637e596ae07459d3e46a5695a626103829cb5d916a8cb478c82e0",
+      "checks": [
+        {
+          "name": "single_svg",
+          "ok": true
+        },
+        {
+          "name": "finite_svg",
+          "ok": true
+        },
+        {
+          "name": "orthogonal_arrows",
+          "ok": true
+        },
+        {
+          "name": "label_route_clearance",
+          "ok": true
+        },
+        {
+          "name": "relationship_crossings",
+          "ok": true
+        },
+        {
+          "name": "relationship_corridors",
+          "ok": true
+        },
+        {
+          "name": "container_border_runs",
+          "ok": true
+        },
+        {
+          "name": "route_rhythm",
+          "ok": true
+        },
+        {
+          "name": "legend_clearance",
+          "ok": true
+        }
+      ],
+      "composition": {
+        "schemaVersion": 1,
+        "profile": "standard",
+        "status": "pass",
+        "summary": {
+          "errors": 0,
+          "warnings": 0
+        },
+        "metrics": {
+          "properCrossings": 0,
+          "resolvedCrossovers": 0,
+          "ambiguousCorridors": 0,
+          "arrowheadCollisions": 0,
+          "containerBorderRuns": 0,
+          "labelRouteClearanceIssues": 0,
+          "labelCanvasOverflowIssues": 0,
+          "minLabelRouteClearance": 72.6,
+          "desktopReadabilityIssues": 0,
+          "viewportHeightIssues": 0,
+          "minProjectedNodeTextPx": 8.205882352941176,
+          "maxBends": 0,
+          "routesOverSuggestedBends": 0,
+          "maxStretch": 1,
+          "routesOverSuggestedStretch": 0,
+          "minSegmentPx": 60,
+          "minInteriorSegmentPx": null,
+          "shortSegmentCount": 0,
+          "shortEndpointSegmentCount": 0,
+          "shortInteriorSegmentCount": 0,
+          "microSegmentCount": 0
+        },
+        "suggestedLimits": {
+          "bendsPerRelationship": 2,
+          "stretch": 1.35,
+          "segmentPx": 16,
+          "microSegmentPx": 8
+        },
+        "routeReview": {
+          "crossings": [],
+          "detours": []
+        },
+        "leadingSpace": {
+          "measured": true,
+          "emptyTopPx": 70,
+          "emptyTopRatio": 0.123,
+          "occupiedTop": 70,
+          "viewBoxTop": 0,
+          "canvasHeight": 568,
+          "typicalNodeHeight": 60,
+          "reviewSuggested": false
+        },
+        "desktopReadability": {
+          "budgetBasis": "recognized-declared-wide",
+          "readerContract": "declared-wide-v1",
+          "availableDiagramWidth": 930,
+          "actualBudgetPx": 930,
+          "actualReaderWidth": 960,
+          "desiredReaderWidth": 960,
+          "viewportCap": 1376,
+          "limit": "source-size",
+          "requestedTargetPx": 7.5,
+          "requestedTargetMet": true,
+          "hardFloorPx": 6,
+          "hardFloorMet": true,
+          "minimumOwner": {
+            "kind": "boundary",
+            "id": null
+          },
+          "minimumSourceTextPx": 9,
+          "minimumProjectedTextPx": 8.205882352941176,
+          "semanticTextCount": 23
+        },
+        "issues": [
+          {
+            "severity": "info",
+            "code": "composition/label-arrowhead-mask",
+            "label": "HTTPS",
+            "labelRelationship": {
+              "id": "buyer-request",
+              "from": "buyers",
+              "to": "edge",
+              "label": "HTTPS",
+              "collectionIndex": 0,
+              "artifactIndex": 1
+            },
+            "otherRelationship": {
+              "id": "buyer-request",
+              "from": "buyers",
+              "to": "edge",
+              "label": "HTTPS",
+              "collectionIndex": 0,
+              "artifactIndex": 1
+            },
+            "labelRect": {
+              "x": 173,
+              "y": 260,
+              "width": 34,
+              "height": 14
+            },
+            "detail": "Label \"HTTPS\" covers an arrowhead of relationship id \"buyer-request\" (\"buyers\" -> \"edge\")."
+          },
+          {
+            "severity": "info",
+            "code": "composition/label-arrowhead-mask",
+            "label": "session",
+            "labelRelationship": {
+              "id": "session-read",
+              "from": "checkout",
+              "to": "cache",
+              "label": "session",
+              "collectionIndex": 2,
+              "artifactIndex": 3
+            },
+            "otherRelationship": {
+              "id": "session-read",
+              "from": "checkout",
+              "to": "cache",
+              "label": "session",
+              "collectionIndex": 2,
+              "artifactIndex": 3
+            },
+            "labelRect": {
+              "x": 473.2,
+              "y": 164,
+              "width": 43.6,
+              "height": 14
+            },
+            "detail": "Label \"session\" covers an arrowhead of relationship id \"session-read\" (\"checkout\" -> \"cache\")."
+          }
+        ]
+      }
+    }
   ]
 }</script>
   <script src="assets/site-language.js"></script>
   <script>
     (function () {
-      var cards = Array.prototype.slice.call(document.querySelectorAll('.showcase-card'));
+      var cards = Array.prototype.slice.call(document.querySelectorAll('.showcase-card, .director-card'));
       var filterButtons = Array.prototype.slice.call(document.querySelectorAll('[data-filter]'));
       var empty = document.getElementById('empty-state');
       var previewTheme = 'dark';
