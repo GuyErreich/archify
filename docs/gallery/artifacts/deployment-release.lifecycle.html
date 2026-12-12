@@ -8014,6 +8014,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
 
     html[data-motion="still"] [data-director-el] { transition: none !important; }
+    html[data-director-transitioning] [data-director-el] { transition: none !important; }
     @media (prefers-reduced-motion: reduce) {
       [data-director-el] { transition: none !important; }
     }
@@ -11378,6 +11379,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           record.layers[3].dasharray = metrics.trail.pattern;
         }
         if (record.layers[4]) { record.layers[4].dash = metrics.headLen; record.layers[4].shift = 0; }
+        record.layers.forEach(function (layer) {
+          if (layer.packet) layer.dash = Math.max(4, metrics.headLen * 0.55);
+        });
         if (wake) wake.style.setProperty('--flow-dasharray', dash || (len.toFixed(1) + ' ' + len.toFixed(1)));
         if (record.ripple) {
           try { end = wake ? wake.getPointAtLength(len) : null; } catch (_) { end = null; }
@@ -18372,6 +18376,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var badgeLayer = null;
       var canvas = document.querySelector('.diagram-container');
 
+      function setTransitioning(active) {
+        transitioning = !!active;
+        if (transitioning) html.setAttribute('data-director-transitioning', 'true');
+        else html.removeAttribute('data-director-transitioning');
+      }
+
       function finiteNumber(value) {
         return typeof value === 'number' && Number.isFinite(value);
       }
@@ -18673,28 +18683,115 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return [cx + dx * t, cy + dy * t];
       }
 
-      function pinEdgeEnds(pts, el) {
+      function authoredNodeBox(stateId, id) {
+        var state = id && stateId ? stateById[stateId] : null;
+        var box = state && state.nodes ? state.nodes[id] : null;
+        var w;
+        var h;
+        if (!box) return null;
+        w = finiteNumber(box.width) ? box.width : 0;
+        h = finiteNumber(box.height) ? box.height : 0;
+        if (!(w > 0) || !(h > 0)) return null;
+        return box;
+      }
+
+      function portUV(authored, box) {
+        var rw;
+        var rh;
+        var rx;
+        var ry;
+        var u;
+        var v;
+        if (!box || !authored || !finiteNumber(authored[0]) || !finiteNumber(authored[1])) return null;
+        rw = finiteNumber(box.width) ? box.width : 0;
+        rh = finiteNumber(box.height) ? box.height : 0;
+        rx = finiteNumber(box.x) ? box.x : 0;
+        ry = finiteNumber(box.y) ? box.y : 0;
+        if (!(rw > 0) || !(rh > 0)) return null;
+        u = (authored[0] - rx) / rw;
+        v = (authored[1] - ry) / rh;
+        if (!finiteNumber(u) || !finiteNumber(v) || u < 0 || u > 1 || v < 0 || v > 1) return null;
+        return [u, v];
+      }
+
+      function applyPortUV(live, uv) {
+        return [
+          live.x + uv[0] * live.width,
+          live.y + uv[1] * live.height
+        ];
+      }
+
+      function mapPort(id, authored, toward, stateId) {
+        var live = liveBox(id);
+        var uv;
+        if (!live) return null;
+        uv = portUV(authored, authoredNodeBox(stateId, id));
+        if (!uv) return boxBorderPoint(live, toward || authored);
+        return applyPortUV(live, uv);
+      }
+
+      function mapPortLerp(id, fromAuthored, toAuthored, fromId, toId, flipT, toward) {
+        var live = liveBox(id);
+        var fromUV;
+        var toUV;
+        var uv;
+        if (!live) return null;
+        fromUV = portUV(fromAuthored, authoredNodeBox(fromId, id));
+        toUV = portUV(toAuthored, authoredNodeBox(toId, id));
+        if (!fromUV || !toUV) return boxBorderPoint(live, toward || toAuthored || fromAuthored);
+        uv = [lerp(fromUV[0], toUV[0], flipT), lerp(fromUV[1], toUV[1], flipT)];
+        return applyPortUV(live, uv);
+      }
+
+      function pinEdgeEnds(pts, el, kind, fromId, toId, flipT, fromPts, toPts) {
         var out;
         var from;
         var to;
         var start;
         var end;
+        var last;
+        var towardStart;
+        var towardEnd;
+        var fromStart;
+        var fromEnd;
+        var toStart;
+        var toEnd;
         if (!pts || pts.length < 2) return pts;
         out = pts.slice();
+        last = out.length - 1;
         from = el.getAttribute('data-director-from') || el.getAttribute('data-edge-from');
         to = el.getAttribute('data-director-to') || el.getAttribute('data-edge-to');
-        start = boxBorderPoint(liveBox(from), out[1]);
-        end = boxBorderPoint(liveBox(to), out[out.length - 2]);
+        towardStart = out[1];
+        towardEnd = out[last - 1];
+        fromStart = fromPts && fromPts.length > 1 ? fromPts[0] : out[0];
+        fromEnd = fromPts && fromPts.length > 1 ? fromPts[fromPts.length - 1] : out[last];
+        toStart = toPts && toPts.length > 1 ? toPts[0] : out[0];
+        toEnd = toPts && toPts.length > 1 ? toPts[toPts.length - 1] : out[last];
+        if (kind === 'persist') {
+          start = mapPortLerp(from, fromStart, toStart, fromId, toId, flipT, towardStart);
+          end = mapPortLerp(to, fromEnd, toEnd, fromId, toId, flipT, towardEnd);
+        } else if (kind === 'enter') {
+          start = mapPort(from, toStart, towardStart, toId);
+          end = mapPort(to, toEnd, towardEnd, toId);
+        } else {
+          start = mapPort(from, fromStart, towardStart, fromId);
+          end = mapPort(to, fromEnd, towardEnd, fromId);
+        }
         if (start) out[0] = start;
-        if (end) out[out.length - 1] = end;
+        if (end) out[last] = end;
         return out;
       }
 
-      function sourceScale(el) {
-        var from = el.getAttribute('data-director-from') || el.getAttribute('data-edge-from');
-        var live = from ? liveNodes[from] : null;
+      function nodeScale(id) {
+        var live = id ? liveNodes[id] : null;
         if (live && finiteNumber(live.scale)) return live.scale;
         return 1;
+      }
+
+      function endpointsReady(el, record) {
+        var from = (record && record.from) || (el && (el.getAttribute('data-director-from') || el.getAttribute('data-edge-from')));
+        var to = (record && record.to) || (el && (el.getAttribute('data-director-to') || el.getAttribute('data-edge-to')));
+        return nodeScale(from) >= DASH_SCALE && nodeScale(to) >= DASH_SCALE;
       }
 
       function syncLiveMotion(stateId) {
@@ -19280,7 +19377,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           el.removeAttribute('data-director-hidden');
           if (inFrom && !inTo) {
             opacity = lerp(live.opacity, 0, edgeExitT);
-            pts = fromPts;
+            pts = instant ? fromPts : pinEdgeEnds(fromPts, el, 'exit', fromId, toId, flipT, fromPts, toPts);
             el.setAttribute('data-director-phase', 'exit');
             el.setAttribute('data-director-mark', mode === 'diff' ? 'removed' : 'exit');
             if (preset === 'collapse-merge') dashDraw(el, 1 - edgeExitT);
@@ -19291,18 +19388,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             markerVisible(el, opacity >= 0.02);
             paintEdgeFamily(el, opacity, opacity < 0.02, pointsPath(pts));
           } else if (!inFrom && inTo) {
-            opacity = lerp(live.opacity, 1, enterT);
-            pts = instant ? toPts : pinEdgeEnds(toPts, el);
+            var enterReady = instant || endpointsReady(el, edgeRecord(toId, id));
+            opacity = enterReady ? lerp(live.opacity, 1, enterT) : 0;
+            pts = instant ? toPts : pinEdgeEnds(toPts, el, 'enter', fromId, toId, flipT, fromPts, toPts);
             el.setAttribute('data-director-phase', 'enter');
             el.setAttribute('data-director-mark', mode === 'diff' ? 'added' : 'enter');
-            paintEdgeFamily(el, opacity, false, pointsPath(pts));
-            if (sourceScale(el) >= DASH_SCALE) dashDraw(el, enterT);
+            paintEdgeFamily(el, opacity, !enterReady, pointsPath(pts));
+            if (enterReady) dashDraw(el, enterT);
             else dashDraw(el, 0);
-            markerVisible(el, enterT >= MARKER_ENTER);
+            markerVisible(el, enterReady && enterT >= MARKER_ENTER);
           } else {
             opacity = 1;
             pts = lerpPoints(fromPts, toPts, flipT);
-            if (!instant) pts = pinEdgeEnds(pts, el);
+            if (!instant) pts = pinEdgeEnds(pts, el, 'persist', fromId, toId, flipT, fromPts, toPts);
             el.removeAttribute('data-director-phase');
             if (mode === 'diff' && (status === 'rewired' || status === 'modified')) {
               el.setAttribute('data-director-mark', 'moved');
@@ -19338,13 +19436,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
           el.removeAttribute('data-director-hidden');
           if (hasFromLabel && !hasToLabel) {
-            opacity = lerp(live.opacity, 0, exitT);
+            opacity = lerp(live.opacity, 0, edgeExitT);
             dx = live.dx;
             dy = live.dy;
             el.setAttribute('data-director-phase', 'exit');
             setLabelText(el, fromEdge.label);
           } else if (!hasFromLabel && hasToLabel) {
-            opacity = lerp(live.opacity, 1, enterT);
+            var labelReady = instant || endpointsReady(el, toEdge);
+            opacity = labelReady ? lerp(live.opacity, 1, enterT) : 0;
             dx = lerp(live.dx, (targetLabel ? targetLabel[0] : 0) - (restLabel ? restLabel[0] : 0), flipT);
             dy = lerp(live.dy, (targetLabel ? targetLabel[1] : 0) - (restLabel ? restLabel[1] : 0), flipT);
             el.setAttribute('data-director-phase', 'enter');
@@ -19380,7 +19479,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
 
       function finish(toId, fromId, instant, preset) {
-        transitioning = false;
+        setTransitioning(false);
         settled = true;
         commitVisual(toId);
         emitDirectorEvent('archify:state-settled', fromId, toId, instant, preset);
@@ -19400,7 +19499,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           html.setAttribute('data-director-state', stateId);
           html.setAttribute('data-director-ready', 'true');
           settled = true;
-          transitioning = false;
+          setTransitioning(false);
           syncSwitcher();
           syncLiveMotion(stateId);
           return true;
@@ -19417,14 +19516,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var preset = resolvePreset(fromId, stateId, options);
         var instant = !!options.instant || prefersStill() || preset === 'instant';
         html.setAttribute('data-director-state', stateId);
-        transitioning = !instant;
+        setTransitioning(!instant);
         settled = instant;
         if (transitioning) freezeLiveOverlays();
         syncSwitcher();
         frameStateCamera(stateId, instant);
         if (instant) {
           paintFrame(fromId, stateId, DURATION, true, preset);
-          transitioning = false;
+          setTransitioning(false);
           settled = true;
           commitVisual(stateId);
           emitDirectorEvent('archify:state-change', fromId, stateId, true, preset);
