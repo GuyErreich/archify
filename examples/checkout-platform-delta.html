@@ -19116,22 +19116,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               flow.setAttribute(&#39;data-tree-ancestors&#39;, shape.getAttribute(&#39;data-tree-ancestors&#39;));
             }
           }
-          function insertOverlay(node) {
-            var host = shape.parentNode;
-            var crossover = host &amp;&amp; host.getAttribute &amp;&amp; host.getAttribute(&#39;data-graph-role&#39;) === &#39;automatic-crossover&#39;;
-            var parent;
-            var before;
-            // Keep Live overlays outside crossover hosts so Director family
-            // restore does not treat a comet at rest opacity 0 as a ghost stroke.
-            if (crossover &amp;&amp; host.parentNode) {
-              parent = host.parentNode;
-              before = (anchor === shape ? host : anchor).nextSibling;
-              parent.insertBefore(node, before);
-            } else {
-              host.insertBefore(node, anchor.nextSibling);
-            }
-            anchor = node;
-          }
           function addPath(cls) {
             var flow = document.createElementNS(SVG_NS, &#39;path&#39;);
             flow.setAttribute(&#39;d&#39;, d);
@@ -19140,7 +19124,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             });
             flow.setAttribute(&#39;class&#39;, &#39;ambient-edge-flow ambient-flow-&#39; + cls);
             tagOverlay(flow);
-            insertOverlay(flow);
+            shape.parentNode.insertBefore(flow, anchor.nextSibling);
+            anchor = flow;
             return flow;
           }
           var wake = addPath(&#39;wake&#39;);
@@ -19206,7 +19191,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             if (shape.hasAttribute(&#39;transform&#39;)) ripple.setAttribute(&#39;transform&#39;, shape.getAttribute(&#39;transform&#39;));
             ripple.setAttribute(&#39;class&#39;, &#39;ambient-edge-flow ambient-flow-ripple&#39;);
             tagOverlay(ripple);
-            insertOverlay(ripple);
+            shape.parentNode.insertBefore(ripple, anchor.nextSibling);
             record.ripple = ripple;
           }
         });
@@ -26004,6 +25989,37 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       }
 
+      // Live comet keyframes rest at opacity 0. Family snapshots include those
+      // overlay paths as host children, so a restore sampled at rest looks like
+      // a missing stroke. Nudge running overlays into their fade-in window.
+      function reviveHostOverlays(overlays) {
+        var n;
+        var i;
+        var node;
+        var animations;
+        var timing;
+        var delay;
+        var duration;
+        var at;
+        for (n = 0; n &lt; overlays.length; n += 1) {
+          node = overlays[n];
+          if (!node || typeof node.getAnimations !== &#39;function&#39;) continue;
+          animations = node.getAnimations();
+          for (i = 0; i &lt; animations.length; i += 1) {
+            timing = animations[i].effect &amp;&amp; animations[i].effect.getComputedTiming
+              ? animations[i].effect.getComputedTiming()
+              : null;
+            duration = timing ? Number(timing.duration) : 0;
+            delay = timing ? Number(timing.delay) : 0;
+            if (!(duration &gt; 0) || !finiteNumber(duration)) continue;
+            if (!(delay &gt;= 0) || !finiteNumber(delay)) delay = 0;
+            at = delay + Math.min(160, duration * 0.06);
+            if (!finiteNumber(at)) continue;
+            try { animations[i].currentTime = at; } catch (_) {}
+          }
+        }
+      }
+
       function edgeFamily(el) {
         var host = el &amp;&amp; el.parentNode;
         var role = host &amp;&amp; host.getAttribute &amp;&amp; host.getAttribute(&#39;data-graph-role&#39;);
@@ -26030,9 +26046,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var node;
         var host = el &amp;&amp; el.parentNode;
         var role = host &amp;&amp; host.getAttribute &amp;&amp; host.getAttribute(&#39;data-graph-role&#39;);
-        var hostHidesFamily = Boolean(host &amp;&amp; (
-          role === &#39;automatic-crossover&#39; || host.querySelectorAll(&#39;[data-director-el=&quot;edge&quot;]&#39;).length === 1
-        ));
         for (n = 0; n &lt; family.length; n += 1) {
           node = family[n];
           if (d) node.setAttribute(&#39;d&#39;, d);
@@ -26045,20 +26058,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             node.style.pointerEvents = &#39;&#39;;
           }
         }
-        if (hostHidesFamily) {
+        if (host &amp;&amp; (role === &#39;automatic-crossover&#39; || host.querySelectorAll(&#39;[data-director-el=&quot;edge&quot;]&#39;).length === 1)) {
           if (hidden) {
             host.style.visibility = &#39;hidden&#39;;
             host.style.pointerEvents = &#39;none&#39;;
           } else {
             host.style.visibility = &#39;&#39;;
             host.style.pointerEvents = &#39;&#39;;
+            reviveHostOverlays(overlays);
           }
-        }
-        for (n = 0; n &lt; overlays.length; n += 1) {
-          // Host visibility clips overlays that still live inside the group.
-          // Overlays parked beside a crossover host need their own clip.
-          if (hostHidesFamily &amp;&amp; overlays[n].parentNode === host) continue;
-          paintOverlay(overlays[n], hidden);
+        } else {
+          // Grouped hosts hide the family through host visibility. Pausing
+          // grouped overlays with display:none resets comet opacity to 0.
+          for (n = 0; n &lt; overlays.length; n += 1) {
+            paintOverlay(overlays[n], hidden);
+          }
         }
       }
 
@@ -43813,22 +43827,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               flow.setAttribute(&#39;data-tree-ancestors&#39;, shape.getAttribute(&#39;data-tree-ancestors&#39;));
             }
           }
-          function insertOverlay(node) {
-            var host = shape.parentNode;
-            var crossover = host &amp;&amp; host.getAttribute &amp;&amp; host.getAttribute(&#39;data-graph-role&#39;) === &#39;automatic-crossover&#39;;
-            var parent;
-            var before;
-            // Keep Live overlays outside crossover hosts so Director family
-            // restore does not treat a comet at rest opacity 0 as a ghost stroke.
-            if (crossover &amp;&amp; host.parentNode) {
-              parent = host.parentNode;
-              before = (anchor === shape ? host : anchor).nextSibling;
-              parent.insertBefore(node, before);
-            } else {
-              host.insertBefore(node, anchor.nextSibling);
-            }
-            anchor = node;
-          }
           function addPath(cls) {
             var flow = document.createElementNS(SVG_NS, &#39;path&#39;);
             flow.setAttribute(&#39;d&#39;, d);
@@ -43837,7 +43835,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             });
             flow.setAttribute(&#39;class&#39;, &#39;ambient-edge-flow ambient-flow-&#39; + cls);
             tagOverlay(flow);
-            insertOverlay(flow);
+            shape.parentNode.insertBefore(flow, anchor.nextSibling);
+            anchor = flow;
             return flow;
           }
           var wake = addPath(&#39;wake&#39;);
@@ -43903,7 +43902,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             if (shape.hasAttribute(&#39;transform&#39;)) ripple.setAttribute(&#39;transform&#39;, shape.getAttribute(&#39;transform&#39;));
             ripple.setAttribute(&#39;class&#39;, &#39;ambient-edge-flow ambient-flow-ripple&#39;);
             tagOverlay(ripple);
-            insertOverlay(ripple);
+            shape.parentNode.insertBefore(ripple, anchor.nextSibling);
             record.ripple = ripple;
           }
         });
@@ -50701,6 +50700,37 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       }
 
+      // Live comet keyframes rest at opacity 0. Family snapshots include those
+      // overlay paths as host children, so a restore sampled at rest looks like
+      // a missing stroke. Nudge running overlays into their fade-in window.
+      function reviveHostOverlays(overlays) {
+        var n;
+        var i;
+        var node;
+        var animations;
+        var timing;
+        var delay;
+        var duration;
+        var at;
+        for (n = 0; n &lt; overlays.length; n += 1) {
+          node = overlays[n];
+          if (!node || typeof node.getAnimations !== &#39;function&#39;) continue;
+          animations = node.getAnimations();
+          for (i = 0; i &lt; animations.length; i += 1) {
+            timing = animations[i].effect &amp;&amp; animations[i].effect.getComputedTiming
+              ? animations[i].effect.getComputedTiming()
+              : null;
+            duration = timing ? Number(timing.duration) : 0;
+            delay = timing ? Number(timing.delay) : 0;
+            if (!(duration &gt; 0) || !finiteNumber(duration)) continue;
+            if (!(delay &gt;= 0) || !finiteNumber(delay)) delay = 0;
+            at = delay + Math.min(160, duration * 0.06);
+            if (!finiteNumber(at)) continue;
+            try { animations[i].currentTime = at; } catch (_) {}
+          }
+        }
+      }
+
       function edgeFamily(el) {
         var host = el &amp;&amp; el.parentNode;
         var role = host &amp;&amp; host.getAttribute &amp;&amp; host.getAttribute(&#39;data-graph-role&#39;);
@@ -50727,9 +50757,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var node;
         var host = el &amp;&amp; el.parentNode;
         var role = host &amp;&amp; host.getAttribute &amp;&amp; host.getAttribute(&#39;data-graph-role&#39;);
-        var hostHidesFamily = Boolean(host &amp;&amp; (
-          role === &#39;automatic-crossover&#39; || host.querySelectorAll(&#39;[data-director-el=&quot;edge&quot;]&#39;).length === 1
-        ));
         for (n = 0; n &lt; family.length; n += 1) {
           node = family[n];
           if (d) node.setAttribute(&#39;d&#39;, d);
@@ -50742,20 +50769,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             node.style.pointerEvents = &#39;&#39;;
           }
         }
-        if (hostHidesFamily) {
+        if (host &amp;&amp; (role === &#39;automatic-crossover&#39; || host.querySelectorAll(&#39;[data-director-el=&quot;edge&quot;]&#39;).length === 1)) {
           if (hidden) {
             host.style.visibility = &#39;hidden&#39;;
             host.style.pointerEvents = &#39;none&#39;;
           } else {
             host.style.visibility = &#39;&#39;;
             host.style.pointerEvents = &#39;&#39;;
+            reviveHostOverlays(overlays);
           }
-        }
-        for (n = 0; n &lt; overlays.length; n += 1) {
-          // Host visibility clips overlays that still live inside the group.
-          // Overlays parked beside a crossover host need their own clip.
-          if (hostHidesFamily &amp;&amp; overlays[n].parentNode === host) continue;
-          paintOverlay(overlays[n], hidden);
+        } else {
+          // Grouped hosts hide the family through host visibility. Pausing
+          // grouped overlays with display:none resets comet opacity to 0.
+          for (n = 0; n &lt; overlays.length; n += 1) {
+            paintOverlay(overlays[n], hidden);
+          }
         }
       }
 

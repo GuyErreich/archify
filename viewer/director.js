@@ -289,6 +289,37 @@
         }
       }
 
+      // Live comet keyframes rest at opacity 0. Family snapshots include those
+      // overlay paths as host children, so a restore sampled at rest looks like
+      // a missing stroke. Nudge running overlays into their fade-in window.
+      function reviveHostOverlays(overlays) {
+        var n;
+        var i;
+        var node;
+        var animations;
+        var timing;
+        var delay;
+        var duration;
+        var at;
+        for (n = 0; n < overlays.length; n += 1) {
+          node = overlays[n];
+          if (!node || typeof node.getAnimations !== 'function') continue;
+          animations = node.getAnimations();
+          for (i = 0; i < animations.length; i += 1) {
+            timing = animations[i].effect && animations[i].effect.getComputedTiming
+              ? animations[i].effect.getComputedTiming()
+              : null;
+            duration = timing ? Number(timing.duration) : 0;
+            delay = timing ? Number(timing.delay) : 0;
+            if (!(duration > 0) || !finiteNumber(duration)) continue;
+            if (!(delay >= 0) || !finiteNumber(delay)) delay = 0;
+            at = delay + Math.min(160, duration * 0.06);
+            if (!finiteNumber(at)) continue;
+            try { animations[i].currentTime = at; } catch (_) {}
+          }
+        }
+      }
+
       function edgeFamily(el) {
         var host = el && el.parentNode;
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
@@ -315,9 +346,6 @@
         var node;
         var host = el && el.parentNode;
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
-        var hostHidesFamily = Boolean(host && (
-          role === 'automatic-crossover' || host.querySelectorAll('[data-director-el="edge"]').length === 1
-        ));
         for (n = 0; n < family.length; n += 1) {
           node = family[n];
           if (d) node.setAttribute('d', d);
@@ -330,20 +358,21 @@
             node.style.pointerEvents = '';
           }
         }
-        if (hostHidesFamily) {
+        if (host && (role === 'automatic-crossover' || host.querySelectorAll('[data-director-el="edge"]').length === 1)) {
           if (hidden) {
             host.style.visibility = 'hidden';
             host.style.pointerEvents = 'none';
           } else {
             host.style.visibility = '';
             host.style.pointerEvents = '';
+            reviveHostOverlays(overlays);
           }
-        }
-        for (n = 0; n < overlays.length; n += 1) {
-          // Host visibility clips overlays that still live inside the group.
-          // Overlays parked beside a crossover host need their own clip.
-          if (hostHidesFamily && overlays[n].parentNode === host) continue;
-          paintOverlay(overlays[n], hidden);
+        } else {
+          // Grouped hosts hide the family through host visibility. Pausing
+          // grouped overlays with display:none resets comet opacity to 0.
+          for (n = 0; n < overlays.length; n += 1) {
+            paintOverlay(overlays[n], hidden);
+          }
         }
       }
 
