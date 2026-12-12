@@ -680,10 +680,10 @@ test('disjoint vertical-channel intervals keep the same default rail', t => {
 // comparison is recorded in the PR evidence; SVG isolates renderer behavior
 // from unrelated future Viewer-template changes.
 for (const [name, mutate, expectedSha256] of [
-  ['standard-auto', diagram => { diagram.meta.quality_profile = 'standard'; }, '99637c1e91964415abeff668d89e7126ff12960d69d535a570f7a452b088f528'],
-  ['explicit-viewbox', diagram => { diagram.meta.viewBox = [1080, 720]; }, 'd738f4c38e336886aaf86bc769ea8b401e540da0f9566330b559408340968879'],
-  ['explicit-one-width', diagram => { diagram.nodes[0].width = 152; }, '0533eb9cfbd3a6a5bbd99c01342a3cf07429dc834fd2d446409eb35448a601ec'],
-  ['explicit-both', diagram => { diagram.meta.viewBox = [1080, 720]; diagram.nodes[0].width = 152; }, '0d2ee82e89eeb9e1c83e2002f72b004adfe876fb6d50dc91d465f8e778d3e8dd'],
+  ['standard-auto', diagram => { diagram.meta.quality_profile = 'standard'; }, '2daac43dc7d261b6569d5b9dfb22d61378360e81be28767a1598aaf289775457'],
+  ['explicit-viewbox', diagram => { diagram.meta.viewBox = [1080, 720]; }, '3cd820511883730f208880ed041bc0969d11151d23fd98481956ec974697c300'],
+  ['explicit-one-width', diagram => { diagram.nodes[0].width = 152; }, '61fefa4d93f58a872155c0b44c88b2412934e854d330856fd3e988977274ca21'],
+  ['explicit-both', diagram => { diagram.meta.viewBox = [1080, 720]; diagram.nodes[0].width = 152; }, 'f4f47cea88400a690b83cd8ba7a4ddecc163286ebfeff9fa6a1ea6a8eca61e3a'],
 ]) {
   test(`dev geometry compatibility outside default motion for ${name}`, t => {
     const diagram = smallFootprintDiagram({ id: 'f' });

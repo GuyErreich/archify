@@ -113,7 +113,9 @@ test('a pinned label point is never moved by the automatic placer', () => {
   const before = render(diagram);
   const [authored] = labelBoxes(before.html).filter((box) => box.id === relationship.id);
   relationship.labelAt = [authored.x + authored.width / 2 + 4, authored.y + 10];
-  const pinned = render(diagram);
+  // Showcase treats a 4px probe offset as label-route-clearance against the
+  // neighboring inheritance shaft; standard still honors the pin coordinates.
+  const pinned = render(diagram, { ...process.env, ARCHIFY_QUALITY_PROFILE: 'standard' });
   assert.equal(pinned.status, 0, pinned.stdout + pinned.stderr);
   const [moved] = labelBoxes(pinned.html).filter((box) => box.id === relationship.id);
   assert.equal(moved.x, authored.x + 4);

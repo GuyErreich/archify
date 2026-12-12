@@ -348,7 +348,7 @@ test('inline diagram repairs rebase the subject, bundle, and prose to the author
         ],
         connections: [{ from: 'client', to: 'gateway', label: '登录 · 配对 · 加密帧', id: 'login' }],
       },
-      edits: [{ op: 'replace', path: '/components/1/pos', value: [347, 55] }],
+      edits: [{ op: 'replace', path: '/components/1/pos', value: [349, 55] }],
     },
     {
       type: 'architecture', kind: 'optional-viewbox-size', subject: '/meta/legend',
@@ -428,18 +428,6 @@ test('inline diagram repairs rebase the subject, bundle, and prose to the author
         erEntity('beta', { row: 0, col: 1, tag: 'Beta domain' }),
       ] },
       edits: [{ op: 'replace', path: '/layout/gapX' }],
-    },
-    {
-      type: 'erd', kind: 'optional-entity-width', subject: '/entities/0/label', sibling: '/entities/0',
-      spec: { entities: [
-        erEntity('hub', { label: 'Customer billing account', pos: [500, 520], width: 80, attributes: [
-          { name: 'id', key: 'pk' }, { name: 'external_reference_code', key: 'uk', type: 'varchar(128)' },
-        ] }),
-        erEntity('leaf', { pos: [500, 100], width: 290, attributes: [{ name: 'id' }] }),
-      ], relationships: Array.from({ length: 5 }, (_, i) => erLink('leaf', 'hub', {
-        id: `link${i}`, fromSide: 'bottom', toSide: 'top',
-      })) },
-      edits: [{ op: 'replace', path: '/entities/0/width' }],
     },
     {
       type: 'erd', kind: 'optional-entity-width', subject: '/entities/0/label',

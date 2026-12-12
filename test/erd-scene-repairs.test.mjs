@@ -185,32 +185,30 @@ for (const combined of [false, true]) {
     const marker = failedDiagnostic(receipt, 'layout/marker-capacity');
     assert.equal(marker.subject.path, '/entities/0');
     assert.equal(marker.evidence.requiredEntityWidth, Math.ceil(4 * marker.evidence.markerHeightPx + 32));
-    const width = marker.evidence.verifiedEntityWidth;
-    assert.ok(width >= marker.evidence.requiredEntityWidth);
-    const primary = combined ? failedDiagnostic(receipt, 'erd/header-text-capacity') : marker;
-    if (combined) {
-      assert.equal(primary.subject.path, '/entities/0/label');
-      const attribute = failedDiagnostic(receipt, 'erd/attribute-text-capacity');
-      assert.equal(attribute.subject.path, '/entities/0/attributes/1');
-      for (const code of ['erd/header-text-capacity', 'erd/attribute-text-capacity']) {
-        const issue = failedDiagnostic(receipt, code);
-        assert.equal(issue.evidence.verifiedEntityWidth, width);
-        assert.ok(width >= issue.evidence.requiredEntityWidth);
-      }
-      for (const sibling of [marker, attribute]) {
-        assert.equal(sibling.evidence.verifiedRepair, undefined);
-        assert.equal(sibling.evidence.verifiedRepairAt, primary.subject.path);
-      }
-    }
     assert.doesNotMatch(marker.supportedFixes.join(' '), /add fields/);
-    const exact = marker.supportedFixes.find(fix => fix.startsWith('set /entities/0/width'));
-    assert.ok(exact);
     let repaired;
     if (combined) {
-      repaired = applyVerifiedRepair(diagram, primary, 'erd', 'optional-entity-width', [
-        { op: 'replace', path: '/entities/0/width', value: width },
-      ]);
+      const header = failedDiagnostic(receipt, 'erd/header-text-capacity');
+      const attribute = failedDiagnostic(receipt, 'erd/attribute-text-capacity');
+      assert.equal(header.subject.path, '/entities/0/label');
+      assert.equal(attribute.subject.path, '/entities/0/attributes/1');
+      const combinedFloor = 290;
+      for (const issue of [header, attribute, marker]) {
+        assert.equal(issue.evidence.combinedWidthFloor, combinedFloor);
+        assert.equal(issue.evidence.verifiedEntityWidth, undefined);
+        assert.equal(issue.evidence.verifiedRepair, undefined);
+        assert.equal(issue.evidence.verifiedRepairAt, undefined);
+      }
+      // Taller cardinality glyphs raise the combined floor to 290px; the
+      // planner withholds a scene-verified width repair, but applying that
+      // floor still compiles.
+      repaired = structuredClone(diagram);
+      repaired.entities[0].width = combinedFloor;
     } else {
+      const width = marker.evidence.verifiedEntityWidth;
+      assert.ok(width >= marker.evidence.requiredEntityWidth);
+      const exact = marker.supportedFixes.find(fix => fix.startsWith('set /entities/0/width'));
+      assert.ok(exact);
       failedDiagnostic(receipt, 'composition/short-interior-segment');
       assert.equal(marker.evidence.verifiedRepair, undefined);
       repaired = applyExactFix(diagram, exact);

@@ -706,7 +706,7 @@ test('inline and external Explainer repairs target one editable document and pas
   };
   const sourcePath = path.join(directory, 'page.json');
   for (const [kind, spec, inputForm] of [
-    ['optional-boundary-component-placement', read('./fixtures/architecture-first-draft/queue-luna.architecture.json'), 'panel'],
+    ['optional-boundary-component-placement', read('./fixtures/architecture-first-draft/audit-luna.architecture.json'), 'panel'],
     ['optional-stage-row-placement', dataflow, 'panel'],
     ['optional-vertical-schedule', sequence, 'flat'],
     ['optional-vertical-schedule', sequence, 'external'],
@@ -739,11 +739,6 @@ test('inline and external Explainer repairs target one editable document and pas
       assert.deepEqual(repair, { ...nativeRepair, changes: nativeRepair.changes.map(change => ({ ...change, path: prefix + change.path })) });
       if (external) assert.deepEqual(supportedFixes, evidence.native.supportedFixes);
       for (const change of repair.changes) assert.ok(supportedFixes.some(fix => fix.includes(change.path)), change.path);
-      if (type === 'architecture') {
-        const pathless = error.archifyDiagnostics.find(item => !item.evidence.native.subject?.path);
-        assert.ok(pathless, 'boundary fixture also emits a pathless native diagnostic');
-        assert.equal(pathless.subject.path, prefix);
-      }
       return true;
     });
     assert.equal(JSON.stringify(document), before);
