@@ -70,6 +70,7 @@ export const browserTestFiles = [
   'director-browser.test.mjs',
   'director-story-camera-browser.test.mjs',
   'director-mobile-live-browser.test.mjs',
+  'director-motion-live-sync-browser.test.mjs',
   'export-svg-delivery.test.mjs',
   // Benchmark observers and real export integration require this explicit Chrome lane.
   'diagram-quality-e2e-browser.test.mjs',
