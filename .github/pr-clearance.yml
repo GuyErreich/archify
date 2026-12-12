@@ -34,3 +34,6 @@ generated_globs:
   - "archify.zip"
   - "docs/gallery/manifest.json"
   - "examples/*.receipt.json"
+  - "archify/story/native-motion.js"
+  - "docs/assets/archify-live-proof.gif"
+  - "docs/assets/archify-live-proof.json"

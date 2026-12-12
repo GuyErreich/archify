@@ -859,7 +859,8 @@ later; its existence checks remain necessary. The final `syncVisibility()`,
 translation helpers and authored animation metadata stay in their existing sources.
 
 The interface is `capable` plus `pause`, `resume`, `toggle`, `setMode`, `mode`,
-`claim`, `release`, `suspend`, `isPaused`, `reducedMotion`, and `owner`. Capability is fixed from
+`claim`, `release`, `suspend`, `isPaused`, `reducedMotion`, `owner`, and
+`syncDirectorState`. Capability is fixed from
 the initial SVG `data-animation="trace"`. Non-trace pages hide the control, clear
 the existing root motion attributes, and return inert methods: false for pause/
 resume/toggle/release, zero for claim, still for modes, true for isPaused, an
@@ -876,6 +877,12 @@ ignored. An existing `still` value also stays Still. System suspension
 does not become a persisted user preference. Becoming live resumes continuous
 connection flow when no semantic owner is active; it does not restart Route
 playback or replay an already completed node entrance.
+`syncDirectorState(stateId)` replans relay `--flow-delay` / `--flow-cycle` /
+keyframes for the active Director topology (`ownsState` plus endpoints in that
+state) and locks running `.ambient-edge-flow` plus node-glow Web Animations to
+one `startTime` epoch. Hidden overlays stay `display: none` with
+`animation-play-state: paused` and gain no extra `data-*` attributes. Still and
+`prefers-reduced-motion` skip the lock and schedule no rAF.
 
 `reducedMotion()` reports the effective system-motion policy. An isolated render
 document may set `data-motion-render` on its root before initialization to seek
