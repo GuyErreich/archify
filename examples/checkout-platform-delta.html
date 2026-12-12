@@ -31052,20 +31052,39 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var namespace = &#39;http://www.w3.org/2000/svg&#39;;
       var finePointerQuery = window.matchMedia ? window.matchMedia(&#39;(hover: hover) and (pointer: fine)&#39;) : null;
       var MAX_LENS_FLOW_EDGES = 24;
+      var legendStateId = null;
 
-      function nodesById() {
+      function ownsDirectorState(el, stateId) {
+        var raw;
+        var parts;
+        var n;
+        if (stateId) {
+          raw = el.getAttribute(&#39;data-director-states&#39;) || &#39;&#39;;
+          if (raw) {
+            parts = raw.split(/\s+/);
+            for (n = 0; n &lt; parts.length; n += 1) {
+              if (parts[n] === stateId) return true;
+            }
+            return false;
+          }
+        }
+        return el.getAttribute(&#39;data-director-hidden&#39;) !== &#39;true&#39;;
+      }
+      function nodesById(stateId) {
         var byId = Object.create(null);
+        if (stateId == null) stateId = legendStateId;
         Array.prototype.forEach.call(svg.querySelectorAll(&#39;[data-node-id][data-node-kind]&#39;), function (node) {
           var id = node.getAttribute(&#39;data-node-id&#39;);
           if (!id || byId[id]) return;
-          if (node.getAttribute(&#39;data-director-hidden&#39;) === &#39;true&#39;) return;
+          if (!ownsDirectorState(node, stateId)) return;
           byId[id] = node;
         });
         return byId;
       }
-      function collectKinds() {
+      function collectKinds(stateId) {
         var kinds = {};
-        var byId = nodesById();
+        if (stateId == null) stateId = legendStateId;
+        var byId = nodesById(stateId);
         Object.keys(byId).forEach(function (id) {
           var node = byId[id];
           var value = node.getAttribute(&#39;data-node-kind&#39;) || &#39;neutral&#39;;
@@ -31076,14 +31095,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           return b.nodes.length - a.nodes.length || a.label.localeCompare(b.label);
         });
       }
-      function edgeGroups() {
+      function edgeGroups(stateId) {
         var groups = {};
+        if (stateId == null) stateId = legendStateId;
         Array.prototype.forEach.call(svg.querySelectorAll(&#39;[data-edge-from][data-edge-to]&#39;), function (edge) {
           var from;
           var to;
           var key;
           if (edge.hasAttribute(&#39;data-ambient-flow-overlay&#39;)) return;
-          if (edge.getAttribute(&#39;data-director-hidden&#39;) === &#39;true&#39;) return;
+          if (!ownsDirectorState(edge, stateId)) return;
           from = edge.getAttribute(&#39;data-edge-from&#39;);
           to = edge.getAttribute(&#39;data-edge-to&#39;);
           key = edge.getAttribute(&#39;data-edge-key&#39;) || [from, to, edge.getAttribute(&#39;data-edge-label&#39;) || &#39;&#39;].join(&#39;\u0000&#39;);
@@ -31206,14 +31226,51 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         syncLegendBar();
       }
 
-      function refreshLegendCounts() {
+      function enableLegendEntry(entry, kind, count, visibleLabel) {
+        var selected = selectedKinds.indexOf(kind) &gt;= 0;
+        entry.removeAttribute(&#39;data-legend-zero&#39;);
+        entry.setAttribute(&#39;role&#39;, &#39;button&#39;);
+        if (!entry.hasAttribute(&#39;tabindex&#39;)) {
+          entry.setAttribute(&#39;tabindex&#39;, legendEntries.length ? &#39;-1&#39; : &#39;0&#39;);
+        }
+        entry.setAttribute(&#39;aria-pressed&#39;, selected ? &#39;true&#39; : &#39;false&#39;);
+        entry.setAttribute(&#39;aria-haspopup&#39;, &#39;dialog&#39;);
+        entry.setAttribute(&#39;aria-controls&#39;, &#39;semantic-lens&#39;);
+        entry.setAttribute(&#39;aria-expanded&#39;, !panel.hidden &amp;&amp; lensOpener === entry ? &#39;true&#39; : &#39;false&#39;);
+        entry.setAttribute(&#39;aria-label&#39;, viewerCount(&#39;viewer.lens.legend.inspect&#39;, count, { label: visibleLabel }));
+        if (legendEntries.indexOf(entry) &lt; 0) legendEntries.push(entry);
+      }
+      function disableLegendEntry(entry, kind) {
+        var index = legendEntries.indexOf(entry);
+        var selectedIndex = selectedKinds.indexOf(kind);
+        if (focusedLegendEntry === entry) focusedLegendEntry = null;
+        if (hoveredLegendEntry === entry) hoveredLegendEntry = null;
+        if (activeLegendPreview === entry) clearLegendPreview();
+        if (lensOpener === entry &amp;&amp; !panel.hidden) close({ restoreFocus: false });
+        if (document.activeElement === entry &amp;&amp; typeof entry.blur === &#39;function&#39;) entry.blur();
+        entry.setAttribute(&#39;data-legend-zero&#39;, &#39;&#39;);
+        entry.removeAttribute(&#39;role&#39;);
+        entry.removeAttribute(&#39;tabindex&#39;);
+        entry.removeAttribute(&#39;aria-pressed&#39;);
+        entry.removeAttribute(&#39;aria-haspopup&#39;);
+        entry.removeAttribute(&#39;aria-controls&#39;);
+        entry.removeAttribute(&#39;aria-expanded&#39;);
+        entry.removeAttribute(&#39;aria-label&#39;);
+        entry.removeAttribute(&#39;data-legend-selected&#39;);
+        if (index &gt;= 0) legendEntries.splice(index, 1);
+        if (selectedIndex &gt;= 0) selectedKinds.splice(selectedIndex, 1);
+      }
+      function refreshLegendCounts(event) {
+        var stateId = event &amp;&amp; event.detail &amp;&amp; event.detail.to;
         var facts = {};
+        if (stateId) legendStateId = stateId;
+        var previousSelected = selectedKinds.slice();
         if (!legendBridge) {
           renderKinds();
           syncLegendBar();
           return;
         }
-        collectKinds().forEach(function (kind) { facts[kind.id] = kind; });
+        collectKinds(stateId).forEach(function (kind) { facts[kind.id] = kind; });
         Array.prototype.forEach.call(legendBridge.querySelectorAll(&#39;[data-legend-kind]&#39;), function (entry) {
           var kind = entry.getAttribute(&#39;data-legend-kind&#39;);
           var fact = facts[kind];
@@ -31222,16 +31279,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           var visibleLabel = entry.getAttribute(&#39;data-legend-label&#39;) || (fact &amp;&amp; fact.label) || kind;
           entry.setAttribute(&#39;data-legend-count&#39;, String(count));
           if (badgeText) badgeText.textContent = String(count);
-          if (!fact || !count) entry.setAttribute(&#39;data-legend-zero&#39;, &#39;&#39;);
-          else {
-            entry.removeAttribute(&#39;data-legend-zero&#39;);
-            if (entry.getAttribute(&#39;role&#39;) === &#39;button&#39;) {
-              entry.setAttribute(&#39;aria-label&#39;, viewerCount(&#39;viewer.lens.legend.inspect&#39;, count, { label: visibleLabel }));
-            }
-          }
+          if (count &gt; 0) enableLegendEntry(entry, kind, count, visibleLabel);
+          else disableLegendEntry(entry, kind);
         });
+        if (legendEntries.length) {
+          if (!legendEntries.some(function (item) { return item.getAttribute(&#39;tabindex&#39;) === &#39;0&#39;; })) {
+            legendEntries[0].setAttribute(&#39;tabindex&#39;, &#39;0&#39;);
+          }
+          legendBridge.setAttribute(&#39;role&#39;, legendEntries.length &gt;= 3 ? &#39;toolbar&#39; : &#39;group&#39;);
+        }
         layoutLegendBridge();
-        renderKinds();
+        if (previousSelected.join(&#39;\u0000&#39;) !== selectedKinds.join(&#39;\u0000&#39;)) applySelection({ updateUrl: false });
+        else renderKinds();
         syncLegendBar();
       }
 
@@ -55635,20 +55694,39 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var namespace = &#39;http://www.w3.org/2000/svg&#39;;
       var finePointerQuery = window.matchMedia ? window.matchMedia(&#39;(hover: hover) and (pointer: fine)&#39;) : null;
       var MAX_LENS_FLOW_EDGES = 24;
+      var legendStateId = null;
 
-      function nodesById() {
+      function ownsDirectorState(el, stateId) {
+        var raw;
+        var parts;
+        var n;
+        if (stateId) {
+          raw = el.getAttribute(&#39;data-director-states&#39;) || &#39;&#39;;
+          if (raw) {
+            parts = raw.split(/\s+/);
+            for (n = 0; n &lt; parts.length; n += 1) {
+              if (parts[n] === stateId) return true;
+            }
+            return false;
+          }
+        }
+        return el.getAttribute(&#39;data-director-hidden&#39;) !== &#39;true&#39;;
+      }
+      function nodesById(stateId) {
         var byId = Object.create(null);
+        if (stateId == null) stateId = legendStateId;
         Array.prototype.forEach.call(svg.querySelectorAll(&#39;[data-node-id][data-node-kind]&#39;), function (node) {
           var id = node.getAttribute(&#39;data-node-id&#39;);
           if (!id || byId[id]) return;
-          if (node.getAttribute(&#39;data-director-hidden&#39;) === &#39;true&#39;) return;
+          if (!ownsDirectorState(node, stateId)) return;
           byId[id] = node;
         });
         return byId;
       }
-      function collectKinds() {
+      function collectKinds(stateId) {
         var kinds = {};
-        var byId = nodesById();
+        if (stateId == null) stateId = legendStateId;
+        var byId = nodesById(stateId);
         Object.keys(byId).forEach(function (id) {
           var node = byId[id];
           var value = node.getAttribute(&#39;data-node-kind&#39;) || &#39;neutral&#39;;
@@ -55659,14 +55737,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           return b.nodes.length - a.nodes.length || a.label.localeCompare(b.label);
         });
       }
-      function edgeGroups() {
+      function edgeGroups(stateId) {
         var groups = {};
+        if (stateId == null) stateId = legendStateId;
         Array.prototype.forEach.call(svg.querySelectorAll(&#39;[data-edge-from][data-edge-to]&#39;), function (edge) {
           var from;
           var to;
           var key;
           if (edge.hasAttribute(&#39;data-ambient-flow-overlay&#39;)) return;
-          if (edge.getAttribute(&#39;data-director-hidden&#39;) === &#39;true&#39;) return;
+          if (!ownsDirectorState(edge, stateId)) return;
           from = edge.getAttribute(&#39;data-edge-from&#39;);
           to = edge.getAttribute(&#39;data-edge-to&#39;);
           key = edge.getAttribute(&#39;data-edge-key&#39;) || [from, to, edge.getAttribute(&#39;data-edge-label&#39;) || &#39;&#39;].join(&#39;\u0000&#39;);
@@ -55789,14 +55868,51 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         syncLegendBar();
       }
 
-      function refreshLegendCounts() {
+      function enableLegendEntry(entry, kind, count, visibleLabel) {
+        var selected = selectedKinds.indexOf(kind) &gt;= 0;
+        entry.removeAttribute(&#39;data-legend-zero&#39;);
+        entry.setAttribute(&#39;role&#39;, &#39;button&#39;);
+        if (!entry.hasAttribute(&#39;tabindex&#39;)) {
+          entry.setAttribute(&#39;tabindex&#39;, legendEntries.length ? &#39;-1&#39; : &#39;0&#39;);
+        }
+        entry.setAttribute(&#39;aria-pressed&#39;, selected ? &#39;true&#39; : &#39;false&#39;);
+        entry.setAttribute(&#39;aria-haspopup&#39;, &#39;dialog&#39;);
+        entry.setAttribute(&#39;aria-controls&#39;, &#39;semantic-lens&#39;);
+        entry.setAttribute(&#39;aria-expanded&#39;, !panel.hidden &amp;&amp; lensOpener === entry ? &#39;true&#39; : &#39;false&#39;);
+        entry.setAttribute(&#39;aria-label&#39;, viewerCount(&#39;viewer.lens.legend.inspect&#39;, count, { label: visibleLabel }));
+        if (legendEntries.indexOf(entry) &lt; 0) legendEntries.push(entry);
+      }
+      function disableLegendEntry(entry, kind) {
+        var index = legendEntries.indexOf(entry);
+        var selectedIndex = selectedKinds.indexOf(kind);
+        if (focusedLegendEntry === entry) focusedLegendEntry = null;
+        if (hoveredLegendEntry === entry) hoveredLegendEntry = null;
+        if (activeLegendPreview === entry) clearLegendPreview();
+        if (lensOpener === entry &amp;&amp; !panel.hidden) close({ restoreFocus: false });
+        if (document.activeElement === entry &amp;&amp; typeof entry.blur === &#39;function&#39;) entry.blur();
+        entry.setAttribute(&#39;data-legend-zero&#39;, &#39;&#39;);
+        entry.removeAttribute(&#39;role&#39;);
+        entry.removeAttribute(&#39;tabindex&#39;);
+        entry.removeAttribute(&#39;aria-pressed&#39;);
+        entry.removeAttribute(&#39;aria-haspopup&#39;);
+        entry.removeAttribute(&#39;aria-controls&#39;);
+        entry.removeAttribute(&#39;aria-expanded&#39;);
+        entry.removeAttribute(&#39;aria-label&#39;);
+        entry.removeAttribute(&#39;data-legend-selected&#39;);
+        if (index &gt;= 0) legendEntries.splice(index, 1);
+        if (selectedIndex &gt;= 0) selectedKinds.splice(selectedIndex, 1);
+      }
+      function refreshLegendCounts(event) {
+        var stateId = event &amp;&amp; event.detail &amp;&amp; event.detail.to;
         var facts = {};
+        if (stateId) legendStateId = stateId;
+        var previousSelected = selectedKinds.slice();
         if (!legendBridge) {
           renderKinds();
           syncLegendBar();
           return;
         }
-        collectKinds().forEach(function (kind) { facts[kind.id] = kind; });
+        collectKinds(stateId).forEach(function (kind) { facts[kind.id] = kind; });
         Array.prototype.forEach.call(legendBridge.querySelectorAll(&#39;[data-legend-kind]&#39;), function (entry) {
           var kind = entry.getAttribute(&#39;data-legend-kind&#39;);
           var fact = facts[kind];
@@ -55805,16 +55921,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           var visibleLabel = entry.getAttribute(&#39;data-legend-label&#39;) || (fact &amp;&amp; fact.label) || kind;
           entry.setAttribute(&#39;data-legend-count&#39;, String(count));
           if (badgeText) badgeText.textContent = String(count);
-          if (!fact || !count) entry.setAttribute(&#39;data-legend-zero&#39;, &#39;&#39;);
-          else {
-            entry.removeAttribute(&#39;data-legend-zero&#39;);
-            if (entry.getAttribute(&#39;role&#39;) === &#39;button&#39;) {
-              entry.setAttribute(&#39;aria-label&#39;, viewerCount(&#39;viewer.lens.legend.inspect&#39;, count, { label: visibleLabel }));
-            }
-          }
+          if (count &gt; 0) enableLegendEntry(entry, kind, count, visibleLabel);
+          else disableLegendEntry(entry, kind);
         });
+        if (legendEntries.length) {
+          if (!legendEntries.some(function (item) { return item.getAttribute(&#39;tabindex&#39;) === &#39;0&#39;; })) {
+            legendEntries[0].setAttribute(&#39;tabindex&#39;, &#39;0&#39;);
+          }
+          legendBridge.setAttribute(&#39;role&#39;, legendEntries.length &gt;= 3 ? &#39;toolbar&#39; : &#39;group&#39;);
+        }
         layoutLegendBridge();
-        renderKinds();
+        if (previousSelected.join(&#39;\u0000&#39;) !== selectedKinds.join(&#39;\u0000&#39;)) applySelection({ updateUrl: false });
+        else renderKinds();
         syncLegendBar();
       }
 
