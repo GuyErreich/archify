@@ -263,6 +263,7 @@ test('cli: guide lists all scenario recipes by diagram type', () => {
     assert.match(result.stdout, new RegExp(`\\[${type}\\]`));
   }
   assert.match(result.stdout, /architecture-evolution\s+\[architecture\]/);
+  assert.match(result.stdout, /interactive-story\s+\[architecture\]/);
 });
 
 test('cli: guide looks up architecture-evolution by id and in the JSON catalog', () => {
@@ -271,15 +272,18 @@ test('cli: guide looks up architecture-evolution by id and in the JSON catalog',
   const listed = JSON.parse(catalog.stdout);
   assert.equal(listed.mode, 'list');
   assert.equal(listed.recipes.length, SCENARIO_RECIPES.length);
-  assert.equal(listed.recipes.some((recipe) => recipe.id === 'architecture-evolution'), true);
 
-  const detail = run(['guide', 'architecture-evolution', '--json']);
-  assert.equal(detail.status, 0, detail.stderr);
-  const parsed = JSON.parse(detail.stdout);
-  assert.equal(parsed.ok, true);
-  assert.equal(parsed.confidence, 'high');
-  assert.equal(parsed.recommendation.id, 'architecture-evolution');
-  assert.equal(parsed.recommendation.type, 'architecture');
+  for (const id of ['architecture-evolution', 'interactive-story']) {
+    assert.equal(listed.recipes.some((recipe) => recipe.id === id), true, id);
+
+    const detail = run(['guide', id, '--json']);
+    assert.equal(detail.status, 0, `${id}: ${detail.stderr}`);
+    const parsed = JSON.parse(detail.stdout);
+    assert.equal(parsed.ok, true, id);
+    assert.equal(parsed.confidence, 'high', id);
+    assert.equal(parsed.recommendation.id, id);
+    assert.equal(parsed.recommendation.type, 'architecture', id);
+  }
 });
 
 test('cli: guide recommends a scenario as structured json', () => {

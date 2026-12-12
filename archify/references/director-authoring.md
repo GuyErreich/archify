@@ -91,7 +91,7 @@ Repair from the CLI diagnostic `code` / `supportedFixes`. Do not hand-edit the c
 
 ## 5. Bind Story (optional)
 
-After compile, attach a walkthrough with `story interactive` (or `story validate` / `stage` / `video` on a choreography that cites the compiled HTML). Director fields on a step:
+After compile, attach a walkthrough with `story interactive` (or `story validate` / `stage` / `video` on a choreography that cites the compiled HTML). Follow [Interactive Story authoring](interactive-story-authoring.md) for `panel`, `floatingCallout`, `camera`, and `card.anchor`. Director fields on a step:
 
 | Field | Contract |
 |---|---|

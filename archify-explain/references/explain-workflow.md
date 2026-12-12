@@ -25,6 +25,11 @@ node <archify-explain-root>/bin/archify-explain.mjs story interactive <native.ht
 
 # Render a base native diagram when no Viewer HTML exists yet
 node <archify-explain-root>/bin/archify-explain.mjs finalize <type> <diagram.json> <out.html>
+
+# Architecture evolution / option comparison / multi-stage topology (ArchifyDirector)
+node <archify-explain-root>/bin/archify-explain.mjs director states.json <out.html>
+node <archify-explain-root>/bin/archify-explain.mjs director --before before.json --after after.json <out.html> --mode diff
+node <archify-explain-root>/bin/archify-explain.mjs director architecture --before before.json --after after.json --quality showcase --repo-root <repo>
 ```
 
 Compile with the default unified `'stage'` layout. Do not pass `--layout` and do not ask the reader to pick a layout. `stage` is the sole unified compile layout; `stepper`, `popover`, and `rail` are deprecated aliases the compiler still accepts for backward compatibility only.
@@ -37,7 +42,7 @@ The wrapper never downloads or installs anything. If it exits with `archify-expl
 
 ## Hard Gate — First-idea proposal
 
-Present a concise first-idea outline, then **STOP** and **Wait for explicit approval**. Do not write the full choreography JSON and do not run `story interactive` until the user approves.
+Present a concise first-idea outline, then **STOP** and **Wait for explicit approval**. Do not write the full choreography JSON and do not run `story interactive` until the user approves. Do not write `states.json` and do not run `director` until the user approves.
 
 ### First-idea proposal template
 
@@ -50,10 +55,52 @@ Step arc (3–7, max 9):
   2. …
   N. See the whole path — overview, explanation card only
 Planned overlays: <per step: none | panel:code-diff | panel:precedence | panel:data | floatingCallout>
+Director: <none | diff: before→after | switch: id,id,…>
 Live viewer controls: visual identity (S), page layout Stage/Split/Dock (L), and light/dark theme (T) are live-switchable in the toolbar once opened.
 ```
 
-Keep the outline short. After explicit approval, omit `meta.visual_preset` unless the prompt named `classic`, `signal-flow`, `blueprint`, or `editorial`, then build the base diagram, author the full choreography, and compile.
+Keep the outline short. After explicit approval, omit `meta.visual_preset` unless the prompt named `classic`, `signal-flow`, `blueprint`, or `editorial`, then build the base diagram, author the full choreography, and compile. When Director is planned, author `states.json` and compile ArchifyDirector before Story.
+
+## Director (evolution / options / stages)
+
+Use this path when the walkthrough is **architecture evolution**, **option comparison**, or a **multi-stage topology**. Compile with `archify director` through this wrapper. Do not author two standalone HTML files and ask the reader to flip tabs. Follow [Director authoring](../../archify/references/director-authoring.md) (`archify/references/director-authoring.md`).
+
+1. **Author `states.json`** — 2–12 states; each has `diagram` or `file` (`source` aliases `file`). Two snapshots → `mode: "diff"` (`before` → `after`). Three or more named stages → `mode: "switch"`. Override with `"mode"` or `--mode diff|switch`. State `id` matches `^[a-zA-Z][a-zA-Z0-9_-]*$`. Keep sibling JSON next to `states.json`. POSIX-relative paths only.
+2. **One preset per pair** — every `fromId>toId` gets exactly one of `standard`, `insert-between`, `swap-in-place`, `expand-fanout`, `collapse-merge`, `instant`. Do not set both `transitions["a>b"]` and `states[b].transition` for the same pair.
+3. **Compile** — run from the directory that holds the JSON. Confirm exit 0, the printed path exists, and the HTML contains `<script id="archify-states-data" type="application/json">`. `--before` and `--after` must be used together; they mint states `before` / `after`.
+4. **Bind Story** — `step.state`, `step.switchOptions` (2–6 unique compiled ids), `step.transition` (preset string; not choreography `from` / `shared`), `step.statePanels` (compiled id → `code-diff` | `precedence` | `data`). Frame with `stepCamera.frame` (`tight` | `balanced` | `wide` | `overview`) and `keepInView` (node/frame ids, max 24). Cite ids only; pixel camera keys fail closed.
+5. **Never Double-Chrome** — Story that uses `state` / `switchOptions` / `statePanels` owns the switcher. Do not add a second pill bar, Replay control, or badge toggle. Then compile `story interactive` against the Director HTML.
+
+```json
+{
+  "title": "Checkout evolution",
+  "mode": "diff",
+  "defaultState": "before",
+  "output": "evolution.html",
+  "transitions": { "before>after": "insert-between" },
+  "states": [
+    { "id": "before", "label": "Before", "file": "before.json" },
+    { "id": "after", "label": "After", "file": "after.json", "summary": "LB sits on the HTTPS hop." }
+  ]
+}
+```
+
+```json
+{
+  "id": "seeAfter",
+  "title": "After the split",
+  "body": "The load balancer sits on the HTTPS hop so the API no longer faces the client.",
+  "state": "after",
+  "switchOptions": ["before", "after"],
+  "transition": "insert-between",
+  "statePanels": {
+    "after": { "type": "data", "title": "After", "rows": [{ "key": "hop", "value": "client to lb to api" }] }
+  },
+  "camera": { "frame": "balanced", "keepInView": ["client", "lb", "api"] }
+}
+```
+
+Ordinary single-topology progressive reveal still uses one native diagram and `story interactive` without Director fields.
 
 ## Choreography fields that matter
 
@@ -62,7 +109,7 @@ Interactive compile accepts a `story-choreography` document (`schema_version: 1`
 - omit `layout`, or set `"layout": "stage"`; deprecated `stepper` / `popover` / `rail` compile as `stage`
 - `views[]`: `{ id, type, diagram }` or `{ id, type, input }` pointing at native HTML or diagram JSON
 - `callouts`: per-node badge map (`{ "<nodeId>": { "text": "NEW", "tone": "added" } }`). Not the floating overlay.
-- `steps[]`: `id`, `view`, `title`, `body` (never `explanation` on a step), `visible`, `highlight` (falls back to `focus`), `trace` (`edges`, optional `pulse`), optional `storyNotes`, `camera`, `card`, `panel`, `floatingCallout`
+- `steps[]`: `id`, `view`, `title`, `body` (never `explanation` on a step), `visible`, `highlight` (falls back to `focus`), `trace` (`edges`, optional `pulse`), optional `storyNotes`, `camera`, `card`, `panel`, `floatingCallout`. On Director HTML also `step.state`, `step.switchOptions`, `step.transition` (preset string), `step.statePanels`, `stepCamera.frame`, `keepInView`.
 
 Put invariant node `explanation` on the diagram nodes (architecture `components`, workflow `nodes`, lifecycle `states`, and the other native types that accept it). Per-step notes go on the step as `storyNotes: { "<nodeId>": "…" }` or on `elements.<id>.storyNotes.<stepId>`.
 
@@ -453,12 +500,13 @@ Bottom-line first. No filler such as "This component is responsible for…".
 ## Quality gate before delivery
 
 0. Confirm the first-idea Hard Gate received explicit approval. Do not compile without it.
-1. Compile with the wrapper (`story interactive`) using default unified `'stage'` layout. Do not pass `--layout`.
+1. Compile with the wrapper (`story interactive`) using default unified `'stage'` layout. Do not pass `--layout`. For Director, compile `director` first, then `story interactive` against that HTML.
 2. Confirm exit status 0.
 3. Confirm stderr has **zero** `MISSING_EXPLANATION` warnings.
 4. Confirm every step traces at least one labeled edge (or an explicit first-step establish of the starting node, then traces from step 2).
 5. Confirm copy stays inside the length and voice rules above.
-6. Confirm `camera` and `card.anchor` leave the active nodes in the clear safe zone, with zero overlap against the explanation card, panel, or `floatingCallout`.
+6. Confirm `camera` and `card.anchor` leave the active nodes in the clear safe zone, with zero overlap against the explanation card, panel, or `floatingCallout`. On Director HTML, confirm `stepCamera.frame` and `keepInView` cite ids only.
 7. Confirm each step has at most one secondary overlay (`panel` XOR `floatingCallout`), and the final overview step has none.
+8. If Director: confirm `#archify-states-data`, one preset per pair, Story bindings (`step.state`, `step.switchOptions`, `step.transition`, `step.statePanels`), and Never Double-Chrome.
 
 If the core Skill is missing, stop. Report `archify-explain/core-skill-missing` and the suggested install command. Do not auto-install.
