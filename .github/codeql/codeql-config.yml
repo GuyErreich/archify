@@ -5,4 +5,5 @@ paths-ignore:
   - archify/assets/template.html
   - 'examples/**/*.html'
   - docs/gallery.html
+  - docs/guide.html
   - 'docs/gallery/**'
