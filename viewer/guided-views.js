@@ -1181,7 +1181,7 @@
         if (!view) return;
 
         var nodeList = Array.prototype.slice.call(svg.querySelectorAll('[data-node-id]'));
-        var edgeList = Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]'));
+        var edgeList = Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay])'));
         var byId = Object.create(null);
         nodeList.forEach(function (node) { byId[node.getAttribute('data-node-id')] = node; });
         storySteps = view.focus.map(function (_, index) { return storyStep(view, index, edgeList, byId); });

@@ -173,3 +173,64 @@ html[data-preset="blueprint"] .semantic-lens-kind { border-radius: 0.12rem; }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+.diagram-legend-bar {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .diagram-container svg g[data-legend] {
+    display: none;
+  }
+  .diagram-legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.625rem;
+    width: 100%;
+    max-width: 100%;
+    margin: 0.5rem 0 0;
+    padding: 0;
+  }
+  .diagram-legend-bar [data-legend-kind] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 1.75rem;
+    padding: 0.2rem 0.55rem 0.2rem 0.4rem;
+    border: 1px solid color-mix(in srgb, var(--lens-color, var(--external-stroke)) 28%, var(--panel-border));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--panel) 82%, transparent);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.6875rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .diagram-legend-bar [data-legend-kind][aria-pressed="true"] {
+    border-color: color-mix(in srgb, var(--lens-color, var(--external-stroke)) 72%, var(--panel-border));
+    background: color-mix(in srgb, var(--lens-color, var(--external-stroke)) 12%, var(--panel));
+  }
+  .diagram-legend-bar [data-legend-kind][data-legend-zero],
+  .diagram-legend-bar [data-legend-kind]:disabled {
+    opacity: 0.44;
+    cursor: default;
+  }
+  .diagram-legend-dot {
+    flex: none;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--lens-color, var(--external-stroke));
+  }
+  .diagram-legend-label {
+    color: var(--text);
+    font-weight: 550;
+    white-space: nowrap;
+  }
+  .diagram-legend-count {
+    color: var(--lens-color, var(--external-stroke));
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+

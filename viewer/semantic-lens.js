@@ -16,6 +16,7 @@
       var copyBtn = document.getElementById('semantic-lens-copy');
       var clearBtn = document.getElementById('semantic-lens-clear');
       var legendBridge = svg.querySelector('[data-legend-bridge]');
+      var legendBar = null;
       var legendEntries = [];
       var hoveredLegendEntry = null;
       var focusedLegendEntry = null;
@@ -30,7 +31,9 @@
         var byId = Object.create(null);
         Array.prototype.forEach.call(svg.querySelectorAll('[data-node-id][data-node-kind]'), function (node) {
           var id = node.getAttribute('data-node-id');
-          if (id && !byId[id]) byId[id] = node;
+          if (!id || byId[id]) return;
+          if (node.getAttribute('data-director-hidden') === 'true') return;
+          byId[id] = node;
         });
         return byId;
       }
@@ -50,9 +53,14 @@
       function edgeGroups() {
         var groups = {};
         Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to]'), function (edge) {
-          var from = edge.getAttribute('data-edge-from');
-          var to = edge.getAttribute('data-edge-to');
-          var key = edge.getAttribute('data-edge-key') || [from, to, edge.getAttribute('data-edge-label') || ''].join('\u0000');
+          var from;
+          var to;
+          var key;
+          if (edge.hasAttribute('data-ambient-flow-overlay')) return;
+          if (edge.getAttribute('data-director-hidden') === 'true') return;
+          from = edge.getAttribute('data-edge-from');
+          to = edge.getAttribute('data-edge-to');
+          key = edge.getAttribute('data-edge-key') || [from, to, edge.getAttribute('data-edge-label') || ''].join('\u0000');
           if (!groups[key]) groups[key] = { key: key, from: from, to: to, members: [] };
           groups[key].members.push(edge);
         });
@@ -168,6 +176,98 @@
           entry.setAttribute('aria-expanded', !panel.hidden && lensOpener === entry ? 'true' : 'false');
           if (selected) entry.setAttribute('data-legend-selected', '');
           else entry.removeAttribute('data-legend-selected');
+        });
+        syncLegendBar();
+      }
+
+      function refreshLegendCounts() {
+        var facts = {};
+        if (!legendBridge) {
+          renderKinds();
+          syncLegendBar();
+          return;
+        }
+        collectKinds().forEach(function (kind) { facts[kind.id] = kind; });
+        Array.prototype.forEach.call(legendBridge.querySelectorAll('[data-legend-kind]'), function (entry) {
+          var kind = entry.getAttribute('data-legend-kind');
+          var fact = facts[kind];
+          var count = fact ? fact.nodes.length : 0;
+          var badgeText = entry.querySelector('[data-legend-count-badge] text');
+          var visibleLabel = entry.getAttribute('data-legend-label') || (fact && fact.label) || kind;
+          entry.setAttribute('data-legend-count', String(count));
+          if (badgeText) badgeText.textContent = String(count);
+          if (!fact || !count) entry.setAttribute('data-legend-zero', '');
+          else {
+            entry.removeAttribute('data-legend-zero');
+            if (entry.getAttribute('role') === 'button') {
+              entry.setAttribute('aria-label', viewerCount('viewer.lens.legend.inspect', count, { label: visibleLabel }));
+            }
+          }
+        });
+        layoutLegendBridge();
+        renderKinds();
+        syncLegendBar();
+      }
+
+      function mountLegendBar() {
+        var kinds;
+        if (legendBar || !legendBridge || html.getAttribute('data-embed') === 'true') return;
+        if (!container || !container.parentNode) return;
+        kinds = legendBridge.querySelectorAll('[data-legend-kind]');
+        if (!kinds.length) return;
+        legendBar = document.createElement('div');
+        legendBar.className = 'diagram-legend-bar no-print';
+        legendBar.setAttribute('data-legend-bar', '');
+        legendBar.setAttribute('role', kinds.length >= 3 ? 'toolbar' : 'group');
+        legendBar.setAttribute('aria-label', viewerText('viewer.lens.legend'));
+        Array.prototype.forEach.call(kinds, function (entry) {
+          var kind = entry.getAttribute('data-legend-kind');
+          var pill = document.createElement('button');
+          var dot = document.createElement('span');
+          var label = document.createElement('span');
+          var count = document.createElement('span');
+          pill.type = 'button';
+          pill.setAttribute('data-legend-kind', kind);
+          pill.setAttribute('data-legend-count', entry.getAttribute('data-legend-count') || '0');
+          pill.style.setProperty('--lens-color', 'var(--' + kind + '-stroke)');
+          dot.className = 'diagram-legend-dot';
+          dot.setAttribute('aria-hidden', 'true');
+          label.className = 'diagram-legend-label';
+          label.textContent = entry.getAttribute('data-legend-label') || kind;
+          count.className = 'diagram-legend-count';
+          count.setAttribute('data-legend-count-value', '');
+          count.textContent = entry.getAttribute('data-legend-count') || '0';
+          pill.appendChild(dot);
+          pill.appendChild(label);
+          pill.appendChild(count);
+          pill.addEventListener('click', function () {
+            var match = legendBridge.querySelector('[data-legend-kind="' + kind + '"]');
+            if (match && match.getAttribute('role') === 'button') activateLegendEntry(match);
+          });
+          legendBar.appendChild(pill);
+        });
+        container.parentNode.insertBefore(legendBar, container.nextSibling);
+        syncLegendBar();
+      }
+
+      function syncLegendBar() {
+        if (!legendBar || !legendBridge) return;
+        Array.prototype.forEach.call(legendBar.querySelectorAll('[data-legend-kind]'), function (pill) {
+          var kind = pill.getAttribute('data-legend-kind');
+          var entry = legendBridge.querySelector('[data-legend-kind="' + kind + '"]');
+          var count = entry ? (entry.getAttribute('data-legend-count') || '0') : '0';
+          var selected = selectedKinds.indexOf(kind) >= 0;
+          var value = pill.querySelector('[data-legend-count-value]');
+          var visibleLabel = entry && (entry.getAttribute('data-legend-label') || kind);
+          pill.setAttribute('data-legend-count', count);
+          if (value) value.textContent = count;
+          pill.setAttribute('aria-pressed', selected ? 'true' : 'false');
+          if (count === '0') pill.setAttribute('data-legend-zero', '');
+          else pill.removeAttribute('data-legend-zero');
+          if (visibleLabel) {
+            pill.setAttribute('aria-label', viewerCount('viewer.lens.legend.inspect', Number(count) || 0, { label: visibleLabel }));
+          }
+          pill.disabled = !entry || entry.getAttribute('role') !== 'button';
         });
       }
       function clearLegendPreview() {
@@ -553,6 +653,7 @@
 
       trigger.addEventListener('click', toggle);
       if (decorateLegendBridge()) {
+        mountLegendBar();
         legendBridge.addEventListener('click', function (event) {
           var entry = event.target.closest('[data-legend-kind][role="button"]');
           if (entry) activateLegendEntry(entry);
@@ -638,7 +739,7 @@
         var clickedInside = eventPath.indexOf(panel) >= 0 || panel.contains(event.target);
         var clickedLauncher = event.target === trigger || legendEntries.some(function (entry) {
           return event.target === entry || entry.contains(event.target);
-        });
+        }) || (legendBar && legendBar.contains(event.target));
         if (!panel.hidden && !clickedInside && !clickedLauncher) close({ restoreFocus: false });
       });
       window.addEventListener('hashchange', syncFromHash);
@@ -648,6 +749,9 @@
       });
       renderKinds();
       syncFromHash();
+      document.addEventListener('archify:state-change', refreshLegendCounts);
+      document.addEventListener('archify:state-settled', refreshLegendCounts);
+      if (html.getAttribute('data-director-ready') === 'true') refreshLegendCounts();
 
       return {
         open: open,

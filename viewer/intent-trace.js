@@ -18,7 +18,7 @@
         return Array.prototype.slice.call(svg.querySelectorAll('[data-node-id]'));
       }
       function edges() {
-        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]'));
+        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay])'));
       }
       function nodeLabel(node, fallback) {
         return node.getAttribute('data-node-label') ||

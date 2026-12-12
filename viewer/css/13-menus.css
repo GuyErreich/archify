@@ -982,6 +982,34 @@ html[data-ambient-motion="running"][data-motion="live"]:not([data-motion-owner])
   }
 }
 
+@media (max-width: 560px) {
+  .diagram-nav {
+    right: 0.5rem;
+    max-width: calc(100% - 1rem);
+    padding: 0.2rem;
+  }
+  .diagram-nav button {
+    min-width: 2.25rem;
+    height: 2.5rem;
+    padding: 0 0.25rem;
+  }
+  .diagram-nav [data-view="reset"] { min-width: 3.1rem; }
+  .diagram-nav [data-view="reset"][data-detail-visible] { min-width: 3.1rem; }
+  .diagram-nav #btn-node-finder,
+  .diagram-nav [data-view="out"] {
+    margin-left: 0.25rem;
+  }
+  .diagram-nav #btn-route-probe,
+  .diagram-nav #btn-overview-map,
+  .diagram-nav #btn-semantic-lens {
+    font-size: 0;
+    gap: 0;
+    padding-inline: 0;
+    justify-content: center;
+    min-width: 2.25rem;
+  }
+}
+
 @media (max-width: 420px) {
   .export-menu-section { grid-template-columns: 1fr; }
   .export-menu-heading,

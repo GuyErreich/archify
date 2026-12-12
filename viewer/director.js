@@ -117,6 +117,22 @@
         return false;
       }
 
+      function edgeEndpointsInState(el, stateId) {
+        var from = el.getAttribute('data-edge-from');
+        var to = el.getAttribute('data-edge-to');
+        var state;
+        if (!from && !to) return true;
+        state = stateById[stateId];
+        if (!state || !state.nodes) return false;
+        if (from && !state.nodes[from]) return false;
+        if (to && !state.nodes[to]) return false;
+        return true;
+      }
+
+      function edgeActiveInState(el, stateId) {
+        return ownsState(el, stateId) && edgeEndpointsInState(el, stateId);
+      }
+
       function nodeEls() {
         return svg.querySelectorAll('[data-director-el="node"][data-node-id]');
       }
@@ -241,6 +257,40 @@
         else el.style.opacity = String(next);
       }
 
+      function overlayFamily(el) {
+        var key = el && el.getAttribute('data-director-key');
+        var out = [];
+        var nodes;
+        var n;
+        if (!key) return out;
+        nodes = svg.querySelectorAll('[data-ambient-flow-overlay][data-director-key]');
+        for (n = 0; n < nodes.length; n += 1) {
+          if (nodes[n].getAttribute('data-director-key') === key) out.push(nodes[n]);
+        }
+        return out;
+      }
+
+      function mergeOverlayFamily(el, members) {
+        var overlays = overlayFamily(el);
+        var out = members && members.length ? members.slice() : [el];
+        var n;
+        var i;
+        var node;
+        var found;
+        for (n = 0; n < overlays.length; n += 1) {
+          node = overlays[n];
+          found = false;
+          for (i = 0; i < out.length; i += 1) {
+            if (out[i] === node) {
+              found = true;
+              break;
+            }
+          }
+          if (!found) out.push(node);
+        }
+        return out;
+      }
+
       function edgeFamily(el) {
         var host = el && el.parentNode;
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
@@ -248,13 +298,26 @@
         var kids;
         var out;
         var n;
-        if (!host || host === svg) return [el];
+        if (!host || host === svg) return mergeOverlayFamily(el, [el]);
         edges = host.querySelectorAll('[data-director-el="edge"]');
-        if (role !== 'automatic-crossover' && edges.length !== 1) return [el];
+        if (role !== 'automatic-crossover' && edges.length !== 1) return mergeOverlayFamily(el, [el]);
         kids = host.querySelectorAll('path, line, polyline');
         out = [];
         for (n = 0; n < kids.length; n += 1) out.push(kids[n]);
-        return out.length ? out : [el];
+        return mergeOverlayFamily(el, out.length ? out : [el]);
+      }
+
+      function paintOverlay(node, hidden, d) {
+        if (d && node.tagName && node.tagName.toLowerCase() === 'path') node.setAttribute('d', d);
+        if (hidden) {
+          node.style.display = 'none';
+          node.style.animationPlayState = 'paused';
+          node.setAttribute('data-director-hidden', 'true');
+        } else {
+          node.style.display = '';
+          node.style.animationPlayState = '';
+          node.removeAttribute('data-director-hidden');
+        }
       }
 
       function paintEdgeFamily(el, opacity, hidden, d) {
@@ -265,6 +328,10 @@
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
         for (n = 0; n < family.length; n += 1) {
           node = family[n];
+          if (node.hasAttribute && node.hasAttribute('data-ambient-flow-overlay')) {
+            paintOverlay(node, hidden, d);
+            continue;
+          }
           if (d) node.setAttribute('d', d);
           setOpacity(node, opacity);
           if (hidden) {
@@ -361,6 +428,9 @@
           for (n = 0; n < groups[g].length; n += 1) {
             el = groups[g][n];
             visible = ownsState(el, stateId);
+            if (el.getAttribute('data-director-el') === 'edge') {
+              visible = visible && edgeEndpointsInState(el, stateId);
+            }
             if (visible) el.removeAttribute('data-director-hidden');
             else el.setAttribute('data-director-hidden', 'true');
             if (el.getAttribute('data-director-el') === 'edge') {
@@ -392,6 +462,100 @@
         var state = stateById[stateId];
         if (!state) return null;
         return { nodes: copyBoxes(state.nodes), frames: copyBoxes(state.frames) };
+      }
+
+      function poseFromBoxes(boxes) {
+        var metrics = Archify.view && typeof Archify.view.contentMetrics === 'function'
+          ? Archify.view.contentMetrics()
+          : null;
+        var vb = svg.viewBox && svg.viewBox.baseVal;
+        var minX = null;
+        var minY = null;
+        var maxX = null;
+        var maxY = null;
+        var n;
+        var box;
+        var x;
+        var y;
+        var width;
+        var height;
+        var bounds;
+        var padding;
+        var left;
+        var right;
+        var top;
+        var bottom;
+        var targetScale;
+        if (!metrics || !vb || !(vb.width > 0) || !(vb.height > 0)) return null;
+        for (n = 0; n < boxes.length; n += 1) {
+          box = boxes[n];
+          if (!box) continue;
+          x = box.x;
+          y = box.y;
+          width = box.width;
+          height = box.height;
+          if (!finiteNumber(x) || !finiteNumber(y) || !finiteNumber(width) || !finiteNumber(height)) continue;
+          if (minX === null) {
+            minX = x;
+            minY = y;
+            maxX = x + width;
+            maxY = y + height;
+          } else {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x + width > maxX) maxX = x + width;
+            if (y + height > maxY) maxY = y + height;
+          }
+        }
+        if (minX === null) return null;
+        bounds = {
+          x: metrics.offsetX + (minX - vb.x) * metrics.scale,
+          y: metrics.offsetY + (minY - vb.y) * metrics.scale,
+          width: Math.max(1, (maxX - minX) * metrics.scale),
+          height: Math.max(1, (maxY - minY) * metrics.scale)
+        };
+        padding = 48;
+        left = padding;
+        right = metrics.width - padding;
+        top = padding;
+        bottom = metrics.height - Math.max(padding, 72);
+        if (!(right > left) || !(bottom > top) || !(bounds.width > 0) || !(bounds.height > 0)) {
+          return { x: 0, y: 0, scale: 1, mode: 'semantic' };
+        }
+        targetScale = Math.min((right - left) / bounds.width, (bottom - top) / bounds.height) * 0.9;
+        if (!finiteNumber(targetScale) || targetScale < 1.08) targetScale = 1;
+        if (targetScale > 2.15) targetScale = 2.15;
+        return {
+          scale: Math.round(targetScale * 100) / 100,
+          x: (left + right) / 2 - (bounds.x + bounds.width / 2) * targetScale,
+          y: (top + bottom) / 2 - (bounds.y + bounds.height / 2) * targetScale,
+          mode: 'semantic'
+        };
+      }
+
+      function frameStateCamera(stateId, instant) {
+        var state;
+        var boxes;
+        var id;
+        var pose;
+        if (storyOwnsChrome()) return;
+        if (!Archify.view || typeof Archify.view.frameTo !== 'function') return;
+        state = stateById[stateId];
+        if (!state) return;
+        boxes = [];
+        for (id in (state.nodes || {})) {
+          if (state.nodes[id]) boxes.push(state.nodes[id]);
+        }
+        for (id in (state.frames || {})) {
+          if (state.frames[id]) boxes.push(state.frames[id]);
+        }
+        pose = poseFromBoxes(boxes);
+        if (!pose) return;
+        Archify.view.frameTo(pose, {
+          duration: DURATION,
+          easing: 'easeInOutCubic',
+          instant: !!instant || prefersStill()
+        });
       }
 
       function clearMarks(el) {
@@ -457,26 +621,45 @@
           el = nodes[n];
           id = el.getAttribute('data-node-id');
           live = liveNodes[id] || { dx: 0, dy: 0, opacity: 1, scale: 1 };
-          liveNodes[id] = live;
+          liveNodes[id] = {
+            dx: finiteNumber(live.dx) ? live.dx : 0,
+            dy: finiteNumber(live.dy) ? live.dy : 0,
+            opacity: finiteNumber(live.opacity) ? live.opacity : 1,
+            scale: finiteNumber(live.scale) ? live.scale : 1
+          };
         }
         for (n = 0; n < frames.length; n += 1) {
           el = frames[n];
           id = el.getAttribute('data-director-frame');
           live = liveNodes['frame:' + id] || { dx: 0, dy: 0, opacity: 1, scale: 1 };
-          liveNodes['frame:' + id] = live;
+          liveNodes['frame:' + id] = {
+            dx: finiteNumber(live.dx) ? live.dx : 0,
+            dy: finiteNumber(live.dy) ? live.dy : 0,
+            opacity: finiteNumber(live.opacity) ? live.opacity : 1,
+            scale: finiteNumber(live.scale) ? live.scale : 1
+          };
         }
         for (n = 0; n < edges.length; n += 1) {
           el = edges[n];
           id = el.getAttribute('data-director-key');
           live = liveEdges[id] || { t: 0, opacity: 1, from: currentId, to: currentId };
-          liveEdges[id] = live;
+          liveEdges[id] = {
+            t: finiteNumber(live.t) ? live.t : 0,
+            opacity: finiteNumber(live.opacity) ? live.opacity : 1,
+            from: live.from || currentId,
+            to: live.to || currentId
+          };
         }
         var labels = labelEls();
         for (n = 0; n < labels.length; n += 1) {
           el = labels[n];
           id = el.getAttribute('data-director-key');
           live = liveLabels[id] || { dx: 0, dy: 0, opacity: 1 };
-          liveLabels[id] = live;
+          liveLabels[id] = {
+            dx: finiteNumber(live.dx) ? live.dx : 0,
+            dy: finiteNumber(live.dy) ? live.dy : 0,
+            opacity: finiteNumber(live.opacity) ? live.opacity : 1
+          };
         }
       }
 
@@ -630,8 +813,8 @@
         for (n = 0; n < edges.length; n += 1) {
           el = edges[n];
           id = el.getAttribute('data-director-key');
-          inFrom = ownsState(el, fromId);
-          inTo = ownsState(el, toId);
+          inFrom = edgeActiveInState(el, fromId);
+          inTo = edgeActiveInState(el, toId);
           status = statusOf(transition, 'edges', id);
           live = liveEdges[id] || { t: 0, opacity: inFrom ? 1 : 0 };
           fromPts = edgePointsFor(fromId, id);
@@ -763,13 +946,13 @@
           syncSwitcher();
           return true;
         }
-        snapshotLive();
-        transitionId += 1;
-        var localId = transitionId;
         if (raf) {
           cancelAnimationFrame(raf);
           raf = 0;
         }
+        snapshotLive();
+        transitionId += 1;
+        var localId = transitionId;
         lastFrom = fromId;
         currentId = stateId;
         var preset = resolvePreset(fromId, stateId, options);
@@ -778,6 +961,7 @@
         transitioning = !instant;
         settled = instant;
         syncSwitcher();
+        frameStateCamera(stateId, instant);
         if (instant) {
           paintFrame(fromId, stateId, DURATION, true, preset);
           transitioning = false;
@@ -1016,6 +1200,7 @@
       html.setAttribute('data-director-ready', 'true');
       mountSwitcher();
       syncBadges();
+      frameStateCamera(currentId, true);
       document.addEventListener('keydown', onKeydown, true);
       try { window.addEventListener('resize', placeSwitcher); } catch (_) {}
 

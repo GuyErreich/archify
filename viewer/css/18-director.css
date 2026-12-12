@@ -15,6 +15,10 @@
   visibility: hidden !important;
   pointer-events: none !important;
 }
+[data-ambient-flow-overlay][data-director-hidden="true"] {
+  display: none !important;
+  animation-play-state: paused !important;
+}
 [data-graph-role="automatic-crossover"]:has(> [data-director-hidden="true"]) {
   visibility: hidden !important;
   pointer-events: none !important;
@@ -101,6 +105,12 @@
     min-height: 1.85rem;
     padding: 0 0.5rem;
     font-size: 0.6875rem;
+  }
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 639px) {
+  [data-director-switcher] [data-director-hint] {
+    display: none;
   }
 }
 

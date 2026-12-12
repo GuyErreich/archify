@@ -352,7 +352,7 @@
         if (!svg || !step || !step.trace || !Array.isArray(step.trace.edges)) return;
         var wanted = Object.create(null);
         step.trace.edges.forEach(function (id) { if (id) wanted[id] = true; });
-        Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to], [data-edge-id]'), function (edge) {
+        Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay]), [data-edge-id]'), function (edge) {
           var id = edge.getAttribute('data-edge-id') || edge.getAttribute('data-edge-key') || '';
           var pair = (edge.getAttribute('data-edge-from') || '') + '~' + (edge.getAttribute('data-edge-to') || '');
           if (wanted[id] || wanted[pair] || wanted['edge:' + pair]) edge.setAttribute('data-story-trace', '');
