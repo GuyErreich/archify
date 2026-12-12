@@ -5510,12 +5510,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       stroke: var(--panel-border);
       stroke-width: 1;
       vector-effect: non-scaling-stroke;
+      transition: x 220ms ease, y 220ms ease, width 220ms ease, opacity 180ms ease;
     }
     svg [data-legend-count-badge] text {
       fill: var(--text-muted);
       font-size: 8px;
       font-weight: 700;
       text-anchor: middle;
+      transition: x 220ms ease, y 220ms ease, opacity 180ms ease;
+    }
+    html[data-motion="still"] svg [data-legend-count-badge] rect,
+    html[data-motion="still"] svg [data-legend-count-badge] text {
+      transition: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      svg [data-legend-count-badge] rect,
+      svg [data-legend-count-badge] text {
+        transition: none;
+      }
     }
     svg [data-legend-kind][role="button"]:hover [data-legend-hit] {
       stroke: color-mix(in srgb, var(--database-stroke) 58%, transparent);
@@ -10883,6 +10895,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var sequencePlan = null;
       var flowRecords = null;
       var lastPlanSignature = '';
+      var lastLockedEpoch = null;
       var keyframeStyle = null;
 
       // Runtime decoration carries geometry and tree visibility only. Keep each
@@ -10899,7 +10912,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var choreography = svg ? (svg.getAttribute('data-motion-choreography') || 'relay') : 'relay';
       var RELAY = {
         speed: 280,
-        minTravel: 0.42,
+        minTravel: 0.18,
         maxTravel: 1.5,
         handoff: 0.1,
         dwell: 0.55,
@@ -11072,10 +11085,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function fmtTime(value) {
         return Number.isFinite(value) ? value.toFixed(3) : '0.000';
       }
+      function fmtLen(value) {
+        return Number.isFinite(value) ? (Math.round(value * 10) / 10).toFixed(1) : '0.0';
+      }
       function planSignature(active, cycle, windows) {
         var parts = [fmtTime(cycle)];
         active.forEach(function (record) {
-          parts.push(record.index + ':' + fmtTime(record.depart) + ':' + fmtTime(record.travel));
+          parts.push(record.index + ':' + fmtTime(record.depart) + ':' + fmtTime(record.travel) + ':' + fmtLen(record.len));
         });
         Object.keys(windows).sort().forEach(function (id) {
           (windows[id] || []).forEach(function (window) {
@@ -11106,6 +11122,85 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
         });
         return box;
+      }
+      function flowTravel(len) {
+        return Math.min(RELAY.maxTravel, Math.max(RELAY.minTravel, len / RELAY.speed));
+      }
+      function authoredDashOf(shape) {
+        var authoredDash = '';
+        try { authoredDash = window.getComputedStyle(shape).strokeDasharray; } catch (_) {}
+        if (authoredDash && authoredDash !== 'none') return authoredDash;
+        return '';
+      }
+      function layerMetrics(len) {
+        var headLen = Math.min(14, Math.max(7, len * 0.03));
+        var haloLen = Math.min(22, Math.max(12, len * 0.07));
+        var trail = len >= 120
+          ? { pattern: '2.5 2 4 3 5.5 4.5 8 ' + (len - 30).toFixed(1), length: 30 }
+          : (len >= 60
+            ? { pattern: '3 3 7 ' + (len - 13).toFixed(1), length: 13 }
+            : { pattern: '5 ' + Math.max(4, len - 5).toFixed(1), length: 5 });
+        return { headLen: headLen, haloLen: haloLen, trail: trail };
+      }
+      function copyShapeChrome(shape, flow) {
+        ['transform', 'mask', 'clip-path', 'vector-effect'].forEach(function (name) {
+          if (shape.hasAttribute(name)) flow.setAttribute(name, shape.getAttribute(name));
+          else flow.removeAttribute(name);
+        });
+      }
+      function applyRecordGeometry(record, d, len) {
+        var metrics = layerMetrics(len);
+        var dash = authoredDashOf(record.shape);
+        var wake = record.layers[0] && record.layers[0].flow;
+        var end = null;
+        record.len = len;
+        record.travel = flowTravel(len);
+        record.dashed = !!dash;
+        record.layers.forEach(function (layer) {
+          if (layer.flow && layer.flow.tagName === 'path' && d) {
+            layer.flow.setAttribute('d', d);
+            copyShapeChrome(record.shape, layer.flow);
+          }
+        });
+        if (record.layers[0]) { record.layers[0].dash = len; record.layers[0].shift = 0; }
+        if (record.layers[1]) {
+          record.layers[1].dash = metrics.haloLen;
+          record.layers[1].shift = (metrics.haloLen - metrics.headLen) / 2;
+        }
+        if (record.layers[2]) {
+          record.layers[2].dash = metrics.haloLen;
+          record.layers[2].shift = (metrics.haloLen - metrics.headLen) / 2;
+        }
+        if (record.layers[3]) {
+          record.layers[3].dash = metrics.trail.length;
+          record.layers[3].shift = metrics.trail.length - metrics.headLen;
+          record.layers[3].dasharray = metrics.trail.pattern;
+        }
+        if (record.layers[4]) { record.layers[4].dash = metrics.headLen; record.layers[4].shift = 0; }
+        if (wake) wake.style.setProperty('--flow-dasharray', dash || (len.toFixed(1) + ' ' + len.toFixed(1)));
+        if (record.ripple) {
+          try { end = wake ? wake.getPointAtLength(len) : null; } catch (_) { end = null; }
+          if (end) {
+            record.ripple.setAttribute('cx', end.x.toFixed(1));
+            record.ripple.setAttribute('cy', end.y.toFixed(1));
+          }
+          if (record.shape.hasAttribute('transform')) {
+            record.ripple.setAttribute('transform', record.shape.getAttribute('transform'));
+          } else {
+            record.ripple.removeAttribute('transform');
+          }
+        }
+      }
+      function refreshRecordGeometry(record) {
+        var shape = record.shape;
+        var d = (shape && (shape.getAttribute('d') || shape.getAttribute('data-motion-path'))) || '';
+        var probe = record.layers[0] && record.layers[0].flow;
+        var len = 0;
+        if (!d || !probe) return;
+        if (probe.tagName === 'path') probe.setAttribute('d', d);
+        try { len = probe.getTotalLength(); } catch (_) { len = 0; }
+        if (!(len > 0)) return;
+        applyRecordGeometry(record, d, len);
       }
       function overlay(tag, cls, attrs, parent, before) {
         var element = document.createElementNS(SVG_NS, tag);
@@ -11340,7 +11435,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         records.forEach(function (record) {
           record.active = false;
           record.depart = 0;
-          if (Number.isFinite(record.baseTravel)) record.travel = record.baseTravel;
+          refreshRecordGeometry(record);
         });
         planned = graphRecordsForState(records, stateId);
         if (planned.length) {
@@ -11383,9 +11478,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           function addPath(cls) {
             var flow = document.createElementNS(SVG_NS, 'path');
             flow.setAttribute('d', d);
-            ['transform', 'mask', 'clip-path', 'vector-effect'].forEach(function (name) {
-              if (shape.hasAttribute(name)) flow.setAttribute(name, shape.getAttribute(name));
-            });
+            copyShapeChrome(shape, flow);
             flow.setAttribute('class', 'ambient-edge-flow ambient-flow-' + cls);
             tagOverlay(flow);
             shape.parentNode.insertBefore(flow, anchor.nextSibling);
@@ -11394,11 +11487,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
           var wake = addPath('wake');
           var len = 0;
+          var metrics;
           try { len = wake.getTotalLength(); } catch (_) {}
           if (!(len > 0)) {
             wake.remove();
             return;
           }
+          metrics = layerMetrics(len);
           var record = {
             index: records.length,
             shape: shape,
@@ -11406,42 +11501,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             from: shape.getAttribute('data-edge-from') || shape.getAttribute('data-composition-edge-from') || '',
             to: shape.getAttribute('data-edge-to') || shape.getAttribute('data-composition-edge-to') || '',
             step: stepOf(shape, index),
-            travel: Math.min(RELAY.maxTravel, Math.max(RELAY.minTravel, len / RELAY.speed)),
+            travel: flowTravel(len),
             depart: 0,
             active: false,
             layers: []
           };
-          record.baseTravel = record.travel;
           records.push(record);
           // Dashed authored lines keep their dash language through the relay:
           // the wake brightens only the authored segments and never fills the
-          // gaps back into a solid line.
-          var authoredDash = '';
-          try { authoredDash = window.getComputedStyle(shape).strokeDasharray; } catch (_) {}
-          record.dashed = !!(authoredDash && authoredDash !== 'none');
-          wake.style.setProperty('--flow-dasharray', record.dashed ? authoredDash : len.toFixed(1) + ' ' + len.toFixed(1));
-          // Absolute caps keep the comet a slim streak on long edges instead
-          // of growing into a bright slab; the tail disintegrates into a
-          // sparkle of fragments behind the head, and --flow-shift trails
-          // each layer behind the head tip by its own length.
-          var headLen = Math.min(14, Math.max(7, len * 0.03));
-          var haloLen = Math.min(22, Math.max(12, len * 0.07));
-          var trail = len >= 120
-            ? { pattern: '2.5 2 4 3 5.5 4.5 8 ' + (len - 30).toFixed(1), length: 30 }
-            : (len >= 60
-              ? { pattern: '3 3 7 ' + (len - 13).toFixed(1), length: 13 }
-              : { pattern: '5 ' + Math.max(4, len - 5).toFixed(1), length: 5 });
+          // gaps back into a solid line. Absolute caps keep the comet a slim
+          // streak on long edges; --flow-shift trails each layer behind the head.
           record.layers.push(
             { flow: wake, kind: 'wake', dash: len, shift: 0 },
-            { flow: addPath('glow'), kind: 'comet', dash: haloLen, shift: (haloLen - headLen) / 2 },
-            { flow: addPath('halo'), kind: 'comet', dash: haloLen, shift: (haloLen - headLen) / 2 },
-            { flow: addPath('tail'), kind: 'comet', dash: trail.length, shift: trail.length - headLen, dasharray: trail.pattern },
-            { flow: addPath('head'), kind: 'comet', dash: headLen, shift: 0 }
+            { flow: addPath('glow'), kind: 'comet', dash: metrics.haloLen, shift: (metrics.haloLen - metrics.headLen) / 2 },
+            { flow: addPath('halo'), kind: 'comet', dash: metrics.haloLen, shift: (metrics.haloLen - metrics.headLen) / 2 },
+            { flow: addPath('tail'), kind: 'comet', dash: metrics.trail.length, shift: metrics.trail.length - metrics.headLen, dasharray: metrics.trail.pattern },
+            { flow: addPath('head'), kind: 'comet', dash: metrics.headLen, shift: 0 }
           );
+          applyRecordGeometry(record, d, len);
           if (choreography === 'stream') {
             // A packet train behind the comet reads as a continuous stream.
             [1, 2, 3].forEach(function (order) {
-              record.layers.push({ flow: addPath('head packet'), kind: 'comet', dash: Math.max(4, headLen * 0.55), shift: 0, packet: order });
+              record.layers.push({ flow: addPath('head packet'), kind: 'comet', dash: Math.max(4, metrics.headLen * 0.55), shift: 0, packet: order });
             });
           }
           // The ripple lands where the comet does; keep it out of the edge's
@@ -11537,6 +11618,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var start;
         var best = null;
         var timeline;
+        if (lastLockedEpoch != null && Number.isFinite(lastLockedEpoch)) return lastLockedEpoch;
         for (n = 0; n < nodes.length; n += 1) {
           if (!overlayCanRun(nodes[n])) continue;
           anims = elementAnimations(nodes[n]);
@@ -11573,6 +11655,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         try { svg.getBoundingClientRect(); } catch (_) {}
         if (refStartTime == null || !Number.isFinite(refStartTime)) refStartTime = captureRefStartTime();
         if (refStartTime == null) return false;
+        lastLockedEpoch = refStartTime;
         nodes = svg.querySelectorAll('.ambient-edge-flow');
         for (n = 0; n < nodes.length; n += 1) {
           lockElementEpoch(nodes[n], refStartTime, overlayCanRun(nodes[n]));
@@ -18061,10 +18144,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var raf = 0;
       var badgesOn = mode === 'diff';
       var DURATION = 850;
-      var EXIT_END = 0.45 * DURATION;
-      var FLIP_START = 0.08 * DURATION;
+      var EDGE_EXIT_END = 140;
+      var EXIT_END = 450;
+      var FLIP_START = 140;
       var FLIP_END = 0.90 * DURATION;
       var ENTER_START = 0.28 * DURATION;
+      var MARKER_ENTER = 0.85;
+      var DASH_SCALE = 0.85;
       var SAMPLE_COUNT = 24;
       var PRESETS = {
         standard: true,
@@ -18099,6 +18185,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function ease(t) {
         var x = clamp01(t);
         return x * x * x * (x * (x * 6 - 15) + 10);
+      }
+
+      function easeOutCubic(t) {
+        var x = 1 - clamp01(t);
+        return 1 - x * x * x;
       }
 
       function phase(now, start, end) {
@@ -18296,7 +18387,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
 
       function paintOverlay(node, hidden) {
-        if (hidden) {
+        if (hidden || transitioning) {
           node.classList.add('director-flow-hidden');
           node.style.display = 'none';
           node.style.animationPlayState = 'paused';
@@ -18305,6 +18396,104 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           node.style.display = '';
           node.style.animationPlayState = '';
         }
+      }
+
+      function freezeLiveOverlays() {
+        var nodes = svg.querySelectorAll('.ambient-edge-flow');
+        var n;
+        for (n = 0; n < nodes.length; n += 1) paintOverlay(nodes[n], true);
+      }
+
+      function markerVisible(el, show) {
+        var stored = el.__archifyMarkerEnd;
+        var current = el.getAttribute('marker-end');
+        if (!show) {
+          if (current && current !== 'none') el.__archifyMarkerEnd = current;
+          if (current && current !== 'none') el.setAttribute('marker-end', 'none');
+          return;
+        }
+        if (stored) {
+          el.setAttribute('marker-end', stored);
+          el.__archifyMarkerEnd = '';
+        }
+      }
+
+      function liveBox(id) {
+        var rest = restNodes[id];
+        var live = liveNodes[id];
+        var dx;
+        var dy;
+        var s;
+        var w;
+        var h;
+        var x;
+        var y;
+        if (!rest) return null;
+        dx = live && finiteNumber(live.dx) ? live.dx : 0;
+        dy = live && finiteNumber(live.dy) ? live.dy : 0;
+        s = live && finiteNumber(live.scale) ? live.scale : 1;
+        w = finiteNumber(rest.width) ? rest.width : 0;
+        h = finiteNumber(rest.height) ? rest.height : 0;
+        x = (finiteNumber(rest.x) ? rest.x : 0) + dx;
+        y = (finiteNumber(rest.y) ? rest.y : 0) + dy;
+        if (s < 0.999 || s > 1.001) {
+          x += (1 - s) * w / 2;
+          y += (1 - s) * h / 2;
+          w *= s;
+          h *= s;
+        }
+        if (!(w > 0) || !(h > 0)) return null;
+        return { x: x, y: y, width: w, height: h };
+      }
+
+      function boxBorderPoint(box, toward) {
+        var cx;
+        var cy;
+        var dx;
+        var dy;
+        var adx;
+        var ady;
+        var hw;
+        var hh;
+        var t;
+        if (!box || !toward) return null;
+        cx = box.x + box.width / 2;
+        cy = box.y + box.height / 2;
+        dx = toward[0] - cx;
+        dy = toward[1] - cy;
+        adx = dx < 0 ? -dx : dx;
+        ady = dy < 0 ? -dy : dy;
+        hw = box.width / 2;
+        hh = box.height / 2;
+        if (adx < 0.001 && ady < 0.001) return [cx, cy];
+        if (adx * hh > ady * hw) t = hw / adx;
+        else t = hh / ady;
+        if (!finiteNumber(t)) return [cx, cy];
+        return [cx + dx * t, cy + dy * t];
+      }
+
+      function pinEdgeEnds(pts, el) {
+        var out;
+        var from;
+        var to;
+        var start;
+        var end;
+        if (!pts || pts.length < 2) return pts;
+        out = pts.slice();
+        from = el.getAttribute('data-director-from') || el.getAttribute('data-edge-from');
+        to = el.getAttribute('data-director-to') || el.getAttribute('data-edge-to');
+        start = boxBorderPoint(liveBox(from), out[1]);
+        end = boxBorderPoint(liveBox(to), out[out.length - 2]);
+        if (start) out[0] = start;
+        if (end) out[out.length - 1] = end;
+        return out;
+      }
+
+      function sourceScale(el) {
+        var from = el.getAttribute('data-director-from') || el.getAttribute('data-edge-from');
+        var live = from ? liveNodes[from] : null;
+        if (live && finiteNumber(live.scale)) return live.scale;
+        return 1;
       }
 
       function syncLiveMotion(stateId) {
@@ -18341,6 +18530,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
         var revealed = false;
         var wasHidden;
+        var freezeOverlays = transitioning;
+        var grouped = !!(host && (role === 'automatic-crossover' || host.querySelectorAll('[data-director-el="edge"]').length === 1));
         var hostWasHidden = !!(host && host.style && host.style.visibility === 'hidden');
         for (n = 0; n < family.length; n += 1) {
           node = family[n];
@@ -18353,8 +18544,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             node.style.visibility = '';
             node.style.pointerEvents = '';
           }
+          if (!freezeOverlays) markerVisible(node, true);
         }
-        if (host && (role === 'automatic-crossover' || host.querySelectorAll('[data-director-el="edge"]').length === 1)) {
+        if (grouped) {
           if (hidden) {
             host.style.visibility = 'hidden';
             host.style.pointerEvents = 'none';
@@ -18363,13 +18555,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             host.style.visibility = '';
             host.style.pointerEvents = '';
           }
-        } else {
-          // Grouped hosts hide the family through host visibility. Pausing
-          // grouped overlays with display:none resets comet opacity to 0.
+        }
+        if (!grouped || freezeOverlays || !hidden) {
           for (n = 0; n < overlays.length; n += 1) {
             wasHidden = overlays[n].classList.contains('director-flow-hidden');
-            paintOverlay(overlays[n], hidden);
-            if (!hidden && wasHidden) revealed = true;
+            paintOverlay(overlays[n], hidden || freezeOverlays);
+            if (!hidden && !freezeOverlays && wasHidden) revealed = true;
           }
         }
         if (revealed) syncLiveMotion(currentId);
@@ -18446,6 +18637,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var n;
         var el;
         var visible;
+        var key;
+        var rec;
         for (g = 0; g < groups.length; g += 1) {
           for (n = 0; n < groups[g].length; n += 1) {
             el = groups[g][n];
@@ -18456,7 +18649,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             if (visible) el.removeAttribute('data-director-hidden');
             else el.setAttribute('data-director-hidden', 'true');
             if (el.getAttribute('data-director-el') === 'edge') {
-              paintEdgeFamily(el, visible ? 1 : 0, !visible);
+              key = el.getAttribute('data-director-key');
+              rec = key ? edgeRecord(stateId, key) : null;
+              el.style.strokeDasharray = '';
+              el.style.strokeDashoffset = '';
+              markerVisible(el, true);
+              paintEdgeFamily(el, visible ? 1 : 0, !visible, visible && rec ? pointsPath(rec.points) : '');
             }
           }
         }
@@ -18709,6 +18907,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var fromState = stateById[fromId];
         preset = preset && PRESETS[preset] ? preset : resolvePreset(fromId, toId);
         var exitEnd = EXIT_END;
+        var edgeExitEnd = EDGE_EXIT_END;
         var flipStart = FLIP_START;
         var flipEnd = FLIP_END;
         var enterStart = ENTER_START;
@@ -18731,7 +18930,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           flipStart = 0.12 * DURATION;
           flipEnd = 0.92 * DURATION;
         }
-        var exitT = instant ? 1 : ease(phase(t, 0, exitEnd));
+        if (flipStart < EDGE_EXIT_END) {
+          var flipBump = EDGE_EXIT_END - flipStart;
+          flipStart = EDGE_EXIT_END;
+          flipEnd += flipBump;
+          if (enterStart < flipStart && preset !== 'expand-fanout') enterStart += flipBump;
+        }
+        if (edgeExitEnd > flipStart) edgeExitEnd = flipStart;
+        var exitT = instant ? 1 : easeOutCubic(phase(t, 0, exitEnd));
+        var edgeExitT = instant ? 1 : easeOutCubic(phase(t, 0, edgeExitEnd));
         var flipT = instant ? 1 : ease(phase(t, flipStart, flipEnd));
         var enterT = instant ? 1 : ease(phase(t, enterStart, DURATION));
         var enterOrigin = (!instant && preset === 'expand-fanout') ? sharedAnchor(fromId, toId, 'enter') : null;
@@ -18793,7 +19000,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             } else if (preset === 'swap-in-place') {
               scale = lerp(live.scale || 1, 0.86, exitT);
             } else if (preset === 'standard') {
-              scale = lerp(live.scale || 1, 0.94, exitT);
+              scale = lerp(live.scale || 1, 0.96, exitT);
             }
             element.setAttribute('data-director-phase', 'exit');
             element.setAttribute('data-director-mark', mode === 'diff' ? 'removed' : 'exit');
@@ -18871,26 +19078,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
           el.removeAttribute('data-director-hidden');
           if (inFrom && !inTo) {
-            opacity = lerp(live.opacity, 0, exitT);
+            opacity = lerp(live.opacity, 0, edgeExitT);
             pts = fromPts;
             el.setAttribute('data-director-phase', 'exit');
             el.setAttribute('data-director-mark', mode === 'diff' ? 'removed' : 'exit');
-            if (preset === 'collapse-merge') dashDraw(el, 1 - exitT);
+            if (preset === 'collapse-merge') dashDraw(el, 1 - edgeExitT);
             else {
               el.style.strokeDasharray = '';
               el.style.strokeDashoffset = '';
             }
+            markerVisible(el, opacity >= 0.02);
             paintEdgeFamily(el, opacity, opacity < 0.02, pointsPath(pts));
           } else if (!inFrom && inTo) {
             opacity = lerp(live.opacity, 1, enterT);
-            pts = toPts;
+            pts = instant ? toPts : pinEdgeEnds(toPts, el);
             el.setAttribute('data-director-phase', 'enter');
             el.setAttribute('data-director-mark', mode === 'diff' ? 'added' : 'enter');
             paintEdgeFamily(el, opacity, false, pointsPath(pts));
-            dashDraw(el, enterT);
+            if (sourceScale(el) >= DASH_SCALE) dashDraw(el, enterT);
+            else dashDraw(el, 0);
+            markerVisible(el, enterT >= MARKER_ENTER);
           } else {
             opacity = 1;
             pts = lerpPoints(fromPts, toPts, flipT);
+            if (!instant) pts = pinEdgeEnds(pts, el);
             el.removeAttribute('data-director-phase');
             if (mode === 'diff' && (status === 'rewired' || status === 'modified')) {
               el.setAttribute('data-director-mark', 'moved');
@@ -18899,6 +19110,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             }
             el.style.strokeDasharray = '';
             el.style.strokeDashoffset = '';
+            markerVisible(el, true);
             paintEdgeFamily(el, opacity, false, pointsPath(pts));
           }
           liveEdges[id] = { t: flipT, opacity: opacity };
@@ -19006,6 +19218,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         html.setAttribute('data-director-state', stateId);
         transitioning = !instant;
         settled = instant;
+        if (transitioning) freezeLiveOverlays();
         syncSwitcher();
         frameStateCamera(stateId, instant);
         if (instant) {
@@ -19018,7 +19231,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           return true;
         }
         emitDirectorEvent('archify:state-change', fromId, stateId, false, preset);
-        syncLiveMotion(stateId);
         var started = 0;
         function tick(now) {
           if (localId !== transitionId) return;

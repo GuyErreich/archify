@@ -39,6 +39,7 @@
       var sequencePlan = null;
       var flowRecords = null;
       var lastPlanSignature = '';
+      var lastLockedEpoch = null;
       var keyframeStyle = null;
 
       // Runtime decoration carries geometry and tree visibility only. Keep each
@@ -55,7 +56,7 @@
       var choreography = svg ? (svg.getAttribute('data-motion-choreography') || 'relay') : 'relay';
       var RELAY = {
         speed: 280,
-        minTravel: 0.42,
+        minTravel: 0.18,
         maxTravel: 1.5,
         handoff: 0.1,
         dwell: 0.55,
@@ -228,10 +229,13 @@
       function fmtTime(value) {
         return Number.isFinite(value) ? value.toFixed(3) : '0.000';
       }
+      function fmtLen(value) {
+        return Number.isFinite(value) ? (Math.round(value * 10) / 10).toFixed(1) : '0.0';
+      }
       function planSignature(active, cycle, windows) {
         var parts = [fmtTime(cycle)];
         active.forEach(function (record) {
-          parts.push(record.index + ':' + fmtTime(record.depart) + ':' + fmtTime(record.travel));
+          parts.push(record.index + ':' + fmtTime(record.depart) + ':' + fmtTime(record.travel) + ':' + fmtLen(record.len));
         });
         Object.keys(windows).sort().forEach(function (id) {
           (windows[id] || []).forEach(function (window) {
@@ -262,6 +266,85 @@
           }
         });
         return box;
+      }
+      function flowTravel(len) {
+        return Math.min(RELAY.maxTravel, Math.max(RELAY.minTravel, len / RELAY.speed));
+      }
+      function authoredDashOf(shape) {
+        var authoredDash = '';
+        try { authoredDash = window.getComputedStyle(shape).strokeDasharray; } catch (_) {}
+        if (authoredDash && authoredDash !== 'none') return authoredDash;
+        return '';
+      }
+      function layerMetrics(len) {
+        var headLen = Math.min(14, Math.max(7, len * 0.03));
+        var haloLen = Math.min(22, Math.max(12, len * 0.07));
+        var trail = len >= 120
+          ? { pattern: '2.5 2 4 3 5.5 4.5 8 ' + (len - 30).toFixed(1), length: 30 }
+          : (len >= 60
+            ? { pattern: '3 3 7 ' + (len - 13).toFixed(1), length: 13 }
+            : { pattern: '5 ' + Math.max(4, len - 5).toFixed(1), length: 5 });
+        return { headLen: headLen, haloLen: haloLen, trail: trail };
+      }
+      function copyShapeChrome(shape, flow) {
+        ['transform', 'mask', 'clip-path', 'vector-effect'].forEach(function (name) {
+          if (shape.hasAttribute(name)) flow.setAttribute(name, shape.getAttribute(name));
+          else flow.removeAttribute(name);
+        });
+      }
+      function applyRecordGeometry(record, d, len) {
+        var metrics = layerMetrics(len);
+        var dash = authoredDashOf(record.shape);
+        var wake = record.layers[0] && record.layers[0].flow;
+        var end = null;
+        record.len = len;
+        record.travel = flowTravel(len);
+        record.dashed = !!dash;
+        record.layers.forEach(function (layer) {
+          if (layer.flow && layer.flow.tagName === 'path' && d) {
+            layer.flow.setAttribute('d', d);
+            copyShapeChrome(record.shape, layer.flow);
+          }
+        });
+        if (record.layers[0]) { record.layers[0].dash = len; record.layers[0].shift = 0; }
+        if (record.layers[1]) {
+          record.layers[1].dash = metrics.haloLen;
+          record.layers[1].shift = (metrics.haloLen - metrics.headLen) / 2;
+        }
+        if (record.layers[2]) {
+          record.layers[2].dash = metrics.haloLen;
+          record.layers[2].shift = (metrics.haloLen - metrics.headLen) / 2;
+        }
+        if (record.layers[3]) {
+          record.layers[3].dash = metrics.trail.length;
+          record.layers[3].shift = metrics.trail.length - metrics.headLen;
+          record.layers[3].dasharray = metrics.trail.pattern;
+        }
+        if (record.layers[4]) { record.layers[4].dash = metrics.headLen; record.layers[4].shift = 0; }
+        if (wake) wake.style.setProperty('--flow-dasharray', dash || (len.toFixed(1) + ' ' + len.toFixed(1)));
+        if (record.ripple) {
+          try { end = wake ? wake.getPointAtLength(len) : null; } catch (_) { end = null; }
+          if (end) {
+            record.ripple.setAttribute('cx', end.x.toFixed(1));
+            record.ripple.setAttribute('cy', end.y.toFixed(1));
+          }
+          if (record.shape.hasAttribute('transform')) {
+            record.ripple.setAttribute('transform', record.shape.getAttribute('transform'));
+          } else {
+            record.ripple.removeAttribute('transform');
+          }
+        }
+      }
+      function refreshRecordGeometry(record) {
+        var shape = record.shape;
+        var d = (shape && (shape.getAttribute('d') || shape.getAttribute('data-motion-path'))) || '';
+        var probe = record.layers[0] && record.layers[0].flow;
+        var len = 0;
+        if (!d || !probe) return;
+        if (probe.tagName === 'path') probe.setAttribute('d', d);
+        try { len = probe.getTotalLength(); } catch (_) { len = 0; }
+        if (!(len > 0)) return;
+        applyRecordGeometry(record, d, len);
       }
       function overlay(tag, cls, attrs, parent, before) {
         var element = document.createElementNS(SVG_NS, tag);
@@ -496,7 +579,7 @@
         records.forEach(function (record) {
           record.active = false;
           record.depart = 0;
-          if (Number.isFinite(record.baseTravel)) record.travel = record.baseTravel;
+          refreshRecordGeometry(record);
         });
         planned = graphRecordsForState(records, stateId);
         if (planned.length) {
@@ -539,9 +622,7 @@
           function addPath(cls) {
             var flow = document.createElementNS(SVG_NS, 'path');
             flow.setAttribute('d', d);
-            ['transform', 'mask', 'clip-path', 'vector-effect'].forEach(function (name) {
-              if (shape.hasAttribute(name)) flow.setAttribute(name, shape.getAttribute(name));
-            });
+            copyShapeChrome(shape, flow);
             flow.setAttribute('class', 'ambient-edge-flow ambient-flow-' + cls);
             tagOverlay(flow);
             shape.parentNode.insertBefore(flow, anchor.nextSibling);
@@ -550,11 +631,13 @@
           }
           var wake = addPath('wake');
           var len = 0;
+          var metrics;
           try { len = wake.getTotalLength(); } catch (_) {}
           if (!(len > 0)) {
             wake.remove();
             return;
           }
+          metrics = layerMetrics(len);
           var record = {
             index: records.length,
             shape: shape,
@@ -562,42 +645,28 @@
             from: shape.getAttribute('data-edge-from') || shape.getAttribute('data-composition-edge-from') || '',
             to: shape.getAttribute('data-edge-to') || shape.getAttribute('data-composition-edge-to') || '',
             step: stepOf(shape, index),
-            travel: Math.min(RELAY.maxTravel, Math.max(RELAY.minTravel, len / RELAY.speed)),
+            travel: flowTravel(len),
             depart: 0,
             active: false,
             layers: []
           };
-          record.baseTravel = record.travel;
           records.push(record);
           // Dashed authored lines keep their dash language through the relay:
           // the wake brightens only the authored segments and never fills the
-          // gaps back into a solid line.
-          var authoredDash = '';
-          try { authoredDash = window.getComputedStyle(shape).strokeDasharray; } catch (_) {}
-          record.dashed = !!(authoredDash && authoredDash !== 'none');
-          wake.style.setProperty('--flow-dasharray', record.dashed ? authoredDash : len.toFixed(1) + ' ' + len.toFixed(1));
-          // Absolute caps keep the comet a slim streak on long edges instead
-          // of growing into a bright slab; the tail disintegrates into a
-          // sparkle of fragments behind the head, and --flow-shift trails
-          // each layer behind the head tip by its own length.
-          var headLen = Math.min(14, Math.max(7, len * 0.03));
-          var haloLen = Math.min(22, Math.max(12, len * 0.07));
-          var trail = len >= 120
-            ? { pattern: '2.5 2 4 3 5.5 4.5 8 ' + (len - 30).toFixed(1), length: 30 }
-            : (len >= 60
-              ? { pattern: '3 3 7 ' + (len - 13).toFixed(1), length: 13 }
-              : { pattern: '5 ' + Math.max(4, len - 5).toFixed(1), length: 5 });
+          // gaps back into a solid line. Absolute caps keep the comet a slim
+          // streak on long edges; --flow-shift trails each layer behind the head.
           record.layers.push(
             { flow: wake, kind: 'wake', dash: len, shift: 0 },
-            { flow: addPath('glow'), kind: 'comet', dash: haloLen, shift: (haloLen - headLen) / 2 },
-            { flow: addPath('halo'), kind: 'comet', dash: haloLen, shift: (haloLen - headLen) / 2 },
-            { flow: addPath('tail'), kind: 'comet', dash: trail.length, shift: trail.length - headLen, dasharray: trail.pattern },
-            { flow: addPath('head'), kind: 'comet', dash: headLen, shift: 0 }
+            { flow: addPath('glow'), kind: 'comet', dash: metrics.haloLen, shift: (metrics.haloLen - metrics.headLen) / 2 },
+            { flow: addPath('halo'), kind: 'comet', dash: metrics.haloLen, shift: (metrics.haloLen - metrics.headLen) / 2 },
+            { flow: addPath('tail'), kind: 'comet', dash: metrics.trail.length, shift: metrics.trail.length - metrics.headLen, dasharray: metrics.trail.pattern },
+            { flow: addPath('head'), kind: 'comet', dash: metrics.headLen, shift: 0 }
           );
+          applyRecordGeometry(record, d, len);
           if (choreography === 'stream') {
             // A packet train behind the comet reads as a continuous stream.
             [1, 2, 3].forEach(function (order) {
-              record.layers.push({ flow: addPath('head packet'), kind: 'comet', dash: Math.max(4, headLen * 0.55), shift: 0, packet: order });
+              record.layers.push({ flow: addPath('head packet'), kind: 'comet', dash: Math.max(4, metrics.headLen * 0.55), shift: 0, packet: order });
             });
           }
           // The ripple lands where the comet does; keep it out of the edge's
@@ -693,6 +762,7 @@
         var start;
         var best = null;
         var timeline;
+        if (lastLockedEpoch != null && Number.isFinite(lastLockedEpoch)) return lastLockedEpoch;
         for (n = 0; n < nodes.length; n += 1) {
           if (!overlayCanRun(nodes[n])) continue;
           anims = elementAnimations(nodes[n]);
@@ -729,6 +799,7 @@
         try { svg.getBoundingClientRect(); } catch (_) {}
         if (refStartTime == null || !Number.isFinite(refStartTime)) refStartTime = captureRefStartTime();
         if (refStartTime == null) return false;
+        lastLockedEpoch = refStartTime;
         nodes = svg.querySelectorAll('.ambient-edge-flow');
         for (n = 0; n < nodes.length; n += 1) {
           lockElementEpoch(nodes[n], refStartTime, overlayCanRun(nodes[n]));
