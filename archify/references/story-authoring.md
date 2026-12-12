@@ -117,3 +117,15 @@ Keep `body` as the step explanation. `callouts` stays the per-node badge map. Op
 - `floatingCallout` (one edge or node callout: `targetType`, `targetId`, `heading`, `summary`, optional `routeLabel`, `chips`, `side`)
 
 A step may include `panel` or `floatingCallout`, not both.
+
+## 4. Director binding (multi-state HTML)
+
+When the host HTML was compiled by `archify director`, bind playback to compiled states instead of drawing a second switcher. Follow [Director authoring](director-authoring.md) for `states.json`, presets, CLI, and the Never Double-Chrome rule.
+
+1. Set `step.state` to a compiled state id when the beat should open on that topology.
+2. Set `step.switchOptions` to 2–6 unique compiled ids when the reader should pick among options on this beat. Story renders the pill bar; leave `showGlobalSwitcher` false.
+3. Set `step.transition` to one transitionPreset string (`standard`, `insert-between`, `swap-in-place`, `expand-fanout`, `collapse-merge`, `instant`) when this beat should override the compiled pair. This is not choreography `transition.from` / `shared`.
+4. Map `step.statePanels` from compiled state id → `code-diff` | `precedence` | `data` when the companion panel must change with the option.
+5. Frame with `camera.frame` (`tight` | `balanced` | `wide` | `overview`) and `camera.keepInView` (node/frame ids, max 24). Cite ids only; pixel camera keys fail closed. `keepInView` without `frame` defaults to `balanced`.
+
+`story attach` on Director HTML follows the same fields once the brief is compiled through `story interactive`.

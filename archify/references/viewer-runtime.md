@@ -31,6 +31,8 @@ embedding isolation or authored geometry. It adds no network or storage surface.
 
 ## Multi-state Director
 
+To **author** a multi-state artifact, follow [Director authoring](director-authoring.md) (`states.json`, one preset per pair, CLI, Story binding, mobile/Live checklist). This section is the reader-facing runtime.
+
 `archify director` compiles two or more native diagrams into one Viewer. The
 compiled payload includes per-state edge `label` text and `labelPos`, and the
 union SVG tags each label group with `data-director-el="edge-label"` bound to
