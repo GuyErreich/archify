@@ -365,6 +365,8 @@
           function tagOverlay(flow) {
             flow.setAttribute('data-ambient-flow-overlay', 'true');
             flow.setAttribute('aria-hidden', 'true');
+            flow.__archifySourceEdge = shape;
+            flow.__archifyDirectorKey = shape.getAttribute('data-director-key') || '';
             if (shape.hasAttribute('data-tree-ancestors')) {
               flow.setAttribute('data-tree-ancestors', shape.getAttribute('data-tree-ancestors'));
             }

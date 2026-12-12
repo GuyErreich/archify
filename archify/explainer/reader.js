@@ -755,6 +755,9 @@
     const token = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
     viewerDialog.dataset.nativeReady = 'false'; delete viewerDialog.dataset.nativeFocus;
     const frame = document.createElement('iframe'); frame.addEventListener('load',()=>{viewerDialog.dataset.nativeLoaded = id;}); frame.title = byId('diagram-dialog-title').textContent;
+    // Unique-origin sandbox frames are not inferred as tab stops in every Chrome
+    // version. Close is the previous stop; Tab must enter the hosted Viewer.
+    frame.tabIndex = 0;
     frame.setAttribute('sandbox','allow-scripts allow-downloads allow-modals');
     const script = `<script>(()=>{
       // The page around this Viewer names the diagram, so the preset's standalone badges stay off.

@@ -1613,6 +1613,67 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
+    .diagram-legend-bar {
+      display: none;
+    }
+
+    @media (max-width: 639px) {
+      .diagram-container svg g[data-legend-bridge] {
+        display: none;
+      }
+      .diagram-legend-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.375rem 0.625rem;
+        width: 100%;
+        max-width: 100%;
+        margin: 0.5rem 0 0;
+        padding: 0;
+      }
+      .diagram-legend-bar [data-legend-kind] {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-height: 1.75rem;
+        padding: 0.2rem 0.55rem 0.2rem 0.4rem;
+        border: 1px solid color-mix(in srgb, var(--lens-color, var(--external-stroke)) 28%, var(--panel-border));
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--panel) 82%, transparent);
+        color: var(--text);
+        font: inherit;
+        font-size: 0.6875rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+      .diagram-legend-bar [data-legend-kind][aria-pressed="true"] {
+        border-color: color-mix(in srgb, var(--lens-color, var(--external-stroke)) 72%, var(--panel-border));
+        background: color-mix(in srgb, var(--lens-color, var(--external-stroke)) 12%, var(--panel));
+      }
+      .diagram-legend-bar [data-legend-kind][data-legend-zero],
+      .diagram-legend-bar [data-legend-kind]:disabled {
+        opacity: 0.44;
+        cursor: default;
+      }
+      .diagram-legend-dot {
+        flex: none;
+        width: 0.45rem;
+        height: 0.45rem;
+        border-radius: 50%;
+        background: var(--lens-color, var(--external-stroke));
+      }
+      .diagram-legend-label {
+        color: var(--text);
+        font-weight: 550;
+        white-space: nowrap;
+      }
+      .diagram-legend-count {
+        color: var(--lens-color, var(--external-stroke));
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
     /* Route Probe answers a reader question over the compiled semantic graph:
        choose two stable nodes and reveal the shortest authored directed route.
        The receipt and signal live entirely in the viewer layer. */
@@ -5050,6 +5111,40 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
     }
 
+    @media (max-width: 560px) {
+      .diagram-nav {
+        right: 0.5rem;
+        max-width: calc(100% - 1rem);
+        padding: 0.15rem;
+        gap: 0;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      .diagram-nav button {
+        min-width: 2.75rem;
+        height: 2.75rem;
+        padding: 0 0.25rem;
+      }
+      .diagram-nav [data-view="reset"],
+      .diagram-nav [data-view="reset"][data-detail-visible] {
+        min-width: 3rem;
+        padding-inline: 0.25rem;
+      }
+      .diagram-nav #btn-node-finder,
+      .diagram-nav [data-view="out"] {
+        margin-left: 0.1875rem;
+      }
+      .diagram-nav #btn-route-probe,
+      .diagram-nav #btn-overview-map,
+      .diagram-nav #btn-semantic-lens {
+        font-size: 0;
+        gap: 0;
+        padding-inline: 0;
+        justify-content: center;
+        min-width: 2.75rem;
+      }
+    }
+
     @media (max-width: 420px) {
       .export-menu-section { grid-template-columns: 1fr; }
       .export-menu-heading,
@@ -7753,6 +7848,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       visibility: hidden !important;
       pointer-events: none !important;
     }
+    .ambient-edge-flow.director-flow-hidden {
+      display: none !important;
+      animation-play-state: paused !important;
+    }
 
     [data-director-switcher] {
       z-index: 101;
@@ -7828,6 +7927,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         min-height: 1.85rem;
         padding: 0 0.5rem;
         font-size: 0.6875rem;
+      }
+    }
+
+    @media (hover: none), (pointer: coarse), (max-width: 639px) {
+      [data-director-switcher] [data-director-hint] {
+        display: none;
       }
     }
 
@@ -11461,6 +11566,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           function tagOverlay(flow) {
             flow.setAttribute('data-ambient-flow-overlay', 'true');
             flow.setAttribute('aria-hidden', 'true');
+            flow.__archifySourceEdge = shape;
+            flow.__archifyDirectorKey = shape.getAttribute('data-director-key') || '';
             if (shape.hasAttribute('data-tree-ancestors')) {
               flow.setAttribute('data-tree-ancestors', shape.getAttribute('data-tree-ancestors'));
             }
@@ -18166,6 +18273,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return false;
       }
 
+      function edgeEndpointsInState(el, stateId) {
+        var from = el.getAttribute('data-director-from') || el.getAttribute('data-edge-from');
+        var to = el.getAttribute('data-director-to') || el.getAttribute('data-edge-to');
+        var state;
+        if (!from && !to) return true;
+        state = stateById[stateId];
+        if (!state || !state.nodes) return false;
+        if (from && !state.nodes[from]) return false;
+        if (to && !state.nodes[to]) return false;
+        return true;
+      }
+
+      function edgeActiveInState(el, stateId) {
+        return ownsState(el, stateId) && edgeEndpointsInState(el, stateId);
+      }
+
       function nodeEls() {
         return svg.querySelectorAll('[data-director-el="node"][data-node-id]');
       }
@@ -18290,6 +18413,38 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         else el.style.opacity = String(next);
       }
 
+      function overlayNodes(el) {
+        var out = [];
+        var key = el && el.getAttribute('data-director-key');
+        var nodes = svg.querySelectorAll('[data-ambient-flow-overlay]');
+        var node;
+        var n;
+        for (n = 0; n < nodes.length; n += 1) {
+          node = nodes[n];
+          if (node.__archifySourceEdge === el) out.push(node);
+          else if (key && node.__archifyDirectorKey === key) out.push(node);
+        }
+        if (out.length) return out;
+        node = el && el.nextElementSibling;
+        while (node && node.hasAttribute && node.hasAttribute('data-ambient-flow-overlay')) {
+          out.push(node);
+          node = node.nextElementSibling;
+        }
+        return out;
+      }
+
+      function paintOverlay(node, hidden) {
+        if (hidden) {
+          node.classList.add('director-flow-hidden');
+          node.style.display = 'none';
+          node.style.animationPlayState = 'paused';
+        } else {
+          node.classList.remove('director-flow-hidden');
+          node.style.display = '';
+          node.style.animationPlayState = '';
+        }
+      }
+
       function edgeFamily(el) {
         var host = el && el.parentNode;
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
@@ -18302,12 +18457,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (role !== 'automatic-crossover' && edges.length !== 1) return [el];
         kids = host.querySelectorAll('path, line, polyline');
         out = [];
-        for (n = 0; n < kids.length; n += 1) out.push(kids[n]);
+        for (n = 0; n < kids.length; n += 1) {
+          if (kids[n].hasAttribute && kids[n].hasAttribute('data-ambient-flow-overlay')) continue;
+          out.push(kids[n]);
+        }
         return out.length ? out : [el];
       }
 
       function paintEdgeFamily(el, opacity, hidden, d) {
         var family = edgeFamily(el);
+        var overlays = overlayNodes(el);
         var n;
         var node;
         var host = el && el.parentNode;
@@ -18331,6 +18490,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           } else {
             host.style.visibility = '';
             host.style.pointerEvents = '';
+          }
+        } else {
+          // Grouped hosts hide the family through host visibility. Pausing
+          // grouped overlays with display:none resets comet opacity to 0.
+          for (n = 0; n < overlays.length; n += 1) {
+            paintOverlay(overlays[n], hidden);
           }
         }
       }
@@ -18410,6 +18575,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           for (n = 0; n < groups[g].length; n += 1) {
             el = groups[g][n];
             visible = ownsState(el, stateId);
+            if (el.getAttribute('data-director-el') === 'edge') {
+              visible = visible && edgeEndpointsInState(el, stateId);
+            }
             if (visible) el.removeAttribute('data-director-hidden');
             else el.setAttribute('data-director-hidden', 'true');
             if (el.getAttribute('data-director-el') === 'edge') {
@@ -18441,6 +18609,118 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var state = stateById[stateId];
         if (!state) return null;
         return { nodes: copyBoxes(state.nodes), frames: copyBoxes(state.frames) };
+      }
+
+      function poseFromBoxes(boxes) {
+        var metrics = Archify.view && typeof Archify.view.contentMetrics === 'function'
+          ? Archify.view.contentMetrics()
+          : null;
+        var vb = svg.viewBox && svg.viewBox.baseVal;
+        var minX = null;
+        var minY = null;
+        var maxX = null;
+        var maxY = null;
+        var n;
+        var box;
+        var x;
+        var y;
+        var width;
+        var height;
+        var bounds;
+        var padding;
+        var left;
+        var right;
+        var top;
+        var bottom;
+        var targetScale;
+        if (!metrics || !vb || !(vb.width > 0) || !(vb.height > 0)) return null;
+        for (n = 0; n < boxes.length; n += 1) {
+          box = boxes[n];
+          if (!box) continue;
+          x = box.x;
+          y = box.y;
+          width = box.width;
+          height = box.height;
+          if (!finiteNumber(x) || !finiteNumber(y) || !finiteNumber(width) || !finiteNumber(height)) continue;
+          if (minX === null) {
+            minX = x;
+            minY = y;
+            maxX = x + width;
+            maxY = y + height;
+          } else {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x + width > maxX) maxX = x + width;
+            if (y + height > maxY) maxY = y + height;
+          }
+        }
+        if (minX === null) return null;
+        bounds = {
+          x: metrics.offsetX + (minX - vb.x) * metrics.scale,
+          y: metrics.offsetY + (minY - vb.y) * metrics.scale,
+          width: Math.max(1, (maxX - minX) * metrics.scale),
+          height: Math.max(1, (maxY - minY) * metrics.scale)
+        };
+        padding = 48;
+        left = padding;
+        right = metrics.width - padding;
+        top = padding;
+        bottom = metrics.height - Math.max(padding, 72);
+        if (!(right > left) || !(bottom > top) || !(bounds.width > 0) || !(bounds.height > 0)) {
+          return { x: 0, y: 0, scale: 1, mode: 'semantic' };
+        }
+        targetScale = Math.min((right - left) / bounds.width, (bottom - top) / bounds.height) * 0.9;
+        if (!finiteNumber(targetScale) || targetScale < 1.08) targetScale = 1;
+        if (targetScale > 2.15) targetScale = 2.15;
+        return {
+          scale: Math.round(targetScale * 100) / 100,
+          x: (left + right) / 2 - (bounds.x + bounds.width / 2) * targetScale,
+          y: (top + bottom) / 2 - (bounds.y + bounds.height / 2) * targetScale,
+          mode: 'semantic'
+        };
+      }
+
+      function frameStateCamera(stateId, instant) {
+        var state;
+        var boxes;
+        var id;
+        var pose;
+        var current;
+        if (storyOwnsChrome()) return;
+        if (!Archify.view || typeof Archify.view.frameTo !== 'function') return;
+        state = stateById[stateId];
+        if (!state) return;
+        boxes = [];
+        for (id in (state.nodes || {})) {
+          if (state.nodes[id]) boxes.push(state.nodes[id]);
+        }
+        for (id in (state.frames || {})) {
+          if (state.frames[id]) boxes.push(state.frames[id]);
+        }
+        pose = poseFromBoxes(boxes);
+        if (!pose) return;
+        // Instant / Still snaps must not schedule camera rAF. Animated goTo
+        // still interpolates through Archify.view.frameTo unless the camera
+        // is already on the target pose.
+        if (instant || prefersStill()) return;
+        current = Archify.view.sample && Archify.view.sample();
+        if (current && poseClose(current, pose)) return;
+        Archify.view.frameTo(pose, {
+          duration: DURATION,
+          easing: 'easeInOutCubic',
+          instant: false
+        });
+      }
+
+      function poseClose(current, pose) {
+        var scale = Number(current.scale);
+        var x = Number(current.x);
+        var y = Number(current.y);
+        if (!finiteNumber(scale) || !finiteNumber(x) || !finiteNumber(y)) return false;
+        if (Math.abs(scale - pose.scale) >= 0.005) return false;
+        if (Math.abs(x - pose.x) >= 0.5) return false;
+        if (Math.abs(y - pose.y) >= 0.5) return false;
+        return true;
       }
 
       function clearMarks(el) {
@@ -18506,26 +18786,45 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           el = nodes[n];
           id = el.getAttribute('data-node-id');
           live = liveNodes[id] || { dx: 0, dy: 0, opacity: 1, scale: 1 };
-          liveNodes[id] = live;
+          liveNodes[id] = {
+            dx: finiteNumber(live.dx) ? live.dx : 0,
+            dy: finiteNumber(live.dy) ? live.dy : 0,
+            opacity: finiteNumber(live.opacity) ? live.opacity : 1,
+            scale: finiteNumber(live.scale) ? live.scale : 1
+          };
         }
         for (n = 0; n < frames.length; n += 1) {
           el = frames[n];
           id = el.getAttribute('data-director-frame');
           live = liveNodes['frame:' + id] || { dx: 0, dy: 0, opacity: 1, scale: 1 };
-          liveNodes['frame:' + id] = live;
+          liveNodes['frame:' + id] = {
+            dx: finiteNumber(live.dx) ? live.dx : 0,
+            dy: finiteNumber(live.dy) ? live.dy : 0,
+            opacity: finiteNumber(live.opacity) ? live.opacity : 1,
+            scale: finiteNumber(live.scale) ? live.scale : 1
+          };
         }
         for (n = 0; n < edges.length; n += 1) {
           el = edges[n];
           id = el.getAttribute('data-director-key');
           live = liveEdges[id] || { t: 0, opacity: 1, from: currentId, to: currentId };
-          liveEdges[id] = live;
+          liveEdges[id] = {
+            t: finiteNumber(live.t) ? live.t : 0,
+            opacity: finiteNumber(live.opacity) ? live.opacity : 1,
+            from: live.from || currentId,
+            to: live.to || currentId
+          };
         }
         var labels = labelEls();
         for (n = 0; n < labels.length; n += 1) {
           el = labels[n];
           id = el.getAttribute('data-director-key');
           live = liveLabels[id] || { dx: 0, dy: 0, opacity: 1 };
-          liveLabels[id] = live;
+          liveLabels[id] = {
+            dx: finiteNumber(live.dx) ? live.dx : 0,
+            dy: finiteNumber(live.dy) ? live.dy : 0,
+            opacity: finiteNumber(live.opacity) ? live.opacity : 1
+          };
         }
       }
 
@@ -18679,8 +18978,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         for (n = 0; n < edges.length; n += 1) {
           el = edges[n];
           id = el.getAttribute('data-director-key');
-          inFrom = ownsState(el, fromId);
-          inTo = ownsState(el, toId);
+          inFrom = edgeActiveInState(el, fromId);
+          inTo = edgeActiveInState(el, toId);
           status = statusOf(transition, 'edges', id);
           live = liveEdges[id] || { t: 0, opacity: inFrom ? 1 : 0 };
           fromPts = edgePointsFor(fromId, id);
@@ -18812,13 +19111,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           syncSwitcher();
           return true;
         }
-        snapshotLive();
-        transitionId += 1;
-        var localId = transitionId;
         if (raf) {
           cancelAnimationFrame(raf);
           raf = 0;
         }
+        snapshotLive();
+        transitionId += 1;
+        var localId = transitionId;
         lastFrom = fromId;
         currentId = stateId;
         var preset = resolvePreset(fromId, stateId, options);
@@ -18827,6 +19126,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         transitioning = !instant;
         settled = instant;
         syncSwitcher();
+        frameStateCamera(stateId, instant);
         if (instant) {
           paintFrame(fromId, stateId, DURATION, true, preset);
           transitioning = false;
@@ -19065,6 +19365,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       html.setAttribute('data-director-ready', 'true');
       mountSwitcher();
       syncBadges();
+      frameStateCamera(currentId, true);
       document.addEventListener('keydown', onKeydown, true);
       try { window.addEventListener('resize', placeSwitcher); } catch (_) {}
 
@@ -23217,6 +23518,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var copyBtn = document.getElementById('semantic-lens-copy');
       var clearBtn = document.getElementById('semantic-lens-clear');
       var legendBridge = svg.querySelector('[data-legend-bridge]');
+      var legendBar = null;
       var legendEntries = [];
       var hoveredLegendEntry = null;
       var focusedLegendEntry = null;
@@ -23226,18 +23528,39 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var namespace = 'http://www.w3.org/2000/svg';
       var finePointerQuery = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
       var MAX_LENS_FLOW_EDGES = 24;
+      var legendStateId = null;
 
-      function nodesById() {
+      function ownsDirectorState(el, stateId) {
+        var raw;
+        var parts;
+        var n;
+        if (stateId) {
+          raw = el.getAttribute('data-director-states') || '';
+          if (raw) {
+            parts = raw.split(/\s+/);
+            for (n = 0; n < parts.length; n += 1) {
+              if (parts[n] === stateId) return true;
+            }
+            return false;
+          }
+        }
+        return el.getAttribute('data-director-hidden') !== 'true';
+      }
+      function nodesById(stateId) {
         var byId = Object.create(null);
+        if (stateId == null) stateId = legendStateId;
         Array.prototype.forEach.call(svg.querySelectorAll('[data-node-id][data-node-kind]'), function (node) {
           var id = node.getAttribute('data-node-id');
-          if (id && !byId[id]) byId[id] = node;
+          if (!id || byId[id]) return;
+          if (!ownsDirectorState(node, stateId)) return;
+          byId[id] = node;
         });
         return byId;
       }
-      function collectKinds() {
+      function collectKinds(stateId) {
         var kinds = {};
-        var byId = nodesById();
+        if (stateId == null) stateId = legendStateId;
+        var byId = nodesById(stateId);
         Object.keys(byId).forEach(function (id) {
           var node = byId[id];
           var value = node.getAttribute('data-node-kind') || 'neutral';
@@ -23248,12 +23571,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           return b.nodes.length - a.nodes.length || a.label.localeCompare(b.label);
         });
       }
-      function edgeGroups() {
+      function edgeGroups(stateId) {
         var groups = {};
+        if (stateId == null) stateId = legendStateId;
         Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to]'), function (edge) {
-          var from = edge.getAttribute('data-edge-from');
-          var to = edge.getAttribute('data-edge-to');
-          var key = edge.getAttribute('data-edge-key') || [from, to, edge.getAttribute('data-edge-label') || ''].join('\u0000');
+          var from;
+          var to;
+          var key;
+          if (edge.hasAttribute('data-ambient-flow-overlay')) return;
+          if (!ownsDirectorState(edge, stateId)) return;
+          from = edge.getAttribute('data-edge-from');
+          to = edge.getAttribute('data-edge-to');
+          key = edge.getAttribute('data-edge-key') || [from, to, edge.getAttribute('data-edge-label') || ''].join('\u0000');
           if (!groups[key]) groups[key] = { key: key, from: from, to: to, members: [] };
           groups[key].members.push(edge);
         });
@@ -23263,6 +23592,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (!edge) return [];
         if (/^(path|line|polyline)$/i.test(edge.tagName || '')) return [edge];
         return Array.prototype.slice.call(edge.querySelectorAll('path:not([data-ambient-flow-overlay]), line, polyline'));
+      }
+      function legendKindNode(root, kind) {
+        var nodes;
+        var n;
+        if (!root) return null;
+        nodes = root.querySelectorAll('[data-legend-kind]');
+        for (n = 0; n < nodes.length; n += 1) {
+          if (nodes[n].getAttribute('data-legend-kind') === kind) return nodes[n];
+        }
+        return null;
       }
       function legendSourceBounds(entry) {
         var bounds = null;
@@ -23369,6 +23708,137 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           entry.setAttribute('aria-expanded', !panel.hidden && lensOpener === entry ? 'true' : 'false');
           if (selected) entry.setAttribute('data-legend-selected', '');
           else entry.removeAttribute('data-legend-selected');
+        });
+        syncLegendBar();
+      }
+
+      function enableLegendEntry(entry, kind, count, visibleLabel) {
+        var selected = selectedKinds.indexOf(kind) >= 0;
+        entry.removeAttribute('data-legend-zero');
+        entry.setAttribute('role', 'button');
+        if (!entry.hasAttribute('tabindex')) {
+          entry.setAttribute('tabindex', legendEntries.length ? '-1' : '0');
+        }
+        entry.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        entry.setAttribute('aria-haspopup', 'dialog');
+        entry.setAttribute('aria-controls', 'semantic-lens');
+        entry.setAttribute('aria-expanded', !panel.hidden && lensOpener === entry ? 'true' : 'false');
+        entry.setAttribute('aria-label', viewerCount('viewer.lens.legend.inspect', count, { label: visibleLabel }));
+        if (legendEntries.indexOf(entry) < 0) legendEntries.push(entry);
+      }
+      function disableLegendEntry(entry, kind) {
+        var index = legendEntries.indexOf(entry);
+        var selectedIndex = selectedKinds.indexOf(kind);
+        if (focusedLegendEntry === entry) focusedLegendEntry = null;
+        if (hoveredLegendEntry === entry) hoveredLegendEntry = null;
+        if (activeLegendPreview === entry) clearLegendPreview();
+        if (lensOpener === entry && !panel.hidden) close({ restoreFocus: false });
+        if (document.activeElement === entry && typeof entry.blur === 'function') entry.blur();
+        entry.setAttribute('data-legend-zero', '');
+        entry.removeAttribute('role');
+        entry.removeAttribute('tabindex');
+        entry.removeAttribute('aria-pressed');
+        entry.removeAttribute('aria-haspopup');
+        entry.removeAttribute('aria-controls');
+        entry.removeAttribute('aria-expanded');
+        entry.removeAttribute('aria-label');
+        entry.removeAttribute('data-legend-selected');
+        if (index >= 0) legendEntries.splice(index, 1);
+        if (selectedIndex >= 0) selectedKinds.splice(selectedIndex, 1);
+      }
+      function refreshLegendCounts(event) {
+        var stateId = event && event.detail && event.detail.to;
+        var facts = {};
+        if (stateId) legendStateId = stateId;
+        var previousSelected = selectedKinds.slice();
+        if (!legendBridge) {
+          renderKinds();
+          syncLegendBar();
+          return;
+        }
+        collectKinds(stateId).forEach(function (kind) { facts[kind.id] = kind; });
+        Array.prototype.forEach.call(legendBridge.querySelectorAll('[data-legend-kind]'), function (entry) {
+          var kind = entry.getAttribute('data-legend-kind');
+          var fact = facts[kind];
+          var count = fact ? fact.nodes.length : 0;
+          var badgeText = entry.querySelector('[data-legend-count-badge] text');
+          var visibleLabel = entry.getAttribute('data-legend-label') || (fact && fact.label) || kind;
+          entry.setAttribute('data-legend-count', String(count));
+          if (badgeText) badgeText.textContent = String(count);
+          if (count > 0) enableLegendEntry(entry, kind, count, visibleLabel);
+          else disableLegendEntry(entry, kind);
+        });
+        if (legendEntries.length) {
+          if (!legendEntries.some(function (item) { return item.getAttribute('tabindex') === '0'; })) {
+            legendEntries[0].setAttribute('tabindex', '0');
+          }
+          legendBridge.setAttribute('role', legendEntries.length >= 3 ? 'toolbar' : 'group');
+        }
+        layoutLegendBridge();
+        if (previousSelected.join('\u0000') !== selectedKinds.join('\u0000')) applySelection({ updateUrl: false });
+        else renderKinds();
+        syncLegendBar();
+      }
+
+      function mountLegendBar() {
+        var kinds;
+        if (legendBar || !legendBridge || html.getAttribute('data-embed') === 'true') return;
+        if (!container || !container.parentNode) return;
+        kinds = legendBridge.querySelectorAll('[data-legend-kind]');
+        if (!kinds.length) return;
+        legendBar = document.createElement('div');
+        legendBar.className = 'diagram-legend-bar no-print';
+        legendBar.setAttribute('data-legend-bar', '');
+        legendBar.setAttribute('role', kinds.length >= 3 ? 'toolbar' : 'group');
+        legendBar.setAttribute('aria-label', viewerText('viewer.lens.legend'));
+        Array.prototype.forEach.call(kinds, function (entry) {
+          var kind = entry.getAttribute('data-legend-kind');
+          var pill = document.createElement('button');
+          var dot = document.createElement('span');
+          var label = document.createElement('span');
+          var count = document.createElement('span');
+          pill.type = 'button';
+          pill.setAttribute('data-legend-kind', kind);
+          pill.setAttribute('data-legend-count', entry.getAttribute('data-legend-count') || '0');
+          pill.style.setProperty('--lens-color', 'var(--' + kind + '-stroke)');
+          dot.className = 'diagram-legend-dot';
+          dot.setAttribute('aria-hidden', 'true');
+          label.className = 'diagram-legend-label';
+          label.textContent = entry.getAttribute('data-legend-label') || kind;
+          count.className = 'diagram-legend-count';
+          count.setAttribute('data-legend-count-value', '');
+          count.textContent = entry.getAttribute('data-legend-count') || '0';
+          pill.appendChild(dot);
+          pill.appendChild(label);
+          pill.appendChild(count);
+          pill.addEventListener('click', function () {
+            var match = legendKindNode(legendBridge, kind);
+            if (match && match.getAttribute('role') === 'button') activateLegendEntry(match);
+          });
+          legendBar.appendChild(pill);
+        });
+        container.parentNode.insertBefore(legendBar, container.nextSibling);
+        syncLegendBar();
+      }
+
+      function syncLegendBar() {
+        if (!legendBar || !legendBridge) return;
+        Array.prototype.forEach.call(legendBar.querySelectorAll('[data-legend-kind]'), function (pill) {
+          var kind = pill.getAttribute('data-legend-kind');
+          var entry = legendKindNode(legendBridge, kind);
+          var count = entry ? (entry.getAttribute('data-legend-count') || '0') : '0';
+          var selected = selectedKinds.indexOf(kind) >= 0;
+          var value = pill.querySelector('[data-legend-count-value]');
+          var visibleLabel = entry && (entry.getAttribute('data-legend-label') || kind);
+          pill.setAttribute('data-legend-count', count);
+          if (value) value.textContent = count;
+          pill.setAttribute('aria-pressed', selected ? 'true' : 'false');
+          if (count === '0') pill.setAttribute('data-legend-zero', '');
+          else pill.removeAttribute('data-legend-zero');
+          if (visibleLabel) {
+            pill.setAttribute('aria-label', viewerCount('viewer.lens.legend.inspect', Number(count) || 0, { label: visibleLabel }));
+          }
+          pill.disabled = !entry || entry.getAttribute('role') !== 'button';
         });
       }
       function clearLegendPreview() {
@@ -23754,6 +24224,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       trigger.addEventListener('click', toggle);
       if (decorateLegendBridge()) {
+        mountLegendBar();
         legendBridge.addEventListener('click', function (event) {
           var entry = event.target.closest('[data-legend-kind][role="button"]');
           if (entry) activateLegendEntry(entry);
@@ -23839,7 +24310,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var clickedInside = eventPath.indexOf(panel) >= 0 || panel.contains(event.target);
         var clickedLauncher = event.target === trigger || legendEntries.some(function (entry) {
           return event.target === entry || entry.contains(event.target);
-        });
+        }) || (legendBar && legendBar.contains(event.target));
         if (!panel.hidden && !clickedInside && !clickedLauncher) close({ restoreFocus: false });
       });
       window.addEventListener('hashchange', syncFromHash);
@@ -23849,6 +24320,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       });
       renderKinds();
       syncFromHash();
+      document.addEventListener('archify:state-change', refreshLegendCounts);
+      document.addEventListener('archify:state-settled', refreshLegendCounts);
+      if (html.getAttribute('data-director-ready') === 'true') refreshLegendCounts();
 
       return {
         open: open,

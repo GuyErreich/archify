@@ -239,16 +239,17 @@ export function emitUnion({ defaultState, mode, viewBox, compiledStates, transit
 
 export function directorBootCss(stateIds, defaultState) {
   const hide = (selector) => `${selector}{visibility:hidden;pointer-events:none}`;
+  const unready = 'html:not([data-director-ready="true"])';
   const rules = [
-    hide(`html:not([data-director-state]) [data-director-states]:not([data-director-states~="${defaultState}"])`),
+    hide(`${unready}:not([data-director-state]) [data-director-states]:not([data-director-states~="${defaultState}"])`),
   ];
   for (const id of stateIds) {
-    rules.push(hide(`html[data-director-state="${id}"] [data-director-states]:not([data-director-states~="${id}"])`));
+    rules.push(hide(`${unready}[data-director-state="${id}"] [data-director-states]:not([data-director-states~="${id}"])`));
     if (id === defaultState) continue;
-    rules.push(`html[data-director-state="${id}"]:not([data-director-ready]) .diagram-container{visibility:hidden}`);
+    rules.push(`${unready}[data-director-state="${id}"] .diagram-container{visibility:hidden}`);
   }
   const notKnown = stateIds.map((id) => `:not([data-director-state="${id}"])`).join('');
-  rules.push(hide(`html[data-director-state]${notKnown} [data-director-states]:not([data-director-states~="${defaultState}"])`));
+  rules.push(hide(`${unready}[data-director-state]${notKnown} [data-director-states]:not([data-director-states~="${defaultState}"])`));
   return rules.join('');
 }
 
