@@ -7,8 +7,8 @@
   "fps": 10,
   "frameCount": 54,
   "durationSeconds": 5.4,
-  "bytes": 828626,
-  "sha256": "558e1ddb46399f86e2d82f779ff8ddecdf1fe255ddd6c852a9f8fa3a76a994bc",
+  "bytes": 825826,
+  "sha256": "0d4cd66211c513249a489ea0d98844e80008f41661b5ee887c4723b500d350aa",
   "scenes": [
     {
       "id": "signal-flow",

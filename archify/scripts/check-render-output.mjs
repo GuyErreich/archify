@@ -1541,6 +1541,8 @@ function diagonalStraightSegments(arrow) {
 
 function collectLegendBoxes(fragment) {
   const boxes = [];
+  const directorOverlay = fragment.search(/\sdata-director-el="/);
+  if (directorOverlay >= 0) fragment = fragment.slice(0, directorOverlay);
 
   for (const match of fragment.matchAll(/<rect\b[^>]*>/gi)) {
     const attrs = parseAttrs(match[0]);

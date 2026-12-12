@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "mode": "switch",
+  "defaultState": "monolith",
+  "title": "Monolith to Edge",
+  "states": [
+    {
+      "id": "monolith",
+      "label": "Monolith",
+      "summary": "One API, one database.",
+      "metrics": { "hops": 2, "cache": "none", "queue": "none", "edge": "none" },
+      "diagram": {
+        "schema_version": 1,
+        "diagram_type": "architecture",
+        "meta": {
+          "title": "Monolith to Edge",
+          "output": "director-edge-evolution.html",
+          "quality_profile": "showcase",
+          "visual_preset": "signal-flow",
+          "legend": { "mode": "all" }
+        },
+        "components": [
+          { "id": "users", "type": "external", "label": "Users", "sublabel": "Web", "pos": [40, 180], "size": [130, 60] },
+          { "id": "api", "type": "backend", "label": "API", "sublabel": "app", "pos": [280, 180], "size": [130, 60] },
+          { "id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "primary", "pos": [520, 180], "size": [130, 60] }
+        ],
+        "connections": [
+          { "id": "https", "from": "users", "to": "api", "label": "HTTPS", "variant": "emphasis" },
+          { "id": "sql", "from": "api", "to": "db", "label": "SQL" }
+        ]
+      }
+    },
+    {
+      "id": "cache-queue",
+      "label": "Cache & Queue",
+      "summary": "Cache reads, queue writes.",
+      "metrics": { "hops": 4, "cache": "Redis", "queue": "jobs", "edge": "none" },
+      "diagram": {
+        "schema_version": 1,
+        "diagram_type": "architecture",
+        "meta": {
+          "title": "Monolith to Edge",
+          "output": "director-edge-evolution.html",
+          "quality_profile": "showcase",
+          "visual_preset": "signal-flow",
+          "legend": { "mode": "all" }
+        },
+        "components": [
+          { "id": "users", "type": "external", "label": "Users", "sublabel": "Web", "pos": [40, 180], "size": [130, 60] },
+          { "id": "api", "type": "backend", "label": "API", "sublabel": "app", "pos": [280, 180], "size": [130, 60] },
+          { "id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "primary", "pos": [520, 180], "size": [130, 60] },
+          { "id": "cache", "type": "database", "label": "Cache", "sublabel": "Redis", "pos": [280, 40], "size": [130, 60] },
+          { "id": "queue", "type": "messagebus", "label": "Queue", "sublabel": "jobs", "pos": [520, 40], "size": [130, 60] },
+          { "id": "worker", "type": "backend", "label": "Worker", "sublabel": "async", "pos": [760, 40], "size": [130, 60] }
+        ],
+        "connections": [
+          { "id": "https", "from": "users", "to": "api", "label": "HTTPS", "variant": "emphasis" },
+          { "id": "sql", "from": "api", "to": "db", "label": "SQL" },
+          { "id": "api-cache", "from": "api", "to": "cache", "label": "cache", "variant": "dashed", "fromSide": "top", "toSide": "bottom" },
+          { "id": "api-queue", "from": "api", "to": "queue", "label": "jobs", "variant": "dashed", "fromSide": "top", "toSide": "bottom" },
+          { "id": "queue-worker", "from": "queue", "to": "worker", "label": "work", "variant": "dashed" }
+        ]
+      }
+    },
+    {
+      "id": "edge",
+      "label": "Edge",
+      "summary": "CDN in front of origin.",
+      "metrics": { "hops": 3, "cache": "none", "queue": "none", "edge": "CDN" },
+      "diagram": {
+        "schema_version": 1,
+        "diagram_type": "architecture",
+        "meta": {
+          "title": "Monolith to Edge",
+          "output": "director-edge-evolution.html",
+          "quality_profile": "showcase",
+          "visual_preset": "signal-flow",
+          "legend": { "mode": "all" }
+        },
+        "components": [
+          { "id": "users", "type": "external", "label": "Users", "sublabel": "Web", "pos": [40, 180], "size": [130, 60] },
+          { "id": "cdn", "type": "cloud", "label": "Edge", "sublabel": "CDN", "pos": [280, 180], "size": [130, 60] },
+          { "id": "api", "type": "backend", "label": "API", "sublabel": "origin", "pos": [520, 180], "size": [130, 60] },
+          { "id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "primary", "pos": [760, 180], "size": [130, 60] }
+        ],
+        "connections": [
+          { "id": "https", "from": "users", "to": "cdn", "label": "HTTPS", "variant": "emphasis" },
+          { "id": "origin", "from": "cdn", "to": "api", "label": "origin" },
+          { "id": "sql", "from": "api", "to": "db", "label": "SQL" }
+        ]
+      }
+    }
+  ],
+  "transitions": {
+    "monolith>cache-queue": { "preset": "expand-fanout" },
+    "cache-queue>monolith": { "preset": "collapse-merge" },
+    "monolith>edge": { "preset": "insert-between" },
+    "edge>monolith": { "preset": "collapse-merge" },
+    "cache-queue>edge": { "preset": "standard" },
+    "edge>cache-queue": { "preset": "standard" }
+  }
+}
