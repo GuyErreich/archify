@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "story interactive",
+  "type": "architecture",
+  "completeness": "complete",
+  "proofLevel": "authored",
+  "source": {
+    "path": "director-checkout-diff.story.json",
+    "title": "Checkout Fraud Gate",
+    "rawSha256": "8cbb10455ed3a79a8d08a2ece84052e25bcb095cff53b669a08f0c1c693dc685",
+    "bytes": 2780
+  },
+  "extras": [
+    {
+      "path": "director-checkout-diff.states.json",
+      "sha256": "dcd976cccb58a7eec7d238647b0de5b0e89c0e94257ec43106058388ca8403de",
+      "bytes": 476
+    },
+    {
+      "path": "checkout-platform.base.architecture.json",
+      "sha256": "81d55a2e86fc39f6473b32dfba986a12d3b7a705a95821844865b1dc831c9fe7",
+      "bytes": 2279
+    },
+    {
+      "path": "checkout-platform.head.architecture.json",
+      "sha256": "eb4ae056035dd3316414a5d7f6599525107b5d1af7bedbd905460ade77daf5c6",
+      "bytes": 2413
+    }
+  ],
+  "artifact": {
+    "sha256": "0ebb9cb27ed65266b240402f7585d4ba5d799986ef3a5bbf280604ad6464e146",
+    "bytes": 1275188
+  },
+  "validation": {
+    "checksPassed": 9,
+    "checkCount": 9,
+    "composition": "pass"
+  }
+}

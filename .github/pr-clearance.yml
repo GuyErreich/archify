@@ -33,6 +33,7 @@ generated_globs:
   # Committed generated extras not marked linguist-generated
   - "archify.zip"
   - "docs/gallery/manifest.json"
+  - "docs/gallery/sources/**"
   - "examples/*.receipt.json"
   - "archify/story/native-motion.js"
   - "docs/assets/archify-live-proof.gif"

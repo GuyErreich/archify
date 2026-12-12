@@ -2128,5 +2128,330 @@
         "issues": []
       }
     }
+  ],
+  "directorEntries": [
+    {
+      "id": "director-edge-evolution",
+      "type": "architecture",
+      "compile": "director",
+      "title": "Monolith to Edge",
+      "subtitle": "",
+      "input": "gallery/sources/director-edge-evolution.states.json",
+      "artifact": "gallery/artifacts/director-edge-evolution.html",
+      "focus": "api",
+      "schemaVersion": 1,
+      "visualPreset": "signal-flow",
+      "animation": "director",
+      "mode": "switch",
+      "nodeCount": 3,
+      "edgeCount": 2,
+      "artifactBytes": 1260279,
+      "artifactSha256": "5fbcdd4803546c91a0646a1f6e9fba491421adc8f43e76eec9e12668bab6fa98",
+      "sourceBytes": 4842,
+      "sourceSha256": "999a6c304b2c0b7b708a8d0cd3dadb4366eebe6650010318b676202ec589d6b3",
+      "checks": [
+        {
+          "name": "single_svg",
+          "ok": true
+        },
+        {
+          "name": "finite_svg",
+          "ok": true
+        },
+        {
+          "name": "orthogonal_arrows",
+          "ok": true
+        },
+        {
+          "name": "label_route_clearance",
+          "ok": true
+        },
+        {
+          "name": "relationship_crossings",
+          "ok": true
+        },
+        {
+          "name": "relationship_corridors",
+          "ok": true
+        },
+        {
+          "name": "container_border_runs",
+          "ok": true
+        },
+        {
+          "name": "route_rhythm",
+          "ok": true
+        },
+        {
+          "name": "legend_clearance",
+          "ok": true
+        }
+      ],
+      "composition": {
+        "schemaVersion": 1,
+        "profile": "showcase",
+        "status": "pass",
+        "summary": {
+          "errors": 0,
+          "warnings": 0
+        },
+        "metrics": {
+          "properCrossings": 0,
+          "resolvedCrossovers": 0,
+          "ambiguousCorridors": 0,
+          "arrowheadCollisions": 0,
+          "containerBorderRuns": 0,
+          "labelRouteClearanceIssues": 0,
+          "labelCanvasOverflowIssues": 0,
+          "minLabelRouteClearance": 168.1,
+          "desktopReadabilityIssues": 0,
+          "viewportHeightIssues": 0,
+          "minProjectedNodeTextPx": 10,
+          "maxBends": 0,
+          "routesOverSuggestedBends": 0,
+          "maxStretch": 1,
+          "routesOverSuggestedStretch": 0,
+          "minSegmentPx": 110,
+          "minInteriorSegmentPx": null,
+          "shortSegmentCount": 0,
+          "shortEndpointSegmentCount": 0,
+          "shortInteriorSegmentCount": 0,
+          "microSegmentCount": 0
+        },
+        "suggestedLimits": {
+          "bendsPerRelationship": 2,
+          "stretch": 1.35,
+          "segmentPx": 16,
+          "microSegmentPx": 8
+        },
+        "routeReview": {
+          "crossings": [],
+          "detours": []
+        },
+        "leadingSpace": {
+          "measured": true,
+          "emptyTopPx": 180,
+          "emptyTopRatio": 0.545,
+          "occupiedTop": 180,
+          "viewBoxTop": 0,
+          "canvasHeight": 330,
+          "typicalNodeHeight": 60,
+          "reviewSuggested": true
+        },
+        "desktopReadability": {
+          "budgetBasis": "recognized-declared-wide",
+          "readerContract": "declared-wide-v1",
+          "availableDiagramWidth": 930,
+          "actualBudgetPx": 930,
+          "actualReaderWidth": 960,
+          "desiredReaderWidth": 960,
+          "viewportCap": 1376,
+          "limit": "source-size",
+          "requestedTargetPx": 7.5,
+          "requestedTargetMet": true,
+          "hardFloorPx": 6,
+          "hardFloorMet": true,
+          "minimumOwner": {
+            "kind": "edge",
+            "id": "https",
+            "from": "users",
+            "to": "api"
+          },
+          "minimumSourceTextPx": 10,
+          "minimumProjectedTextPx": 10,
+          "semanticTextCount": 8
+        },
+        "issues": []
+      }
+    },
+    {
+      "id": "director-checkout-diff",
+      "type": "architecture",
+      "compile": "story-director",
+      "title": "Checkout Fraud Gate",
+      "subtitle": "",
+      "input": "gallery/sources/director-checkout-diff.story.json",
+      "artifact": "gallery/artifacts/director-checkout-diff.html",
+      "focus": "fraud",
+      "schemaVersion": 1,
+      "visualPreset": "signal-flow",
+      "animation": "director",
+      "mode": "story + director",
+      "nodeCount": 8,
+      "edgeCount": 7,
+      "artifactBytes": 1275188,
+      "artifactSha256": "0ebb9cb27ed65266b240402f7585d4ba5d799986ef3a5bbf280604ad6464e146",
+      "sourceBytes": 2780,
+      "sourceSha256": "8cbb10455ed3a79a8d08a2ece84052e25bcb095cff53b669a08f0c1c693dc685",
+      "checks": [
+        {
+          "name": "single_svg",
+          "ok": true
+        },
+        {
+          "name": "finite_svg",
+          "ok": true
+        },
+        {
+          "name": "orthogonal_arrows",
+          "ok": true
+        },
+        {
+          "name": "label_route_clearance",
+          "ok": true
+        },
+        {
+          "name": "relationship_crossings",
+          "ok": true
+        },
+        {
+          "name": "relationship_corridors",
+          "ok": true
+        },
+        {
+          "name": "container_border_runs",
+          "ok": true
+        },
+        {
+          "name": "route_rhythm",
+          "ok": true
+        },
+        {
+          "name": "legend_clearance",
+          "ok": true
+        }
+      ],
+      "composition": {
+        "schemaVersion": 1,
+        "profile": "standard",
+        "status": "pass",
+        "summary": {
+          "errors": 0,
+          "warnings": 0
+        },
+        "metrics": {
+          "properCrossings": 0,
+          "resolvedCrossovers": 0,
+          "ambiguousCorridors": 0,
+          "arrowheadCollisions": 0,
+          "containerBorderRuns": 0,
+          "labelRouteClearanceIssues": 0,
+          "labelCanvasOverflowIssues": 0,
+          "minLabelRouteClearance": 72.6,
+          "desktopReadabilityIssues": 0,
+          "viewportHeightIssues": 0,
+          "minProjectedNodeTextPx": 8.205882352941176,
+          "maxBends": 0,
+          "routesOverSuggestedBends": 0,
+          "maxStretch": 1,
+          "routesOverSuggestedStretch": 0,
+          "minSegmentPx": 60,
+          "minInteriorSegmentPx": null,
+          "shortSegmentCount": 0,
+          "shortEndpointSegmentCount": 0,
+          "shortInteriorSegmentCount": 0,
+          "microSegmentCount": 0
+        },
+        "suggestedLimits": {
+          "bendsPerRelationship": 2,
+          "stretch": 1.35,
+          "segmentPx": 16,
+          "microSegmentPx": 8
+        },
+        "routeReview": {
+          "crossings": [],
+          "detours": []
+        },
+        "leadingSpace": {
+          "measured": true,
+          "emptyTopPx": 70,
+          "emptyTopRatio": 0.123,
+          "occupiedTop": 70,
+          "viewBoxTop": 0,
+          "canvasHeight": 568,
+          "typicalNodeHeight": 60,
+          "reviewSuggested": false
+        },
+        "desktopReadability": {
+          "budgetBasis": "recognized-declared-wide",
+          "readerContract": "declared-wide-v1",
+          "availableDiagramWidth": 930,
+          "actualBudgetPx": 930,
+          "actualReaderWidth": 960,
+          "desiredReaderWidth": 960,
+          "viewportCap": 1376,
+          "limit": "source-size",
+          "requestedTargetPx": 7.5,
+          "requestedTargetMet": true,
+          "hardFloorPx": 6,
+          "hardFloorMet": true,
+          "minimumOwner": {
+            "kind": "boundary",
+            "id": null
+          },
+          "minimumSourceTextPx": 9,
+          "minimumProjectedTextPx": 8.205882352941176,
+          "semanticTextCount": 23
+        },
+        "issues": [
+          {
+            "severity": "info",
+            "code": "composition/label-arrowhead-mask",
+            "label": "HTTPS",
+            "labelRelationship": {
+              "id": "buyer-request",
+              "from": "buyers",
+              "to": "edge",
+              "label": "HTTPS",
+              "collectionIndex": 0,
+              "artifactIndex": 1
+            },
+            "otherRelationship": {
+              "id": "buyer-request",
+              "from": "buyers",
+              "to": "edge",
+              "label": "HTTPS",
+              "collectionIndex": 0,
+              "artifactIndex": 1
+            },
+            "labelRect": {
+              "x": 173,
+              "y": 260,
+              "width": 34,
+              "height": 14
+            },
+            "detail": "Label \"HTTPS\" covers an arrowhead of relationship id \"buyer-request\" (\"buyers\" -> \"edge\")."
+          },
+          {
+            "severity": "info",
+            "code": "composition/label-arrowhead-mask",
+            "label": "session",
+            "labelRelationship": {
+              "id": "session-read",
+              "from": "checkout",
+              "to": "cache",
+              "label": "session",
+              "collectionIndex": 2,
+              "artifactIndex": 3
+            },
+            "otherRelationship": {
+              "id": "session-read",
+              "from": "checkout",
+              "to": "cache",
+              "label": "session",
+              "collectionIndex": 2,
+              "artifactIndex": 3
+            },
+            "labelRect": {
+              "x": 473.2,
+              "y": 164,
+              "width": 43.6,
+              "height": 14
+            },
+            "detail": "Label \"session\" covers an arrowhead of relationship id \"session-read\" (\"checkout\" -> \"cache\")."
+          }
+        ]
+      }
+    }
   ]
 }

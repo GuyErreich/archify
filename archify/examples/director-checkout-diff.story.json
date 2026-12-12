@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "kind": "story-choreography",
+  "id": "directorCheckoutDiff",
+  "title": "Checkout Fraud Gate",
+  "preset": "signal-flow",
+  "showGlobalSwitcher": false,
+  "views": [
+    {
+      "id": "before",
+      "type": "architecture",
+      "title": "Before",
+      "input": "checkout-platform.base.architecture.json"
+    },
+    {
+      "id": "after",
+      "type": "architecture",
+      "title": "After",
+      "input": "checkout-platform.head.architecture.json"
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "view": "before",
+      "title": "Checkout without a fraud gate",
+      "body": "Buyers reach Checkout API, then Orders and the payment rail, with a session cache on the read path.",
+      "state": "before",
+      "transition": "standard",
+      "focus": ["checkout"],
+      "camera": { "frame": "overview", "keepInView": ["buyers", "payments"] }
+    },
+    {
+      "id": "choose",
+      "view": "after",
+      "title": "Compare the fraud-gate topology",
+      "body": "Switch Before and After. Fraud Gate screens checkout, then authorizes the payment rail.",
+      "state": "after",
+      "switchOptions": ["before", "after"],
+      "transition": "insert-between",
+      "focus": ["checkout", "fraud"],
+      "camera": { "frame": "balanced", "keepInView": ["checkout", "fraud"] },
+      "statePanels": {
+        "before": {
+          "type": "data",
+          "title": "Baseline",
+          "rows": [
+            { "key": "Path", "value": "Cache on reads" },
+            { "key": "Pay", "value": "Orders → rail" },
+            { "key": "Gate", "value": "None" },
+            { "key": "Cache", "value": "Redis session" }
+          ]
+        },
+        "after": {
+          "type": "data",
+          "title": "Fraud gate",
+          "rows": [
+            { "key": "Path", "value": "Screen first" },
+            { "key": "Pay", "value": "Gate → rail" },
+            { "key": "Gate", "value": "Policy scoring" },
+            { "key": "Cache", "value": "Removed" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "screen",
+      "view": "after",
+      "title": "Fraud Gate screens the request",
+      "body": "Checkout sends a screen call to Fraud Gate before any payment authorization.",
+      "state": "after",
+      "transition": "standard",
+      "focus": ["fraud"],
+      "camera": { "frame": "tight", "keepInView": ["fraud"] }
+    },
+    {
+      "id": "authorize",
+      "view": "after",
+      "title": "Authorization leaves from Fraud Gate",
+      "body": "The authorize edge now starts at Fraud Gate, so policy scoring sits on the money path.",
+      "state": "after",
+      "transition": "standard",
+      "focus": ["fraud", "payments"],
+      "camera": { "frame": "wide", "keepInView": ["fraud", "payments"] }
+    }
+  ]
+}
