@@ -88,6 +88,49 @@ const RAW_RECIPES = [
     },
   },
   {
+    id: 'interactive-story', type: 'architecture', proof: 'web-app',
+    presentation: { preset: 'classic', motion: 'trace' },
+    start: {
+      en: { descriptionPrompt: 'Use Archify story interactive to walk this architecture: [paste the topology and beats]. Author POSIX-relative choreography.json (forward slashes only) with schema_version 1, views, and steps that have title and body. Use panel (code-diff, precedence, or data) or floatingCallout, not both. Frame with camera and card.anchor. Compile with archify story interactive choreography.json walkthrough.html. No repository is required.' },
+      zh: { descriptionPrompt: '用 Archify story interactive 把下面的架构讲成可交互导览：[粘贴拓扑和节拍]。用 POSIX 相对路径编写 choreography.json（只使用正斜杠），包含 schema_version 1、views，以及带 title 和 body 的 steps。panel（code-diff、precedence 或 data）与 floatingCallout 只写其中一个。用 camera 和 card.anchor 取景。编译：archify story interactive choreography.json walkthrough.html。不需要代码库。' },
+    },
+    signals: [
+      ['interactive story', 20], ['story interactive', 20],
+      ['floatingCallout', 20], ['floating callout', 18],
+      ['companion panel', 16], ['code-diff', 14],
+      ['card.anchor', 16], ['story camera', 16],
+      ['walkthrough.html', 16], ['choreography.json', 16],
+      ['交互式故事', 20], ['故事导览', 18], ['浮动标注', 16],
+      ['交互编译', 16],
+    ],
+    en: {
+      title: 'Interactive story', question: 'How should the reader walk this diagram with panels, callouts, and camera framing?',
+      summary: 'Viewer HTML compiled by story interactive from a schema_version 1 choreography, with at most one secondary overlay per step.',
+      useWhen: 'Guided Viewer walkthroughs that need code-diff / precedence / data panels, floatingCallout, or camera framing.',
+      avoidWhen: 'The audience needs dual-theme SVG, Stage video, or a git three-dot PR pack (use story svg/stage/video or archify-pr).',
+      include: [
+        'choreography.json with schema_version 1, views, and steps',
+        'panel or floatingCallout, not both',
+        'story interactive compile',
+        'camera ids only; card.anchor',
+      ],
+      prompt: 'Follow references/interactive-story-authoring.md. Author POSIX-relative choreography.json (forward slashes only) with schema_version 1, views, and steps that each have title and body. Keep body as the step explanation. Optional v2 fields: panel type code-diff, precedence, or data; floatingCallout with targetType edge or node plus targetId, heading, and summary; camera mode auto, overview, or focus, zoom 0.6-2.2, frame tight, balanced, wide, or overview; card.anchor auto, top-right, bottom-left, top-left, or bottom-right. A step may include panel or floatingCallout, not both. Compile with: node bin/archify.mjs story interactive choreography.json walkthrough.html --layout stage --json. Flags: --layout stage|stepper|popover|rail, --repo-root path, --json. Do not hand-edit the compiled story-document.',
+    },
+    zh: {
+      title: '交互式故事', question: '读者应如何带着面板、标注和镜头走完这张图？',
+      summary: '用 story interactive 把 schema_version 1 编排编译成 Viewer HTML，每一步最多一个次级叠加层。',
+      useWhen: '适合需要 code-diff / precedence / data 面板、floatingCallout 或镜头取景的 Viewer 导览。',
+      avoidWhen: '如果只要双主题 SVG、Stage 视频，或 git 三点 PR 包，请用 story svg/stage/video 或 archify-pr。',
+      include: [
+        '含 schema_version 1、views 和 steps 的 choreography.json',
+        'panel 与 floatingCallout 只写其中一个',
+        '用 story interactive 编译',
+        'camera 只引用 id；设置 card.anchor',
+      ],
+      prompt: '遵循 references/interactive-story-authoring.md。用 POSIX 相对路径编写 choreography.json（只使用正斜杠），包含 schema_version 1、views，以及每步都有 title 和 body 的 steps。body 写步骤说明。可选 v2 字段：panel 类型为 code-diff、precedence 或 data；floatingCallout 需要 targetType（edge 或 node）以及 targetId、heading、summary；camera.mode 为 auto、overview 或 focus，zoom 0.6-2.2，frame 为 tight、balanced、wide 或 overview；card.anchor 为 auto、top-right、bottom-left、top-left 或 bottom-right。一步只能写 panel 或 floatingCallout。编译：node bin/archify.mjs story interactive choreography.json walkthrough.html --layout stage --json。标志：--layout stage|stepper|popover|rail、--repo-root path、--json。不要手改编译后的 story-document。',
+    },
+  },
+  {
     id: 'agent-tool-call', type: 'workflow', proof: 'agent-tool-call',
     presentation: { preset: 'signal-flow', motion: 'trace' },
     start: {

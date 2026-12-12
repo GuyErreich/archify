@@ -101,6 +101,8 @@ Playback controls are locked during a Stage video export and restored, with the 
 
 ## 3. Interactive Viewer story (`interactive`)
 
+For `panel`, `floatingCallout`, `camera`, and `card.anchor`, follow [Interactive Story authoring](interactive-story-authoring.md).
+
 ```sh
 node bin/archify.mjs story interactive <choreography.json> <out.html> [--layout stage] [--json]
 node bin/archify.mjs story interactive <native.html> <brief.json> <out.html> [--layout stage] [--json]
