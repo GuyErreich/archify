@@ -103,6 +103,62 @@ export function placeAutomaticLabels({
   const rectAt = (label, lx, ly) => ({
     ...label, lx, ly, x: lx - label.width / 2, y: ly - 10,
   });
+  const orthogonalSegment = ({ start, end }) => start[0] === end[0] || start[1] === end[1];
+  const vertexPad = (label, horizontal) => (horizontal ? label.width : label.height) / 2 + 8;
+  const ownOrthogonalRuns = (label) => {
+    const runs = [];
+    for (const segment of segments) {
+      if (segment.relationIndex !== label.relationIndex || !orthogonalSegment(segment)) continue;
+      const last = runs.at(-1);
+      const connected = last && last.end[0] === segment.start[0] && last.end[1] === segment.start[1];
+      const colinear = connected
+        && ((last.start[0] === last.end[0] && segment.start[0] === segment.end[0] && last.start[0] === segment.start[0])
+          || (last.start[1] === last.end[1] && segment.start[1] === segment.end[1] && last.start[1] === segment.start[1]));
+      if (colinear) last.end = [...segment.end];
+      else runs.push({ start: [...segment.start], end: [...segment.end] });
+    }
+    return runs;
+  };
+  const longestClearSegment = (label) => {
+    let best = null;
+    let bestLength = 0;
+    for (const segment of ownOrthogonalRuns(label)) {
+      const horizontal = segment.start[1] === segment.end[1];
+      const length = Math.abs(horizontal
+        ? segment.end[0] - segment.start[0]
+        : segment.end[1] - segment.start[1]);
+      if (length + 0.0001 < 2 * vertexPad(label, horizontal) || length < bestLength) continue;
+      best = segment;
+      bestLength = length;
+    }
+    return best;
+  };
+  const tooCloseToBend = (label) => {
+    const runs = ownOrthogonalRuns(label);
+    for (let index = 1; index < runs.length; index += 1) {
+      const vertex = runs[index].start;
+      const horizontal = runs[index - 1].start[1] === runs[index - 1].end[1];
+      const along = horizontal ? label.lx - vertex[0] : label.ly - vertex[1];
+      if (Math.abs(along) < vertexPad(label, horizontal)) return true;
+    }
+    return false;
+  };
+  const longestSegmentCandidates = (label) => {
+    const segment = longestClearSegment(label);
+    if (!segment) return [];
+    const { start: a, end: b } = segment;
+    const lx = (a[0] + b[0]) / 2;
+    const ly = (a[1] + b[1]) / 2;
+    if (a[1] === b[1]) {
+      return [[lx, a[1] - 10], [lx, a[1] + 20], [lx, a[1] - 18], [lx, a[1] + 28]];
+    }
+    return [
+      [a[0] - label.width / 2 - 6, ly + 3],
+      [a[0] + label.width / 2 + 6, ly + 3],
+      [a[0] - label.width / 2 - 14, ly + 3],
+      [a[0] + label.width / 2 + 14, ly + 3],
+    ];
+  };
   // Fixed fractions can miss a narrow free slot. Try the ends of the free
   // intervals beside an orthogonal segment, using obstacle edges rather
   // than a finer sampling grid. The ordinary clearance test still decides
@@ -164,16 +220,22 @@ export function placeAutomaticLabels({
     let anchorX = label.x + label.width / 2;
     let anchorY = label.y + label.height / 2;
     if (preferRouteMidpoint) {
-      const lengths = ownSegments.map(({ start, end }) => Math.hypot(end[0] - start[0], end[1] - start[1]));
-      let length = lengths.reduce((sum, value) => sum + value, 0) / 2;
-      for (const [i, { start, end }] of ownSegments.entries()) {
-        if (length <= lengths[i] && lengths[i] > 0) {
-          const ratio = length / lengths[i];
-          anchorX = start[0] + (end[0] - start[0]) * ratio;
-          anchorY = start[1] + (end[1] - start[1]) * ratio;
-          break;
+      const longest = longestClearSegment(label);
+      if (longest) {
+        anchorX = (longest.start[0] + longest.end[0]) / 2;
+        anchorY = (longest.start[1] + longest.end[1]) / 2;
+      } else {
+        const lengths = ownSegments.map(({ start, end }) => Math.hypot(end[0] - start[0], end[1] - start[1]));
+        let length = lengths.reduce((sum, value) => sum + value, 0) / 2;
+        for (const [i, { start, end }] of ownSegments.entries()) {
+          if (length <= lengths[i] && lengths[i] > 0) {
+            const ratio = length / lengths[i];
+            anchorX = start[0] + (end[0] - start[0]) * ratio;
+            anchorY = start[1] + (end[1] - start[1]) * ratio;
+            break;
+          }
+          length -= lengths[i];
         }
-        length -= lengths[i];
       }
     }
 
@@ -371,14 +433,14 @@ export function placeAutomaticLabels({
         const [above, below] = parallelOnLowSide(label.relationIndex, a, b, 0) ? [1, 0] : [0, 1];
         for (const fraction of fractions) {
           const x = a[0] + (b[0] - a[0]) * fraction;
-          if (Math.min(Math.abs(x - a[0]), Math.abs(x - b[0])) < label.width / 2 + 6) continue;
+          if (Math.min(Math.abs(x - a[0]), Math.abs(x - b[0])) < vertexPad(label, true)) continue;
           ranked.push([above, x, a[1] - 10], [below, x, a[1] + 20], [2, x, a[1] + 3], [3, x, a[1] - 18], [3, x, a[1] + 28]);
         }
       } else if (Math.abs(a[0] - b[0]) < 0.0001 && Math.abs(a[1] - b[1]) >= label.height + 16) {
         const leftFirst = !parallelOnLowSide(label.relationIndex, a, b, 1) && !preferRightSpine.has(label.relationIndex);
         for (const fraction of fractions) {
           const y = a[1] + (b[1] - a[1]) * fraction;
-          if (Math.min(Math.abs(y - a[1]), Math.abs(y - b[1])) < label.height / 2 + 6) continue;
+          if (Math.min(Math.abs(y - a[1]), Math.abs(y - b[1])) < vertexPad(label, false)) continue;
           ranked.push([2, a[0], y + 3]);
           [6, 14, 22, 30, 38, 46, 54].forEach((offset, step) => {
             const tier = step === 0 ? 0 : step === 1 ? 1 : 2 + step;
@@ -409,18 +471,34 @@ export function placeAutomaticLabels({
     // The grid ranking already starts from the preferred position, so it
     // also re-ranks labels whose default spot is merely valid.
     if (!rerank && !needsPlacement(label, index) && !coversOwnShaft?.(label)) {
+      if (tooCloseToBend(label)) {
+        const longestFit = longestSegmentCandidates(label)
+          .map(([lx, ly]) => rectAt(label, lx, ly))
+          .find(rect => clear(rect, index));
+        if (longestFit && (longestFit.lx !== label.lx || longestFit.ly !== label.ly)) placed[index] = longestFit;
+      }
       if (repairOwnership && !onlyProtectedEndpoints) {
+        const current = placed[index];
         const own = segments.filter(segment => segment.relationIndex === label.relationIndex);
         if (own.length === 1) {
           const { start: a, end: b } = own[0];
-          if (Math.abs(a[1] - b[1]) < 0.0001 && label.y + label.height <= a[1]
+          if (Math.abs(a[1] - b[1]) < 0.0001 && current.y + current.height <= a[1]
               && parallelOnLowSide(label.relationIndex, a, b, 0)) {
-            const outer = rectAt(label, label.lx, a[1] + 16);
+            const outer = rectAt(current, current.lx, a[1] + 16);
             if (clear(outer, index)) placed[index] = outer;
           }
         }
       }
       return;
+    }
+    if (!preferRouteMidpoint) {
+      const longestFit = longestSegmentCandidates(label)
+        .map(([lx, ly]) => rectAt(label, lx, ly))
+        .find(rect => clear(rect, index));
+      if (longestFit) {
+        placed[index] = longestFit;
+        return;
+      }
     }
     if (preferRouteMidpoint) {
       const replacement = searchOwnedBand(label, index, segments.filter(segment => segment.relationIndex === label.relationIndex));

@@ -7,8 +7,8 @@
   "fps": 10,
   "frameCount": 54,
   "durationSeconds": 5.4,
-  "bytes": 828651,
-  "sha256": "496b4c0facfaf66f181f5a9b2786051a325202ca0fea8464e6f059b1ef3a9ae4",
+  "bytes": 828698,
+  "sha256": "78917ae8a164acdc06252b77f4e37952193a377cc1d30ea35993c50b12b6c03b",
   "scenes": [
     {
       "id": "signal-flow",
@@ -22,7 +22,7 @@
     {
       "id": "blueprint",
       "artifact": "docs/gallery/artifacts/production-deployment.architecture.html",
-      "artifactSha256": "547527f3ded725fdd417ec63bc221af3e7590687f0430e6429a68912e18e4122",
+      "artifactSha256": "6a6cc5f377f0a048b112709b4aaa2a1b048e7cc93e42dc9a5745d18b8326ab27",
       "hash": "#lens=backend~database",
       "eyebrow": "ARCHITECTURE · BLUEPRINT",
       "title": "Production Deployment",

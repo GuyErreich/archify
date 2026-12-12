@@ -34,6 +34,7 @@ import {
   READABLE_PORT_GAP,
   SIDE_ORDER,
   connectionLabelBoxAt,
+  crowdedFanoutAlternateSide,
   hasAuthoredRouteGeometry,
   labelFollowsRoute,
   outwardStub,
@@ -922,10 +923,32 @@ export function createRouter(components, connections = [], {
     const fanOut = rowFanOutSides(components.get(conn.from), components.get(conn.to));
     return endpoint === 'source' ? fanOut?.fromSide : fanOut?.toSide;
   }
+
+  function crowdedBottomFanoutSide(conn, endpoint) {
+    const side = fanOutSide(conn, endpoint);
+    if (side !== 'bottom') return;
+    const field = endpoint === 'source' ? 'from' : 'to';
+    const box = components.get(conn[field]);
+    if (!box) return;
+    const group = connections.filter((other) => {
+      if (!components.has(other.from) || !components.has(other.to)) return false;
+      if (fanOutSide(other, endpoint) !== 'bottom') return false;
+      return components.get(other[field]) === box;
+    }).sort((left, right) => {
+      const leftPeer = components.get(endpoint === 'source' ? left.to : left.from);
+      const rightPeer = components.get(endpoint === 'source' ? right.to : right.from);
+      return (leftPeer?.cx ?? 0) - (rightPeer?.cx ?? 0);
+    });
+    return crowdedFanoutAlternateSide(box, side, group.indexOf(conn), group.length, components.values());
+  }
+
   // A caller may own the endpoint side of a relationship; whatever it leaves
   // unresolved keeps architecture's row fan-out inference.
   function inferredSide(conn, endpoint) {
-    return sideFor?.(conn, endpoint) || (moveLoopsFromSpine && freeLoopSide(conn)) || fanOutSide(conn, endpoint);
+    return sideFor?.(conn, endpoint)
+      || (moveLoopsFromSpine && freeLoopSide(conn))
+      || crowdedBottomFanoutSide(conn, endpoint)
+      || fanOutSide(conn, endpoint);
   }
   const automaticPorts = automaticPortSpread(connections, components, {
     sideFor: inferredSide,

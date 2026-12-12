@@ -45,6 +45,7 @@ import {
   arrowClassMap,
   edgeLabelAccent,
 } from '../shared/geometry.mjs';
+import { CONNECTION_LABEL_MASK_RX } from './routing-geometry.mjs';
 
 export function createArchitectureOutput({
   arch, auto, composition, components, connections, labelBoxes, pathFor,
@@ -124,7 +125,7 @@ export function createArchitectureOutput({
     const id = `arrowhead-bounded-${index}`;
     const tone = changeMarkerTone(marker);
     definitions.push(`
-          <marker id="${id}" markerUnits="userSpaceOnUse" viewBox="0 0 10 7" markerWidth="${10 * scale}" markerHeight="${7 * scale}" refX="9" refY="3.5" orient="auto">
+          <marker id="${id}" markerUnits="userSpaceOnUse" viewBox="0 0 10 7" markerWidth="${10 * scale}" markerHeight="${7 * scale}" refX="10" refY="3.5" orient="auto">
             <polygon points="0 0, 10 3.5, 0 7" class="m-${tone}" />
           </marker>`);
     return id;
@@ -136,7 +137,7 @@ export function createArchitectureOutput({
     const strokeWidth = routeStrokeWidth(conn);
     const automaticRoute = hasAutomaticRouteGeometry(conn);
     const underlay = automaticRoute
-      ? `          <path data-graph-role="automatic-crossover-underlay" d="${routed.d}" fill="none" stroke="var(--mask)" stroke-width="${strokeWidth + 4}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>\n`
+      ? `          <path data-graph-role="automatic-crossover-underlay" d="${routed.d}" fill="none" stroke="var(--mask)" stroke-width="${strokeWidth + 4}" stroke-linecap="butt" stroke-linejoin="round" pointer-events="none" clip-path="url(#automatic-crossover-flush)"/>\n`
       : '';
     const crossover = automaticRoute
       ? ` data-composition-crossover="halo"${conn.labelAt ? '' : ' data-composition-independent="true"'}` : '';
@@ -154,7 +155,7 @@ export function createArchitectureOutput({
     const { fontSize, fit } = connectionLabelTextFit(conn, box.width);
     const weight = fontSize > 8 ? ' font-weight="500"' : '';
     return `        <g data-detail="context" ${focusEdgeAttrs(conn.from, conn.to, conn.label, index, conn.id)}${changeEdgeAttrs(changeReview, conn)}>
-          <rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="3" class="c-mask"/>
+          <rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="${CONNECTION_LABEL_MASK_RX}" class="c-mask"/>
           <text x="${box.lx}" y="${box.ly}" class="${edgeLabelAccent(conn.variant)}" font-size="${fontSize}"${weight}${fit} text-anchor="middle">${renderChangeEdgePrefix(conn)}${esc(label)}</text>
         </g>`;
   }
@@ -236,8 +237,22 @@ export function createArchitectureOutput({
     });
   }
 
+  function crossoverFlushClip() {
+    const holes = [...components.values()]
+      .map((box) => `M${box.x} ${box.y}h${box.width}v${box.height}h${-box.width}z`)
+      .join('');
+    return `
+          <clipPath id="automatic-crossover-flush" clipPathUnits="userSpaceOnUse">
+            <path d="M0 0h${viewBox[0]}v${viewBox[1]}h${-viewBox[0]}z${holes}" clip-rule="evenodd"/>
+          </clipPath>`;
+  }
+
   function renderSvg(onFixedLegendFailure) {
     const markerDefinitions = [changeMarkerDefinitions(changeReview)];
+    if (connections.some((conn) => hasAutomaticRouteGeometry(conn)
+        && components.has(conn.from) && components.has(conn.to))) {
+      markerDefinitions.push(crossoverFlushClip());
+    }
     const paths = connections.map((conn, index) =>
       renderConnectionPath(conn, index, connectionMarker(conn, index, markerDefinitions)));
     // An automatic architecture canvas is compiler-measured geometry. Let the

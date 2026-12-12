@@ -141,8 +141,8 @@
       "engineeringProfile": "deployment-ownership",
       "nodeCount": 12,
       "edgeCount": 12,
-      "artifactBytes": 1272486,
-      "artifactSha256": "547527f3ded725fdd417ec63bc221af3e7590687f0430e6429a68912e18e4122",
+      "artifactBytes": 1272867,
+      "artifactSha256": "6a6cc5f377f0a048b112709b4aaa2a1b048e7cc93e42dc9a5745d18b8326ab27",
       "sourceBytes": 4734,
       "sourceSha256": "610a5614667e8f108bdcf1769c9d7af5c3ce0fb62be3ea50550b10eb752e4bda",
       "checks": [
@@ -255,7 +255,34 @@
           "minimumProjectedTextPx": 7.5,
           "semanticTextCount": 38
         },
-        "issues": []
+        "issues": [
+          {
+            "severity": "info",
+            "code": "composition/label-arrowhead-mask",
+            "label": "HTTPS",
+            "labelRelationship": {
+              "from": "clients",
+              "to": "edge",
+              "label": "HTTPS",
+              "collectionIndex": 0,
+              "artifactIndex": 1
+            },
+            "otherRelationship": {
+              "from": "clients",
+              "to": "edge",
+              "label": "HTTPS",
+              "collectionIndex": 0,
+              "artifactIndex": 1
+            },
+            "labelRect": {
+              "x": 175,
+              "y": 310,
+              "width": 40,
+              "height": 14
+            },
+            "detail": "Label \"HTTPS\" covers an arrowhead of relationship \"clients\" -> \"edge\"."
+          }
+        ]
       }
     },
     {
@@ -1384,8 +1411,8 @@
       "engineeringProfile": null,
       "nodeCount": 10,
       "edgeCount": 9,
-      "artifactBytes": 1265290,
-      "artifactSha256": "5482d22f28fe114f2ba066886eca2498239dafffb51c1d2ad49df6bfa630d64e",
+      "artifactBytes": 1265893,
+      "artifactSha256": "087a7d37996f2dabb4c9c3414a762d52eca390eac9163252ea46e7b8e283b524",
       "sourceBytes": 3135,
       "sourceSha256": "490b72be25ad2377ae1285b74eb411b0e7e83bc9d037210443d10e5c615d6b52",
       "checks": [
@@ -1442,7 +1469,7 @@
           "containerBorderRuns": 0,
           "labelRouteClearanceIssues": 0,
           "labelCanvasOverflowIssues": 0,
-          "minLabelRouteClearance": 55.2,
+          "minLabelRouteClearance": 52.2,
           "desktopReadabilityIssues": 0,
           "viewportHeightIssues": 0,
           "minProjectedNodeTextPx": 7.75,

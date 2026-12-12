@@ -8199,6 +8199,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
             <path d="M 40 0 L 0 0 0 40" class="c-grid" stroke-width="0.5"/>
           </pattern>
+          <clipPath id="automatic-crossover-flush" clipPathUnits="userSpaceOnUse">
+            <path d="M0 0h920v420h-920zM40 160h140v70h-140zM340 160h200v70h-200zM680 80h160v70h-160zM680 240h160v70h-160z" clip-rule="evenodd"/>
+          </clipPath>
         </defs>
         <style>
           svg[data-node-ui] [data-node-id] > rect:not(.c-mask) { stroke-width: 1.25px; }
@@ -8230,15 +8233,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 180 195 L 340 195" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 180 195 L 340 195" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="butt" stroke-linejoin="round" pointer-events="none" clip-path="url(#automatic-crossover-flush)"/>
           <path data-edge-from="slack" data-edge-to="gateway" data-edge-label="events" data-edge-key="0" data-composition-points="180,195;340,195" data-composition-crossover="halo" data-composition-independent="true" d="M 180 195 L 340 195" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 540 195 L 602 195 Q 610 195 610 187 L 610 123 Q 610 115 618 115 L 680 115" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 540 195 L 602 195 Q 610 195 610 187 L 610 123 Q 610 115 618 115 L 680 115" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="butt" stroke-linejoin="round" pointer-events="none" clip-path="url(#automatic-crossover-flush)"/>
           <path data-edge-from="gateway" data-edge-to="hooks" data-edge-label="dispatch" data-edge-key="1" data-composition-points="540,195;610,195;610,115;680,115" data-composition-crossover="halo" d="M 540 195 L 602 195 Q 610 195 610 187 L 610 123 Q 610 115 618 115 L 680 115" class="a-emphasis" data-animate="edge" style="--step:1" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 540 214 L 688 214 Q 696 214 696 222 L 696 240" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 540 214 L 688 214 Q 696 214 696 222 L 696 240" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="butt" stroke-linejoin="round" pointer-events="none" clip-path="url(#automatic-crossover-flush)"/>
           <path data-edge-from="gateway" data-edge-to="billing" data-edge-label="settle" data-edge-key="2" data-composition-points="540,214;696,214;696,240" data-composition-crossover="halo" data-composition-independent="true" d="M 540 214 L 688 214 Q 696 214 696 222 L 696 240" class="a-dashed" data-animate="edge" style="--step:2" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         </g>
 
@@ -8301,16 +8304,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <!-- Connection labels -->
         <g data-detail="context" data-edge-from="slack" data-edge-to="gateway" data-edge-label="events" data-edge-key="0">
-          <rect x="240.6" y="175" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="260" y="185" class="t-edge-default" font-size="10" font-weight="500" textLength="34.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">events</text>
+          <rect x="237.6" y="175" width="44.8" height="14" rx="4" class="c-mask"/>
+          <text x="260" y="185" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">events</text>
         </g>
         <g data-detail="context" data-edge-from="gateway" data-edge-to="hooks" data-edge-label="dispatch" data-edge-key="1">
-          <rect x="671.8" y="154" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="696" y="164" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="44.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">dispatch</text>
+          <rect x="668.8" y="154" width="54.4" height="14" rx="4" class="c-mask"/>
+          <text x="696" y="164" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">dispatch</text>
         </g>
         <g data-detail="context" data-edge-from="gateway" data-edge-to="billing" data-edge-label="settle" data-edge-key="2">
-          <rect x="676.6" y="207" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="696" y="217" class="t-edge-dashed" font-size="10" font-weight="500" textLength="34.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">settle</text>
+          <rect x="673.6" y="207" width="44.8" height="14" rx="4" class="c-mask"/>
+          <text x="696" y="217" class="t-edge-dashed" font-size="10" font-weight="500" text-anchor="middle">settle</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
