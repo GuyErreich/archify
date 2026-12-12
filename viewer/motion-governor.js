@@ -321,6 +321,9 @@
           record.layers[3].dasharray = metrics.trail.pattern;
         }
         if (record.layers[4]) { record.layers[4].dash = metrics.headLen; record.layers[4].shift = 0; }
+        record.layers.forEach(function (layer) {
+          if (layer.packet) layer.dash = Math.max(4, metrics.headLen * 0.55);
+        });
         if (wake) wake.style.setProperty('--flow-dasharray', dash || (len.toFixed(1) + ' ' + len.toFixed(1)));
         if (record.ripple) {
           try { end = wake ? wake.getPointAtLength(len) : null; } catch (_) { end = null; }

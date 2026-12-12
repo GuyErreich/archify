@@ -180,6 +180,7 @@ html[data-story-layout] [data-director-badge-layer] {
 }
 
 html[data-motion="still"] [data-director-el] { transition: none !important; }
+html[data-director-transitioning] [data-director-el] { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   [data-director-el] { transition: none !important; }
 }

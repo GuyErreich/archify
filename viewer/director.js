@@ -70,6 +70,12 @@
       var badgeLayer = null;
       var canvas = document.querySelector('.diagram-container');
 
+      function setTransitioning(active) {
+        transitioning = !!active;
+        if (transitioning) html.setAttribute('data-director-transitioning', 'true');
+        else html.removeAttribute('data-director-transitioning');
+      }
+
       function finiteNumber(value) {
         return typeof value === 'number' && Number.isFinite(value);
       }
@@ -371,6 +377,28 @@
         return [cx + dx * t, cy + dy * t];
       }
 
+      function mapPort(id, authored, toward) {
+        var rest = id ? restNodes[id] : null;
+        var live = liveBox(id);
+        var rw;
+        var rh;
+        var rx;
+        var ry;
+        if (!live) return null;
+        if (!rest || !authored || !finiteNumber(authored[0]) || !finiteNumber(authored[1])) {
+          return boxBorderPoint(live, toward || authored);
+        }
+        rw = finiteNumber(rest.width) ? rest.width : 0;
+        rh = finiteNumber(rest.height) ? rest.height : 0;
+        rx = finiteNumber(rest.x) ? rest.x : 0;
+        ry = finiteNumber(rest.y) ? rest.y : 0;
+        if (!(rw > 0) || !(rh > 0)) return boxBorderPoint(live, toward || authored);
+        return [
+          live.x + (authored[0] - rx) / rw * live.width,
+          live.y + (authored[1] - ry) / rh * live.height
+        ];
+      }
+
       function pinEdgeEnds(pts, el) {
         var out;
         var from;
@@ -381,18 +409,23 @@
         out = pts.slice();
         from = el.getAttribute('data-director-from') || el.getAttribute('data-edge-from');
         to = el.getAttribute('data-director-to') || el.getAttribute('data-edge-to');
-        start = boxBorderPoint(liveBox(from), out[1]);
-        end = boxBorderPoint(liveBox(to), out[out.length - 2]);
+        start = mapPort(from, out[0], out[1]);
+        end = mapPort(to, out[out.length - 1], out[out.length - 2]);
         if (start) out[0] = start;
         if (end) out[out.length - 1] = end;
         return out;
       }
 
-      function sourceScale(el) {
-        var from = el.getAttribute('data-director-from') || el.getAttribute('data-edge-from');
-        var live = from ? liveNodes[from] : null;
+      function nodeScale(id) {
+        var live = id ? liveNodes[id] : null;
         if (live && finiteNumber(live.scale)) return live.scale;
         return 1;
+      }
+
+      function endpointsReady(el, record) {
+        var from = (record && record.from) || (el && (el.getAttribute('data-director-from') || el.getAttribute('data-edge-from')));
+        var to = (record && record.to) || (el && (el.getAttribute('data-director-to') || el.getAttribute('data-edge-to')));
+        return nodeScale(from) >= DASH_SCALE && nodeScale(to) >= DASH_SCALE;
       }
 
       function syncLiveMotion(stateId) {
@@ -989,14 +1022,15 @@
             markerVisible(el, opacity >= 0.02);
             paintEdgeFamily(el, opacity, opacity < 0.02, pointsPath(pts));
           } else if (!inFrom && inTo) {
-            opacity = lerp(live.opacity, 1, enterT);
+            var enterReady = instant || endpointsReady(el, edgeRecord(toId, id));
+            opacity = enterReady ? lerp(live.opacity, 1, enterT) : 0;
             pts = instant ? toPts : pinEdgeEnds(toPts, el);
             el.setAttribute('data-director-phase', 'enter');
             el.setAttribute('data-director-mark', mode === 'diff' ? 'added' : 'enter');
-            paintEdgeFamily(el, opacity, false, pointsPath(pts));
-            if (sourceScale(el) >= DASH_SCALE) dashDraw(el, enterT);
+            paintEdgeFamily(el, opacity, !enterReady, pointsPath(pts));
+            if (enterReady) dashDraw(el, enterT);
             else dashDraw(el, 0);
-            markerVisible(el, enterT >= MARKER_ENTER);
+            markerVisible(el, enterReady && enterT >= MARKER_ENTER);
           } else {
             opacity = 1;
             pts = lerpPoints(fromPts, toPts, flipT);
@@ -1036,13 +1070,14 @@
           }
           el.removeAttribute('data-director-hidden');
           if (hasFromLabel && !hasToLabel) {
-            opacity = lerp(live.opacity, 0, exitT);
+            opacity = lerp(live.opacity, 0, edgeExitT);
             dx = live.dx;
             dy = live.dy;
             el.setAttribute('data-director-phase', 'exit');
             setLabelText(el, fromEdge.label);
           } else if (!hasFromLabel && hasToLabel) {
-            opacity = lerp(live.opacity, 1, enterT);
+            var labelReady = instant || endpointsReady(el, toEdge);
+            opacity = labelReady ? lerp(live.opacity, 1, enterT) : 0;
             dx = lerp(live.dx, (targetLabel ? targetLabel[0] : 0) - (restLabel ? restLabel[0] : 0), flipT);
             dy = lerp(live.dy, (targetLabel ? targetLabel[1] : 0) - (restLabel ? restLabel[1] : 0), flipT);
             el.setAttribute('data-director-phase', 'enter');
@@ -1078,7 +1113,7 @@
       }
 
       function finish(toId, fromId, instant, preset) {
-        transitioning = false;
+        setTransitioning(false);
         settled = true;
         commitVisual(toId);
         emitDirectorEvent('archify:state-settled', fromId, toId, instant, preset);
@@ -1098,7 +1133,7 @@
           html.setAttribute('data-director-state', stateId);
           html.setAttribute('data-director-ready', 'true');
           settled = true;
-          transitioning = false;
+          setTransitioning(false);
           syncSwitcher();
           syncLiveMotion(stateId);
           return true;
@@ -1115,14 +1150,14 @@
         var preset = resolvePreset(fromId, stateId, options);
         var instant = !!options.instant || prefersStill() || preset === 'instant';
         html.setAttribute('data-director-state', stateId);
-        transitioning = !instant;
+        setTransitioning(!instant);
         settled = instant;
         if (transitioning) freezeLiveOverlays();
         syncSwitcher();
         frameStateCamera(stateId, instant);
         if (instant) {
           paintFrame(fromId, stateId, DURATION, true, preset);
-          transitioning = false;
+          setTransitioning(false);
           settled = true;
           commitVisual(stateId);
           emitDirectorEvent('archify:state-change', fromId, stateId, true, preset);
