@@ -1,7 +1,7 @@
 import packageJson from '../../../archify/package.json';
 import manifest from '../../../docs/gallery/manifest.json';
 import { publicGuideData, SCENARIO_RECIPES, startPromptsFor } from '../../../archify/recipes/scenarios.mjs';
-import { CASES } from './gallery-presentation.mjs';
+import { CASES, DIRECTOR_CASES } from './gallery-presentation.mjs';
 
 export const version = packageJson.version;
 export const guide = publicGuideData();
@@ -9,6 +9,11 @@ export const gallery = manifest;
 export const cards = CASES.map(item => {
   const proof = manifest.entries.find(entry => entry.id === item.id);
   if (!proof) throw new Error(`Missing validated gallery proof: ${item.id}`);
+  return { ...proof, ...item, checksPassed: proof.checks.filter(check => check.ok).length, checkCount: proof.checks.length };
+});
+export const directorCards = DIRECTOR_CASES.map(item => {
+  const proof = (manifest.directorEntries || []).find(entry => entry.id === item.id);
+  if (!proof) throw new Error(`Missing validated director gallery proof: ${item.id}`);
   return { ...proof, ...item, checksPassed: proof.checks.filter(check => check.ok).length, checkCount: proof.checks.length };
 });
 const startRecipeIds = {

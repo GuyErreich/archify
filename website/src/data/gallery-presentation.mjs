@@ -197,6 +197,43 @@ export const CASES = [
   },
 ];
 
+export const DIRECTOR_CASES = [
+  {
+    id: 'director-edge-evolution',
+    type: 'architecture',
+    compile: 'director',
+    input: 'director-edge-evolution.states.json',
+    output: 'director-edge-evolution.html',
+    extras: [],
+    focus: 'api',
+    accent: '#38bdf8',
+    featured: true,
+    titleEn: 'Monolith to Edge',
+    titleZh: '单体到边缘',
+    descriptionEn: 'Three ArchifyDirector states: Monolith, Cache & Queue, then Edge. One transition preset per pair, 850ms smootherstep, Live on desktop and mobile.',
+    descriptionZh: '三个 ArchifyDirector 状态：单体、缓存与队列、边缘。每对一种过渡预设，850ms smootherstep，桌面与移动均为 Live。',
+  },
+  {
+    id: 'director-checkout-diff',
+    type: 'architecture',
+    compile: 'story-director',
+    input: 'director-checkout-diff.story.json',
+    output: 'director-checkout-diff.html',
+    extras: [
+      'director-checkout-diff.states.json',
+      'checkout-platform.base.architecture.json',
+      'checkout-platform.head.architecture.json',
+    ],
+    focus: 'fraud',
+    accent: '#fb7185',
+    featured: true,
+    titleEn: 'Checkout Fraud Gate',
+    titleZh: '结账欺诈门',
+    descriptionEn: 'A diff Interactive Story bound to ArchifyDirector: step.state, switchOptions, transition, statePanels, and camera.frame + keepInView, with Story owning chrome.',
+    descriptionZh: '绑定 ArchifyDirector 的 diff Interactive Story：step.state、switchOptions、transition、statePanels，以及 camera.frame + keepInView，由 Story 持有控件。',
+  },
+];
+
 const TYPE_ACCENTS = {
   architecture: '#0891b2',
   workflow: '#047857',
@@ -214,6 +251,40 @@ function esc(value) {
   return String(value ?? '').replace(/[&<>'"]/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;',
   })[char]);
+}
+
+export function renderDirectorCard(entry, index) {
+  const artifact = `gallery/artifacts/${entry.output}`;
+  const source = `gallery/sources/${entry.input}`;
+  const focusedArtifact = `${artifact}#focus=${encodeURIComponent(entry.focus)}`;
+  return `          <article class="director-card is-featured" id="proof-${esc(entry.id)}" data-proof-id="${esc(entry.id)}" data-type="${esc(entry.type)}" style="--accent:${esc(entry.accent)}">
+            <header class="card-header">
+              <div class="card-index">D${index + 1}</div>
+              <div class="card-title-wrap">
+                <div class="card-kicker">ArchifyDirector / ${entry.nodeCount} nodes</div>
+                <h3 class="card-title" data-en="${esc(entry.titleEn)}" data-zh="${esc(entry.titleZh)}">${esc(entry.titleEn)}</h3>
+              </div>
+              <div class="card-mode">${esc(entry.mode || 'director')}</div>
+            </header>
+            <div class="preview-shell">
+              <div class="live-flag">Live artifact</div>
+              <iframe src="${esc(artifact)}?embed=1&amp;theme=dark" data-src-base="${esc(artifact)}" title="${esc(entry.titleEn)} live ArchifyDirector preview" loading="eager"></iframe>
+            </div>
+            <div class="card-body">
+              <p class="card-description" data-en="${esc(entry.descriptionEn)}" data-zh="${esc(entry.descriptionZh)}">${esc(entry.descriptionEn)}</p>
+              <div class="receipt" aria-label="Validation receipt">
+                <div class="receipt-cell"><span class="receipt-label">Artifact</span><span class="receipt-value ok">${entry.checksPassed}/${entry.checkCount} pass</span></div>
+                <div class="receipt-cell"><span class="receipt-label">Composition</span><span class="receipt-value ${entry.composition.status === 'pass' ? 'ok' : ''}">${esc((entry.composition.profile || 'showcase').toUpperCase())} · ${esc(entry.composition.status.toUpperCase())}</span></div>
+                <div class="receipt-cell"><span class="receipt-label">Graph</span><span class="receipt-value">${entry.nodeCount}N · ${entry.edgeCount}E</span></div>
+                <div class="receipt-cell"><span class="receipt-label">SHA-256</span><span class="receipt-value" title="${esc(entry.artifactSha256)}">${esc(entry.artifactSha256.slice(0, 12))}</span></div>
+              </div>
+              <div class="card-actions">
+                <a class="card-link primary" href="${esc(focusedArtifact)}" target="_blank" rel="noopener" data-en="Explore focus ↗" data-zh="探索聚焦路径 ↗">Explore focus ↗</a>
+                <a class="card-link" href="${esc(artifact)}" target="_blank" rel="noopener" data-en="Full artifact" data-zh="完整成品">Full artifact</a>
+                <a class="card-link" href="${esc(source)}" target="_blank" rel="noopener">JSON IR</a>
+              </div>
+            </div>
+          </article>`;
 }
 
 export function renderCard(entry, index, { includeCitation = false } = {}) {
