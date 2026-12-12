@@ -86,7 +86,7 @@ test('compact vertical chains retain authored distances and report gaps that for
   assert.deepEqual(warning.evidence, {
     requiredGapPx: 28,
     connections: [
-      { from: 'build', to: 'review', gapPx: 20, requiredGapPx: 38 },
+      { from: 'build', to: 'review', gapPx: 20, requiredGapPx: 40 },
       { from: 'review', to: 'publish', gapPx: 16, requiredGapPx: 28 },
     ],
   });
