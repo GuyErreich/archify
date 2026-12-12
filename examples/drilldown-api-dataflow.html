@@ -18070,37 +18070,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       }
 
-      // Live comet keyframes rest at opacity 0. Family snapshots include those
-      // overlay paths as host children, so a restore sampled at rest looks like
-      // a missing stroke. Nudge running overlays into their fade-in window.
-      function reviveHostOverlays(overlays) {
-        var n;
-        var i;
-        var node;
-        var animations;
-        var timing;
-        var delay;
-        var duration;
-        var at;
-        for (n = 0; n < overlays.length; n += 1) {
-          node = overlays[n];
-          if (!node || typeof node.getAnimations !== 'function') continue;
-          animations = node.getAnimations();
-          for (i = 0; i < animations.length; i += 1) {
-            timing = animations[i].effect && animations[i].effect.getComputedTiming
-              ? animations[i].effect.getComputedTiming()
-              : null;
-            duration = timing ? Number(timing.duration) : 0;
-            delay = timing ? Number(timing.delay) : 0;
-            if (!(duration > 0) || !finiteNumber(duration)) continue;
-            if (!(delay >= 0) || !finiteNumber(delay)) delay = 0;
-            at = delay + Math.min(160, duration * 0.06);
-            if (!finiteNumber(at)) continue;
-            try { animations[i].currentTime = at; } catch (_) {}
-          }
-        }
-      }
-
       function edgeFamily(el) {
         var host = el && el.parentNode;
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
@@ -18146,7 +18115,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           } else {
             host.style.visibility = '';
             host.style.pointerEvents = '';
-            reviveHostOverlays(overlays);
           }
         } else {
           // Grouped hosts hide the family through host visibility. Pausing
