@@ -246,6 +246,15 @@
         var x = t < 0 ? 0 : (t > 1 ? 1 : t);
         return 1 - Math.pow(1 - x, 3);
       }
+      function smootherstep(t) {
+        var x = t < 0 ? 0 : (t > 1 ? 1 : t);
+        return x * x * x * (x * (x * 6 - 15) + 10);
+      }
+      function easeNamed(name, t) {
+        if (name === 'easeOutCubic') return easeOutCubic(t);
+        if (name === 'smootherstep') return smootherstep(t);
+        return easeInOutCubic(t);
+      }
       function apply() {
         clamp();
         svg.style.transform = 'translate(' + state.x + 'px,' + state.y + 'px) scale(' + state.scale + ')';
@@ -587,7 +596,7 @@
           if (cameraTransaction !== transaction || transaction.settled) return;
           if (!startedAt) startedAt = timestamp;
           var fraction = Math.max(0, Math.min(1, (timestamp - startedAt) / duration));
-          var eased = options.easing === 'easeOutCubic' ? easeOutCubic(fraction) : easeInOutCubic(fraction);
+          var eased = easeNamed(options.easing, fraction);
           state = {
             scale: start.scale + (next.scale - start.scale) * eased,
             x: start.x + (next.x - start.x) * eased,

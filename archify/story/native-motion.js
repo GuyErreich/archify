@@ -371,6 +371,22 @@
               flow.setAttribute('data-tree-ancestors', shape.getAttribute('data-tree-ancestors'));
             }
           }
+          function insertOverlay(node) {
+            var host = shape.parentNode;
+            var crossover = host && host.getAttribute && host.getAttribute('data-graph-role') === 'automatic-crossover';
+            var parent;
+            var before;
+            // Keep Live overlays outside crossover hosts so Director family
+            // restore does not treat a comet at rest opacity 0 as a ghost stroke.
+            if (crossover && host.parentNode) {
+              parent = host.parentNode;
+              before = (anchor === shape ? host : anchor).nextSibling;
+              parent.insertBefore(node, before);
+            } else {
+              host.insertBefore(node, anchor.nextSibling);
+            }
+            anchor = node;
+          }
           function addPath(cls) {
             var flow = document.createElementNS(SVG_NS, 'path');
             flow.setAttribute('d', d);
@@ -379,8 +395,7 @@
             });
             flow.setAttribute('class', 'ambient-edge-flow ambient-flow-' + cls);
             tagOverlay(flow);
-            shape.parentNode.insertBefore(flow, anchor.nextSibling);
-            anchor = flow;
+            insertOverlay(flow);
             return flow;
           }
           var wake = addPath('wake');
@@ -446,7 +461,7 @@
             if (shape.hasAttribute('transform')) ripple.setAttribute('transform', shape.getAttribute('transform'));
             ripple.setAttribute('class', 'ambient-edge-flow ambient-flow-ripple');
             tagOverlay(ripple);
-            shape.parentNode.insertBefore(ripple, anchor.nextSibling);
+            insertOverlay(ripple);
             record.ripple = ripple;
           }
         });

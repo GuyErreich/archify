@@ -11401,6 +11401,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               flow.setAttribute('data-tree-ancestors', shape.getAttribute('data-tree-ancestors'));
             }
           }
+          function insertOverlay(node) {
+            var host = shape.parentNode;
+            var crossover = host && host.getAttribute && host.getAttribute('data-graph-role') === 'automatic-crossover';
+            var parent;
+            var before;
+            // Keep Live overlays outside crossover hosts so Director family
+            // restore does not treat a comet at rest opacity 0 as a ghost stroke.
+            if (crossover && host.parentNode) {
+              parent = host.parentNode;
+              before = (anchor === shape ? host : anchor).nextSibling;
+              parent.insertBefore(node, before);
+            } else {
+              host.insertBefore(node, anchor.nextSibling);
+            }
+            anchor = node;
+          }
           function addPath(cls) {
             var flow = document.createElementNS(SVG_NS, 'path');
             flow.setAttribute('d', d);
@@ -11409,8 +11425,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             });
             flow.setAttribute('class', 'ambient-edge-flow ambient-flow-' + cls);
             tagOverlay(flow);
-            shape.parentNode.insertBefore(flow, anchor.nextSibling);
-            anchor = flow;
+            insertOverlay(flow);
             return flow;
           }
           var wake = addPath('wake');
@@ -11476,7 +11491,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             if (shape.hasAttribute('transform')) ripple.setAttribute('transform', shape.getAttribute('transform'));
             ripple.setAttribute('class', 'ambient-edge-flow ambient-flow-ripple');
             tagOverlay(ripple);
-            shape.parentNode.insertBefore(ripple, anchor.nextSibling);
+            insertOverlay(ripple);
             record.ripple = ripple;
           }
         });
@@ -15790,14 +15805,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var directorLock = Boolean(stateId && window.ArchifyDirector);
         var duration = step && step.camera && step.camera.durationMs != null
           ? Number(step.camera.durationMs)
-          : (directorLock ? 550 : 520);
-        if (!finiteNumber(duration) || duration < 0) duration = directorLock ? 550 : 520;
+          : (directorLock ? 850 : 520);
+        if (!finiteNumber(duration) || duration < 0) duration = directorLock ? 850 : 520;
         var generation = ++frameGeneration;
         cameraSettled = false;
         userHeldCamera = false;
         var transaction = Archify.view.frameTo(pose, {
           duration: duration,
-          easing: directorLock ? 'easeOutCubic' : 'easeInOutCubic',
+          easing: directorLock ? 'smootherstep' : 'easeInOutCubic',
           instant: options.instant === true || reducedMotion() || document.documentElement.getAttribute('data-motion') === 'still',
           padding: padding,
           overscan: !docked
@@ -18027,11 +18042,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var transitionId = 0;
       var raf = 0;
       var badgesOn = mode === 'diff';
-      var DURATION = 550;
-      var EXIT_END = 220;
-      var FLIP_START = 60;
-      var FLIP_END = 500;
-      var ENTER_START = 180;
+      var DURATION = 850;
+      var EXIT_END = 0.45 * DURATION;
+      var FLIP_START = 0.08 * DURATION;
+      var FLIP_END = 0.90 * DURATION;
+      var ENTER_START = 0.28 * DURATION;
       var SAMPLE_COUNT = 24;
       var PRESETS = {
         standard: true,
@@ -18065,7 +18080,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function ease(t) {
         var x = clamp01(t);
-        return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        return x * x * x * (x * (x * 6 - 15) + 10);
       }
 
       function phase(now, start, end) {
@@ -18300,6 +18315,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var node;
         var host = el && el.parentNode;
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
+        var hostHidesFamily = Boolean(host && (
+          role === 'automatic-crossover' || host.querySelectorAll('[data-director-el="edge"]').length === 1
+        ));
         for (n = 0; n < family.length; n += 1) {
           node = family[n];
           if (d) node.setAttribute('d', d);
@@ -18312,7 +18330,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             node.style.pointerEvents = '';
           }
         }
-        if (host && (role === 'automatic-crossover' || host.querySelectorAll('[data-director-el="edge"]').length === 1)) {
+        if (hostHidesFamily) {
           if (hidden) {
             host.style.visibility = 'hidden';
             host.style.pointerEvents = 'none';
@@ -18320,12 +18338,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             host.style.visibility = '';
             host.style.pointerEvents = '';
           }
-        } else {
-          // Grouped hosts hide the family through host visibility. Pausing
-          // grouped overlays with display:none resets comet opacity to 0.
-          for (n = 0; n < overlays.length; n += 1) {
-            paintOverlay(overlays[n], hidden);
-          }
+        }
+        for (n = 0; n < overlays.length; n += 1) {
+          // Host visibility clips overlays that still live inside the group.
+          // Overlays parked beside a crossover host need their own clip.
+          if (hostHidesFamily && overlays[n].parentNode === host) continue;
+          paintOverlay(overlays[n], hidden);
         }
       }
 
@@ -18536,7 +18554,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (current && poseClose(current, pose)) return;
         Archify.view.frameTo(pose, {
           duration: DURATION,
-          easing: 'easeInOutCubic',
+          easing: 'smootherstep',
           instant: false
         });
       }
@@ -18667,21 +18685,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var flipEnd = FLIP_END;
         var enterStart = ENTER_START;
         if (preset === 'insert-between') {
-          flipStart = 0;
-          flipEnd = 420;
-          enterStart = 240;
-          exitEnd = 180;
+          exitEnd = 0.35 * DURATION;
+          flipStart = 0.06 * DURATION;
+          flipEnd = 0.88 * DURATION;
+          enterStart = 0.38 * DURATION;
         } else if (preset === 'swap-in-place') {
           flipStart = 0;
-          flipEnd = 120;
-          enterStart = 40;
-          exitEnd = 420;
+          flipEnd = 0.22 * DURATION;
+          enterStart = 0.10 * DURATION;
+          exitEnd = 0.78 * DURATION;
         } else if (preset === 'expand-fanout') {
-          enterStart = 40;
-          flipStart = 40;
+          enterStart = 0.08 * DURATION;
+          flipStart = 0.08 * DURATION;
+          flipEnd = 0.92 * DURATION;
         } else if (preset === 'collapse-merge') {
-          exitEnd = 500;
-          flipStart = 80;
+          exitEnd = 0.90 * DURATION;
+          flipStart = 0.12 * DURATION;
+          flipEnd = 0.92 * DURATION;
         }
         var exitT = instant ? 1 : ease(phase(t, 0, exitEnd));
         var flipT = instant ? 1 : ease(phase(t, flipStart, flipEnd));
@@ -18744,6 +18764,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               scale = lerp(live.scale || 1, 0.2, exitT);
             } else if (preset === 'swap-in-place') {
               scale = lerp(live.scale || 1, 0.86, exitT);
+            } else if (preset === 'standard') {
+              scale = lerp(live.scale || 1, 0.94, exitT);
             }
             element.setAttribute('data-director-phase', 'exit');
             element.setAttribute('data-director-mark', mode === 'diff' ? 'removed' : 'exit');
@@ -20666,6 +20688,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var x = t < 0 ? 0 : (t > 1 ? 1 : t);
         return 1 - Math.pow(1 - x, 3);
       }
+      function smootherstep(t) {
+        var x = t < 0 ? 0 : (t > 1 ? 1 : t);
+        return x * x * x * (x * (x * 6 - 15) + 10);
+      }
+      function easeNamed(name, t) {
+        if (name === 'easeOutCubic') return easeOutCubic(t);
+        if (name === 'smootherstep') return smootherstep(t);
+        return easeInOutCubic(t);
+      }
       function apply() {
         clamp();
         svg.style.transform = 'translate(' + state.x + 'px,' + state.y + 'px) scale(' + state.scale + ')';
@@ -21007,7 +21038,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if (cameraTransaction !== transaction || transaction.settled) return;
           if (!startedAt) startedAt = timestamp;
           var fraction = Math.max(0, Math.min(1, (timestamp - startedAt) / duration));
-          var eased = options.easing === 'easeOutCubic' ? easeOutCubic(fraction) : easeInOutCubic(fraction);
+          var eased = easeNamed(options.easing, fraction);
           state = {
             scale: start.scale + (next.scale - start.scale) * eased,
             x: start.x + (next.x - start.x) * eased,
