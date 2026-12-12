@@ -178,7 +178,7 @@ html[data-preset="blueprint"] .semantic-lens-kind { border-radius: 0.12rem; }
 }
 
 @media (max-width: 639px) {
-  .diagram-container svg g[data-legend] {
+  .diagram-container svg g[data-legend-bridge] {
     display: none;
   }
   .diagram-legend-bar {

@@ -42,7 +42,7 @@
       function connectionsFor(id) {
         var count = 0;
         var seen = {};
-        Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay])'), function (edge) {
+        Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to]'), function (edge) {
           var from = edge.getAttribute('data-edge-from');
           var to = edge.getAttribute('data-edge-to');
           var key = from + '\u0000' + to;

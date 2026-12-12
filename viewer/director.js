@@ -118,8 +118,8 @@
       }
 
       function edgeEndpointsInState(el, stateId) {
-        var from = el.getAttribute('data-edge-from');
-        var to = el.getAttribute('data-edge-to');
+        var from = el.getAttribute('data-director-from') || el.getAttribute('data-edge-from');
+        var to = el.getAttribute('data-director-to') || el.getAttribute('data-edge-to');
         var state;
         if (!from && !to) return true;
         state = stateById[stateId];
@@ -257,38 +257,36 @@
         else el.style.opacity = String(next);
       }
 
-      function overlayFamily(el) {
-        var key = el && el.getAttribute('data-director-key');
+      function overlayNodes(el) {
         var out = [];
-        var nodes;
+        var key = el && el.getAttribute('data-director-key');
+        var nodes = svg.querySelectorAll('[data-ambient-flow-overlay]');
+        var node;
         var n;
-        if (!key) return out;
-        nodes = svg.querySelectorAll('[data-ambient-flow-overlay][data-director-key]');
         for (n = 0; n < nodes.length; n += 1) {
-          if (nodes[n].getAttribute('data-director-key') === key) out.push(nodes[n]);
+          node = nodes[n];
+          if (node.__archifySourceEdge === el) out.push(node);
+          else if (key && node.__archifyDirectorKey === key) out.push(node);
+        }
+        if (out.length) return out;
+        node = el && el.nextElementSibling;
+        while (node && node.hasAttribute && node.hasAttribute('data-ambient-flow-overlay')) {
+          out.push(node);
+          node = node.nextElementSibling;
         }
         return out;
       }
 
-      function mergeOverlayFamily(el, members) {
-        var overlays = overlayFamily(el);
-        var out = members && members.length ? members.slice() : [el];
-        var n;
-        var i;
-        var node;
-        var found;
-        for (n = 0; n < overlays.length; n += 1) {
-          node = overlays[n];
-          found = false;
-          for (i = 0; i < out.length; i += 1) {
-            if (out[i] === node) {
-              found = true;
-              break;
-            }
-          }
-          if (!found) out.push(node);
+      function paintOverlay(node, hidden) {
+        if (hidden) {
+          node.classList.add('director-flow-hidden');
+          node.style.display = 'none';
+          node.style.animationPlayState = 'paused';
+        } else {
+          node.classList.remove('director-flow-hidden');
+          node.style.display = '';
+          node.style.animationPlayState = '';
         }
-        return out;
       }
 
       function edgeFamily(el) {
@@ -298,40 +296,27 @@
         var kids;
         var out;
         var n;
-        if (!host || host === svg) return mergeOverlayFamily(el, [el]);
+        if (!host || host === svg) return [el];
         edges = host.querySelectorAll('[data-director-el="edge"]');
-        if (role !== 'automatic-crossover' && edges.length !== 1) return mergeOverlayFamily(el, [el]);
+        if (role !== 'automatic-crossover' && edges.length !== 1) return [el];
         kids = host.querySelectorAll('path, line, polyline');
         out = [];
-        for (n = 0; n < kids.length; n += 1) out.push(kids[n]);
-        return mergeOverlayFamily(el, out.length ? out : [el]);
-      }
-
-      function paintOverlay(node, hidden, d) {
-        if (d && node.tagName && node.tagName.toLowerCase() === 'path') node.setAttribute('d', d);
-        if (hidden) {
-          node.style.display = 'none';
-          node.style.animationPlayState = 'paused';
-          node.setAttribute('data-director-hidden', 'true');
-        } else {
-          node.style.display = '';
-          node.style.animationPlayState = '';
-          node.removeAttribute('data-director-hidden');
+        for (n = 0; n < kids.length; n += 1) {
+          if (kids[n].hasAttribute && kids[n].hasAttribute('data-ambient-flow-overlay')) continue;
+          out.push(kids[n]);
         }
+        return out.length ? out : [el];
       }
 
       function paintEdgeFamily(el, opacity, hidden, d) {
         var family = edgeFamily(el);
+        var overlays = overlayNodes(el);
         var n;
         var node;
         var host = el && el.parentNode;
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
         for (n = 0; n < family.length; n += 1) {
           node = family[n];
-          if (node.hasAttribute && node.hasAttribute('data-ambient-flow-overlay')) {
-            paintOverlay(node, hidden, d);
-            continue;
-          }
           if (d) node.setAttribute('d', d);
           setOpacity(node, opacity);
           if (hidden) {
@@ -349,6 +334,12 @@
           } else {
             host.style.visibility = '';
             host.style.pointerEvents = '';
+          }
+        } else {
+          // Grouped hosts hide the family through host visibility. Pausing
+          // grouped overlays with display:none resets comet opacity to 0.
+          for (n = 0; n < overlays.length; n += 1) {
+            paintOverlay(overlays[n], hidden);
           }
         }
       }
@@ -538,6 +529,7 @@
         var boxes;
         var id;
         var pose;
+        var current;
         if (storyOwnsChrome()) return;
         if (!Archify.view || typeof Archify.view.frameTo !== 'function') return;
         state = stateById[stateId];
@@ -551,11 +543,28 @@
         }
         pose = poseFromBoxes(boxes);
         if (!pose) return;
+        // Instant / Still snaps must not schedule camera rAF. Animated goTo
+        // still interpolates through Archify.view.frameTo unless the camera
+        // is already on the target pose.
+        if (instant || prefersStill()) return;
+        current = Archify.view.sample && Archify.view.sample();
+        if (current && poseClose(current, pose)) return;
         Archify.view.frameTo(pose, {
           duration: DURATION,
           easing: 'easeInOutCubic',
-          instant: !!instant || prefersStill()
+          instant: false
         });
+      }
+
+      function poseClose(current, pose) {
+        var scale = Number(current.scale);
+        var x = Number(current.x);
+        var y = Number(current.y);
+        if (!finiteNumber(scale) || !finiteNumber(x) || !finiteNumber(y)) return false;
+        if (Math.abs(scale - pose.scale) >= 0.005) return false;
+        if (Math.abs(x - pose.x) >= 0.5) return false;
+        if (Math.abs(y - pose.y) >= 0.5) return false;
+        return true;
       }
 
       function clearMarks(el) {

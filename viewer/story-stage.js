@@ -104,7 +104,7 @@
 
       function findEdge(id) {
         if (!svg || !id) return null;
-        return Array.prototype.find.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay]), [data-edge-id]'), function (edge) {
+        return Array.prototype.find.call(svg.querySelectorAll('[data-edge-from][data-edge-to], [data-edge-id]'), function (edge) {
           var edgeId = edge.getAttribute('data-edge-id') || edge.getAttribute('data-edge-key') || '';
           var pair = (edge.getAttribute('data-edge-from') || '') + '~' + (edge.getAttribute('data-edge-to') || '');
           return edgeId === id || pair === id || ('edge:' + pair) === id;

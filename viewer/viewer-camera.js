@@ -430,7 +430,7 @@
         var wanted = Object.create(null);
         (ids || []).forEach(function (id) { seeds[id] = true; wanted[id] = true; });
         if (includeNeighbors) {
-          Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay])'), function (edge) {
+          Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to]'), function (edge) {
             var from = edge.getAttribute('data-edge-from');
             var to = edge.getAttribute('data-edge-to');
             if (seeds[from] || seeds[to]) { wanted[from] = true; wanted[to] = true; }

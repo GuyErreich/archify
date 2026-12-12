@@ -43,7 +43,7 @@
         return Array.prototype.slice.call(svg.querySelectorAll('[data-node-id]'));
       }
       function edges() {
-        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay])'));
+        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]'));
       }
       // One relationship renders as several fragments that share one
       // data-edge-key: its path plus its label group (and any other element

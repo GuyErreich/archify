@@ -33,7 +33,7 @@
 
       function edges() {
         if (!svg) return [];
-        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay]), [data-edge-id]'));
+        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to], [data-edge-id]'));
       }
 
       function findNode(id) {

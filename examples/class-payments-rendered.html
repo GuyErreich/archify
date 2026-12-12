@@ -1618,7 +1618,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
 
     @media (max-width: 639px) {
-      .diagram-container svg g[data-legend] {
+      .diagram-container svg g[data-legend-bridge] {
         display: none;
       }
       .diagram-legend-bar {
@@ -5115,18 +5115,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .diagram-nav {
         right: 0.5rem;
         max-width: calc(100% - 1rem);
-        padding: 0.2rem;
+        padding: 0.15rem;
+        gap: 0;
+        flex-wrap: wrap;
+        justify-content: flex-end;
       }
       .diagram-nav button {
-        min-width: 2.25rem;
-        height: 2.5rem;
+        min-width: 2.75rem;
+        height: 2.75rem;
         padding: 0 0.25rem;
       }
-      .diagram-nav [data-view="reset"] { min-width: 3.1rem; }
-      .diagram-nav [data-view="reset"][data-detail-visible] { min-width: 3.1rem; }
+      .diagram-nav [data-view="reset"],
+      .diagram-nav [data-view="reset"][data-detail-visible] {
+        min-width: 3rem;
+        padding-inline: 0.25rem;
+      }
       .diagram-nav #btn-node-finder,
       .diagram-nav [data-view="out"] {
-        margin-left: 0.25rem;
+        margin-left: 0.1875rem;
       }
       .diagram-nav #btn-route-probe,
       .diagram-nav #btn-overview-map,
@@ -5135,7 +5141,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         gap: 0;
         padding-inline: 0;
         justify-content: center;
-        min-width: 2.25rem;
+        min-width: 2.75rem;
       }
     }
 
@@ -7831,10 +7837,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       visibility: hidden !important;
       pointer-events: none !important;
     }
-    [data-ambient-flow-overlay][data-director-hidden="true"] {
-      display: none !important;
-      animation-play-state: paused !important;
-    }
     [data-graph-role="automatic-crossover"]:has(> [data-director-hidden="true"]) {
       visibility: hidden !important;
       pointer-events: none !important;
@@ -7845,6 +7847,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       opacity: 0 !important;
       visibility: hidden !important;
       pointer-events: none !important;
+    }
+    .ambient-edge-flow.director-flow-hidden {
+      display: none !important;
+      animation-play-state: paused !important;
     }
 
     [data-director-switcher] {
@@ -11236,9 +11242,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           function tagOverlay(flow) {
             flow.setAttribute('data-ambient-flow-overlay', 'true');
             flow.setAttribute('aria-hidden', 'true');
-            ['data-director-states', 'data-director-key', 'data-edge-from', 'data-edge-to'].forEach(function (name) {
-              if (shape.hasAttribute(name)) flow.setAttribute(name, shape.getAttribute(name));
-            });
+            flow.__archifySourceEdge = shape;
+            flow.__archifyDirectorKey = shape.getAttribute('data-director-key') || '';
             if (shape.hasAttribute('data-tree-ancestors')) {
               flow.setAttribute('data-tree-ancestors', shape.getAttribute('data-tree-ancestors'));
             }
@@ -11899,7 +11904,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return Array.prototype.slice.call(svg.querySelectorAll('[data-node-id]'));
       }
       function edges() {
-        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay])'));
+        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]'));
       }
       function nodeLabel(node, fallback) {
         return node.getAttribute('data-node-label') || (node.getAttribute('aria-label') || fallback).replace(/^Focus\s+/, '');
@@ -13915,7 +13920,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function edges() {
         if (!svg) return [];
-        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay]), [data-edge-id]'));
+        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to], [data-edge-id]'));
       }
 
       function findNode(id) {
@@ -14892,7 +14897,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function findEdge(id) {
         if (!svg || !id) return null;
-        return Array.prototype.find.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay]), [data-edge-id]'), function (edge) {
+        return Array.prototype.find.call(svg.querySelectorAll('[data-edge-from][data-edge-to], [data-edge-id]'), function (edge) {
           var edgeId = edge.getAttribute('data-edge-id') || edge.getAttribute('data-edge-key') || '';
           var pair = (edge.getAttribute('data-edge-from') || '') + '~' + (edge.getAttribute('data-edge-to') || '');
           return edgeId === id || pair === id || ('edge:' + pair) === id;
@@ -17382,7 +17387,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (!svg || !step || !step.trace || !Array.isArray(step.trace.edges)) return;
         var wanted = Object.create(null);
         step.trace.edges.forEach(function (id) { if (id) wanted[id] = true; });
-        Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay]), [data-edge-id]'), function (edge) {
+        Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to], [data-edge-id]'), function (edge) {
           var id = edge.getAttribute('data-edge-id') || edge.getAttribute('data-edge-key') || '';
           var pair = (edge.getAttribute('data-edge-from') || '') + '~' + (edge.getAttribute('data-edge-to') || '');
           if (wanted[id] || wanted[pair] || wanted['edge:' + pair]) edge.setAttribute('data-story-trace', '');
@@ -17945,8 +17950,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
 
       function edgeEndpointsInState(el, stateId) {
-        var from = el.getAttribute('data-edge-from');
-        var to = el.getAttribute('data-edge-to');
+        var from = el.getAttribute('data-director-from') || el.getAttribute('data-edge-from');
+        var to = el.getAttribute('data-director-to') || el.getAttribute('data-edge-to');
         var state;
         if (!from && !to) return true;
         state = stateById[stateId];
@@ -18084,38 +18089,36 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         else el.style.opacity = String(next);
       }
 
-      function overlayFamily(el) {
-        var key = el && el.getAttribute('data-director-key');
+      function overlayNodes(el) {
         var out = [];
-        var nodes;
+        var key = el && el.getAttribute('data-director-key');
+        var nodes = svg.querySelectorAll('[data-ambient-flow-overlay]');
+        var node;
         var n;
-        if (!key) return out;
-        nodes = svg.querySelectorAll('[data-ambient-flow-overlay][data-director-key]');
         for (n = 0; n < nodes.length; n += 1) {
-          if (nodes[n].getAttribute('data-director-key') === key) out.push(nodes[n]);
+          node = nodes[n];
+          if (node.__archifySourceEdge === el) out.push(node);
+          else if (key && node.__archifyDirectorKey === key) out.push(node);
+        }
+        if (out.length) return out;
+        node = el && el.nextElementSibling;
+        while (node && node.hasAttribute && node.hasAttribute('data-ambient-flow-overlay')) {
+          out.push(node);
+          node = node.nextElementSibling;
         }
         return out;
       }
 
-      function mergeOverlayFamily(el, members) {
-        var overlays = overlayFamily(el);
-        var out = members && members.length ? members.slice() : [el];
-        var n;
-        var i;
-        var node;
-        var found;
-        for (n = 0; n < overlays.length; n += 1) {
-          node = overlays[n];
-          found = false;
-          for (i = 0; i < out.length; i += 1) {
-            if (out[i] === node) {
-              found = true;
-              break;
-            }
-          }
-          if (!found) out.push(node);
+      function paintOverlay(node, hidden) {
+        if (hidden) {
+          node.classList.add('director-flow-hidden');
+          node.style.display = 'none';
+          node.style.animationPlayState = 'paused';
+        } else {
+          node.classList.remove('director-flow-hidden');
+          node.style.display = '';
+          node.style.animationPlayState = '';
         }
-        return out;
       }
 
       function edgeFamily(el) {
@@ -18125,40 +18128,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var kids;
         var out;
         var n;
-        if (!host || host === svg) return mergeOverlayFamily(el, [el]);
+        if (!host || host === svg) return [el];
         edges = host.querySelectorAll('[data-director-el="edge"]');
-        if (role !== 'automatic-crossover' && edges.length !== 1) return mergeOverlayFamily(el, [el]);
+        if (role !== 'automatic-crossover' && edges.length !== 1) return [el];
         kids = host.querySelectorAll('path, line, polyline');
         out = [];
-        for (n = 0; n < kids.length; n += 1) out.push(kids[n]);
-        return mergeOverlayFamily(el, out.length ? out : [el]);
-      }
-
-      function paintOverlay(node, hidden, d) {
-        if (d && node.tagName && node.tagName.toLowerCase() === 'path') node.setAttribute('d', d);
-        if (hidden) {
-          node.style.display = 'none';
-          node.style.animationPlayState = 'paused';
-          node.setAttribute('data-director-hidden', 'true');
-        } else {
-          node.style.display = '';
-          node.style.animationPlayState = '';
-          node.removeAttribute('data-director-hidden');
+        for (n = 0; n < kids.length; n += 1) {
+          if (kids[n].hasAttribute && kids[n].hasAttribute('data-ambient-flow-overlay')) continue;
+          out.push(kids[n]);
         }
+        return out.length ? out : [el];
       }
 
       function paintEdgeFamily(el, opacity, hidden, d) {
         var family = edgeFamily(el);
+        var overlays = overlayNodes(el);
         var n;
         var node;
         var host = el && el.parentNode;
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
         for (n = 0; n < family.length; n += 1) {
           node = family[n];
-          if (node.hasAttribute && node.hasAttribute('data-ambient-flow-overlay')) {
-            paintOverlay(node, hidden, d);
-            continue;
-          }
           if (d) node.setAttribute('d', d);
           setOpacity(node, opacity);
           if (hidden) {
@@ -18176,6 +18166,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           } else {
             host.style.visibility = '';
             host.style.pointerEvents = '';
+          }
+        } else {
+          // Grouped hosts hide the family through host visibility. Pausing
+          // grouped overlays with display:none resets comet opacity to 0.
+          for (n = 0; n < overlays.length; n += 1) {
+            paintOverlay(overlays[n], hidden);
           }
         }
       }
@@ -18365,6 +18361,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var boxes;
         var id;
         var pose;
+        var current;
         if (storyOwnsChrome()) return;
         if (!Archify.view || typeof Archify.view.frameTo !== 'function') return;
         state = stateById[stateId];
@@ -18378,11 +18375,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
         pose = poseFromBoxes(boxes);
         if (!pose) return;
+        // Instant / Still snaps must not schedule camera rAF. Animated goTo
+        // still interpolates through Archify.view.frameTo unless the camera
+        // is already on the target pose.
+        if (instant || prefersStill()) return;
+        current = Archify.view.sample && Archify.view.sample();
+        if (current && poseClose(current, pose)) return;
         Archify.view.frameTo(pose, {
           duration: DURATION,
           easing: 'easeInOutCubic',
-          instant: !!instant || prefersStill()
+          instant: false
         });
+      }
+
+      function poseClose(current, pose) {
+        var scale = Number(current.scale);
+        var x = Number(current.x);
+        var y = Number(current.y);
+        if (!finiteNumber(scale) || !finiteNumber(x) || !finiteNumber(y)) return false;
+        if (Math.abs(scale - pose.scale) >= 0.005) return false;
+        if (Math.abs(x - pose.x) >= 0.5) return false;
+        if (Math.abs(y - pose.y) >= 0.5) return false;
+        return true;
       }
 
       function clearMarks(el) {
@@ -19064,7 +19078,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return Array.prototype.slice.call(svg.querySelectorAll('[data-node-id]'));
       }
       function edges() {
-        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay])'));
+        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]'));
       }
       function nodeLabel(node, fallback) {
         return node.getAttribute('data-node-label') ||
@@ -20683,7 +20697,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         var wanted = Object.create(null);
         (ids || []).forEach(function (id) { seeds[id] = true; wanted[id] = true; });
         if (includeNeighbors) {
-          Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay])'), function (edge) {
+          Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to]'), function (edge) {
             var from = edge.getAttribute('data-edge-from');
             var to = edge.getAttribute('data-edge-to');
             if (seeds[from] || seeds[to]) { wanted[from] = true; wanted[to] = true; }
@@ -21748,7 +21762,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function connectionsFor(id) {
         var count = 0;
         var seen = {};
-        Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay])'), function (edge) {
+        Array.prototype.forEach.call(svg.querySelectorAll('[data-edge-from][data-edge-to]'), function (edge) {
           var from = edge.getAttribute('data-edge-from');
           var to = edge.getAttribute('data-edge-to');
           var key = from + '\u0000' + to;
@@ -22162,7 +22176,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return Array.prototype.slice.call(svg.querySelectorAll('[data-node-id]'));
       }
       function edges() {
-        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]:not([data-ambient-flow-overlay])'));
+        return Array.prototype.slice.call(svg.querySelectorAll('[data-edge-from][data-edge-to]'));
       }
       // One relationship renders as several fragments that share one
       // data-edge-key: its path plus its label group (and any other element
@@ -23255,6 +23269,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (/^(path|line|polyline)$/i.test(edge.tagName || '')) return [edge];
         return Array.prototype.slice.call(edge.querySelectorAll('path:not([data-ambient-flow-overlay]), line, polyline'));
       }
+      function legendKindNode(root, kind) {
+        var nodes;
+        var n;
+        if (!root) return null;
+        nodes = root.querySelectorAll('[data-legend-kind]');
+        for (n = 0; n < nodes.length; n += 1) {
+          if (nodes[n].getAttribute('data-legend-kind') === kind) return nodes[n];
+        }
+        return null;
+      }
       function legendSourceBounds(entry) {
         var bounds = null;
         Array.prototype.forEach.call(entry.children, function (child) {
@@ -23464,7 +23488,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           pill.appendChild(label);
           pill.appendChild(count);
           pill.addEventListener('click', function () {
-            var match = legendBridge.querySelector('[data-legend-kind="' + kind + '"]');
+            var match = legendKindNode(legendBridge, kind);
             if (match && match.getAttribute('role') === 'button') activateLegendEntry(match);
           });
           legendBar.appendChild(pill);
@@ -23477,7 +23501,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (!legendBar || !legendBridge) return;
         Array.prototype.forEach.call(legendBar.querySelectorAll('[data-legend-kind]'), function (pill) {
           var kind = pill.getAttribute('data-legend-kind');
-          var entry = legendBridge.querySelector('[data-legend-kind="' + kind + '"]');
+          var entry = legendKindNode(legendBridge, kind);
           var count = entry ? (entry.getAttribute('data-legend-count') || '0') : '0';
           var selected = selectedKinds.indexOf(kind) >= 0;
           var value = pill.querySelector('[data-legend-count-value]');
