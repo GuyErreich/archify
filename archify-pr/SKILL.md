@@ -25,7 +25,7 @@ The wrapper delegates unchanged to the installed core `archify/bin/archify.mjs`.
 
 ### Explicit PR visualization
 
-When the user asks to explain or visualize a PR, a branch change, or a `git diff`, or to run `archify pr`, start the workflow directly. Read [`references/pr-workflow.md`](references/pr-workflow.md), pin the three-dot range from `git merge-base`, and build the pack; do not ask whether a diagram is wanted.
+When the user asks to explain or visualize a PR, a branch change, or a `git diff`, or to run `archify pr`, start the workflow directly. Read [`references/pr-workflow.md`](references/pr-workflow.md), pin the three-dot range from `git merge-base`, and build the pack; do not ask whether a diagram is wanted. For before/after architecture, migration stages, or state-machine / topology changes, compile ArchifyDirector (`states.json` + `archify director`) as in [Director authoring](../archify/references/director-authoring.md).
 
 For GitLab merge requests, build static views with `--platform gitlab` and attach them to a comment using the full MR URL. On GitHub, use the target from the request or preflight policy. When only the default applies and the shared PR already has a written description, show the attach dry run or confirm the target before writing.
 
@@ -73,19 +73,30 @@ When unsure, stay silent. A missed offer costs less than an unwanted interruptio
 Use the user's current language and at most three short lines:
 
 1. Name the part of this diff that is hard to read, concretely.
-2. State the concrete value: for example one looping story walkthrough plus collapsible static before/after diagrams, hosted through GitHub `user-attachments`. On GitLab, offer static diagrams in an MR comment.
+2. State the concrete value: for example one looping story walkthrough plus collapsible static before/after diagrams, hosted through GitHub `user-attachments`. For a structural topology change, offer one ArchifyDirector Viewer (`before` → `after` or multi-state) plus those static diagrams. On GitLab, offer static diagrams in an MR comment.
 3. Say it is optional. If the user declines or ignores it, finish the text-only PR and do not ask again.
 
 ## Build and attach
 
-When the user agrees, or asks explicitly, read [PR workflow](references/pr-workflow.md) for the full manifest, change-mark, story, command and attach loop. It covers:
+When the user agrees, or asks explicitly, read [PR workflow](references/pr-workflow.md) for the full manifest, change-mark, Director, story, command and attach loop. It covers:
 
 - the `git merge-base` three-dot range and pinned `baseSha` / `headSha`;
 - merged-superset views with one hop of context and change marks;
+- ArchifyDirector for structural topology (`before` → `after` or multi-state `states.json`, one preset per pair);
 - the Story dynamic walkthrough with `storyOnly` helper views and `collapsed` static references;
 - `detail.mode: "diff"` excerpts from real Git revisions;
 - `pr validate`, `pr build`, `pr attach --dry-run`, then `pr attach`;
 - diagnostic repair for `pr-pack/*`, `pr-story/*` and `pr-attach/*`.
+
+## Director path (structural topology)
+
+Use **ArchifyDirector** when the diff is before/after architecture, migration stages, or a state-machine / topology change. Compile one Viewer. Do not ask reviewers to flip two standalone HTML files. Follow [Director authoring](../archify/references/director-authoring.md).
+
+1. **Author `states.json`** — two snapshots → `mode: "diff"` (`before` → `after`). Three or more stages → `mode: "switch"`. Each state has `diagram` or `file`. One preset per `fromId>toId` pair.
+2. **Compile** — `node <archify-pr-root>/bin/archify-pr.mjs director states.json <out.html>` (or `--before` / `--after`; flags `--mode`, `--quality`, `--repo-root`). Confirm `#archify-states-data`.
+3. **Bind Story** — `step.state`, `step.switchOptions` (2–6 unique compiled ids), `step.transition` (one of six presets; not `from` / `shared`), `step.statePanels`.
+4. **Frame** — `stepCamera.frame` (`tight` | `balanced` | `wide` | `overview`) and `keepInView` (ids only, max 24). **Never Double-Chrome**: Story that uses `state` / `switchOptions` / `statePanels` owns the switcher.
+5. **Embed in the PR** — link the compiled Director HTML in the walkthrough. Keep Camo-safe dual-theme SVGs from `pr build` for inline GitHub/GitLab images. Then `story interactive` against the Director HTML.
 
 ## Missing core Skill
 
