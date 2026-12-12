@@ -27,7 +27,6 @@
       "body": "Buyers reach Checkout API, then Orders and the payment rail, with a session cache on the read path.",
       "state": "before",
       "transition": "standard",
-      "focus": ["checkout"],
       "camera": { "frame": "overview", "keepInView": ["buyers", "payments"] }
     },
     {
@@ -46,9 +45,7 @@
           "title": "Baseline",
           "rows": [
             { "key": "Path", "value": "Cache on reads" },
-            { "key": "Pay", "value": "Orders → rail" },
-            { "key": "Gate", "value": "None" },
-            { "key": "Cache", "value": "Redis session" }
+            { "key": "Pay", "value": "Orders → rail" }
           ]
         },
         "after": {
@@ -56,9 +53,7 @@
           "title": "Fraud gate",
           "rows": [
             { "key": "Path", "value": "Screen first" },
-            { "key": "Pay", "value": "Gate → rail" },
-            { "key": "Gate", "value": "Policy scoring" },
-            { "key": "Cache", "value": "Removed" }
+            { "key": "Pay", "value": "Gate → rail" }
           ]
         }
       }
@@ -70,8 +65,9 @@
       "body": "Checkout sends a screen call to Fraud Gate before any payment authorization.",
       "state": "after",
       "transition": "standard",
-      "focus": ["fraud"],
-      "camera": { "frame": "tight", "keepInView": ["fraud"] }
+      "focus": ["checkout", "fraud"],
+      "trace": ["fraud-check"],
+      "camera": { "frame": "tight", "keepInView": ["checkout", "fraud"] }
     },
     {
       "id": "authorize",
@@ -80,7 +76,8 @@
       "body": "The authorize edge now starts at Fraud Gate, so policy scoring sits on the money path.",
       "state": "after",
       "transition": "standard",
-      "focus": ["fraud", "payments"],
+      "focus": ["fraud", "payments", "orders"],
+      "trace": ["authorize-payment"],
       "camera": { "frame": "wide", "keepInView": ["fraud", "payments"] }
     }
   ]

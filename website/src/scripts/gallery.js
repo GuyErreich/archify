@@ -1,6 +1,6 @@
 
     (function () {
-      var cards = Array.prototype.slice.call(document.querySelectorAll('.showcase-card'));
+      var cards = Array.prototype.slice.call(document.querySelectorAll('.showcase-card, .director-card'));
       var filterButtons = Array.prototype.slice.call(document.querySelectorAll('[data-filter]'));
       var empty = document.getElementById('empty-state');
       var previewTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
