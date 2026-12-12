@@ -28,7 +28,7 @@ Rules must be standalone lines outside Markdown code examples and HTML comments.
 Order the views the way the change propagates, and draw only the layers the PR actually touches:
 
 1. **Storage shape** — `erd` when migrations, tables, columns, keys or indexes change. Mark a retyped column with `change: "modified"` and `previousType`.
-2. **Boundaries and state** — `lifecycle` for state machines and transitions, `architecture` for new or retired services, stores, queues and their relationships, `workflow` for a changed decision path.
+2. **Boundaries and state** — `lifecycle` for state machines and transitions, `architecture` for new or retired services, stores, queues and their relationships, `workflow` for a changed decision path. When that slice is a before/after topology, migration stages, or a state-machine change, also compile ArchifyDirector (step 5).
 3. **Interaction and payloads** — `sequence` for a changed call order or a new hop, `dataflow` for a changed transformation path. Put the request or event body on `messages[].payload` / `flows[].payload` (`summary`, `contentType`, `before`, `after` or `sample`); the Viewer diffs before/after in the Semantic Passport and the SVG never carries it.
 
 A one-table migration is one `erd` view. A new service with a new call is an `architecture` view plus a `sequence` view. Do not pad a pack with a view whose only content is `unchanged`.
@@ -55,7 +55,34 @@ The manifest (`archify-pr` delegates to `<archify-root>/schemas/pr-pack.schema.j
 
 A view without `preset` inherits the pack preset (`classic` when unset). Set it on a view only when that view must override the pack preset.
 
-## 5. Story walkthrough
+## 5. Director for structural topology
+
+Use **ArchifyDirector** when the PR is a before/after architecture, a migration of stages, or a state-machine / topology change. Compile one Viewer with `archify director` through this wrapper. Do not author two standalone HTML files and ask the reviewer to flip tabs. Follow [Director authoring](../../archify/references/director-authoring.md) (`archify/references/director-authoring.md`).
+
+1. **Author `states.json`** — 2–12 states; each has `diagram` or `file`. Two snapshots → `mode: "diff"` (`before` → `after`). Three or more named stages → `mode: "switch"`. Override with `"mode"` or `--mode diff|switch`. Keep sibling JSON next to `states.json`. POSIX-relative paths only. Stable element `id`s across states are how the compiler matches nodes; changing an id is a remove+add.
+2. **One preset per pair** — every `fromId>toId` gets exactly one of `standard`, `insert-between`, `swap-in-place`, `expand-fanout`, `collapse-merge`, `instant`. Do not set both `transitions["a>b"]` and `states[b].transition` for the same pair.
+3. **Compile** — `node <archify-pr-root>/bin/archify-pr.mjs director states.json <out.html>` (or `--before` / `--after`; flags `--mode`, `--quality`, `--repo-root`). `--before` and `--after` must be used together; they mint states `before` / `after`. Confirm exit 0 and `#archify-states-data`.
+4. **Bind Story** — `step.state`, `step.switchOptions` (2–6 unique compiled ids), `step.transition` (preset string; not choreography `from` / `shared`), `step.statePanels`. Frame with `stepCamera.frame` (`tight` | `balanced` | `wide` | `overview`) and `keepInView` (ids only, max 24).
+5. **Never Double-Chrome** — Story that uses `state` / `switchOptions` / `statePanels` owns the switcher. Do not add a second pill bar, Replay control, or badge toggle.
+6. **Embed in the PR walkthrough** — link the compiled Director HTML with a descriptive title. Keep Camo-safe dual-theme SVGs from `pr build` for inline GitHub images (and GitLab static views). Then compile `story interactive` against the Director HTML. Do not paste two standalone HTML files.
+
+Change-marked merged-superset views stay the inline pack. Director is the live evolution of the topology, not a replacement for `pr validate` / `pr build` / `pr attach`.
+
+```json
+{
+  "title": "Checkout topology",
+  "mode": "diff",
+  "defaultState": "before",
+  "output": "pr-director.html",
+  "transitions": { "before>after": "insert-between" },
+  "states": [
+    { "id": "before", "label": "Before", "file": "before.json" },
+    { "id": "after", "label": "After", "file": "after.json", "summary": "LB sits on the HTTPS hop." }
+  ]
+}
+```
+
+## 6. Story walkthrough
 
 For complex or cross-layer PRs, author root-level `story` in `pr-pack.json` to compile a self-contained 960x560 animated walkthrough SVG with active-step countdown progress bars as the hero visual:
 
@@ -69,9 +96,14 @@ For complex or cross-layer PRs, author root-level `story` in `pr-pack.json` to c
   - `18.2s – 24.0s`: `code_focus` plus right-side `detail` (`mode: "diff"`) and before/after `metrics`.
 - Mark helper or focus views `storyOnly: true` so they compose into the story without standalone images, and keep deep reference views (`erd`, `workflow`, `sequence`, …) `collapsed: true` so reviewers can expand them inside `<details>`.
 
-## 6. Command loop
+## 7. Command loop
 
 ```sh
+# structural topology: ArchifyDirector (before → after, or multi-state states.json)
+node <archify-pr-root>/bin/archify-pr.mjs director states.json <out.html>
+node <archify-pr-root>/bin/archify-pr.mjs director --before before.json --after after.json <out.html> --mode diff --quality showcase --repo-root <repo>
+node <archify-pr-root>/bin/archify-pr.mjs story interactive <choreography.json> <story.html>
+
 # each view: validate, deliver, check and browser-check one change-marked candidate
 node <archify-pr-root>/bin/archify-pr.mjs finalize <type> <view.json> <view.html> --repo-root <repo> --quality showcase --json
 
@@ -108,7 +140,7 @@ On GitHub, `attach` uploads the SVGs with `gh … --attach`, rewrites the placeh
 
 When only the default target applies and the PR already has a written description, show the dry run or confirm the body target before writing.
 
-## 7. Repair by diagnostic
+## 8. Repair by diagnostic
 
 Rerun the same command after fixing the cause:
 
@@ -123,6 +155,6 @@ Rerun the same command after fixing the cause:
 - A change legend missing from the exported SVG means the authored canvas is too small: widen it rather than hiding the legend.
 - `archify-pr/core-skill-missing` — the core `archify` Skill is unavailable or `ARCHIFY_BIN` is wrong. Report the suggested install command; never install or update the core Skill unless the user explicitly asks.
 
-## 8. Wrap up
+## 9. Wrap up
 
-Report the attached `user-attachments` URLs, the view titles and any objective counts. Do not add a severity or mergeability judgment, and do not claim visual quality you have not checked.
+Report the attached `user-attachments` URLs, the view titles and any objective counts. If ArchifyDirector was compiled, also report the Director HTML path or link. Do not add a severity or mergeability judgment, and do not claim visual quality you have not checked.

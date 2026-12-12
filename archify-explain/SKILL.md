@@ -29,6 +29,8 @@ Use plain **`archify`** for static reference maps (whole topology at a glance, E
 
 Use **`archify-pr`** for branch/PR diff walkthroughs.
 
+Use **ArchifyDirector** when the walkthrough is architecture evolution, option comparison, or a multi-stage topology. Author `states.json`, compile with `archify director` through this wrapper, then bind Story. Do not ship two standalone HTML files. Follow [Director authoring](../archify/references/director-authoring.md).
+
 ## Narrate transitions, not inventories
 
 `archify-explain` covers not just what individual nodes do, but how **data, control, dependencies, or concepts flow and connect across steps**. This applies equally to ideas, mental models, logic chains, and processes (cause → effect, premise → conclusion, feedback loops) as to software architecture and codebases.
@@ -37,13 +39,13 @@ Use **`archify-pr`** for branch/PR diff walkthroughs.
 - **Edge labels carry the verb.** Label every traced connection with the concrete handoff (`"validates JWT"`, `"enqueues job"`, `"causes"`, `"depends on"`) and name that handoff in the step `body` ("A sends X to B so C can…").
 - Base `explanation` says what the node is and why it exists. `storyNotes[stepId]` says how it interacts with its neighbors **in this step** (what comes in, what goes out, and why that link matters now). Use `body` for the step explanation. Never put `explanation` on a step. Keep `callouts` as the per-node badge map; the floating overlay field is `floatingCallout`.
 
-Read [`references/explain-workflow.md`](references/explain-workflow.md) for CLI forms, the first-idea **STOP** gate, v2 JSON recipes, pacing, copy limits, overlays, and grounding.
+Read [`references/explain-workflow.md`](references/explain-workflow.md) for CLI forms, the first-idea **STOP** gate, Director compile and Story binding, v2 JSON recipes, pacing, copy limits, overlays, and grounding.
 
 ## Workflow
 
-1. **Route & ground the subject** — any topic (ideas, concepts, logic, workflows, incidents, codebases); cite files only when code exists; never invent sources for non-code topics. Default visual preset is `classic` and compile layout is `'stage'`. Honor an explicit style, theme, or layout already named in the prompt. Do not ask about `--layout` and do not guess a style.
+1. **Route & ground the subject** — any topic (ideas, concepts, logic, workflows, incidents, codebases); cite files only when code exists; never invent sources for non-code topics. Route architecture evolution, option comparison, or multi-stage topology to ArchifyDirector (`states.json` + `archify director`). Default visual preset is `classic` and compile layout is `'stage'`. Honor an explicit style, theme, or layout already named in the prompt. Do not ask about `--layout` and do not guess a style.
 
-2. **Hard Gate — First-idea proposal** — present a concise first-idea outline: proposed diagram type, key nodes and transitions, 3–7 step arc, and planned secondary overlays. Use the template in `references/explain-workflow.md`. Include this one-line reminder: visual identity (`S`), page layout Stage / Split / Dock (`L`), and light/dark theme (`T`) are live-switchable in the viewer toolbar once opened. **STOP** and **Wait for explicit approval**. Do not write the full choreography JSON and do not run `story interactive` until the user approves. Do not compile the HTML story until the user approves.
+2. **Hard Gate — First-idea proposal** — present a concise first-idea outline: proposed diagram type, key nodes and transitions, 3–7 step arc, and planned secondary overlays. Use the template in `references/explain-workflow.md`. Include this one-line reminder: visual identity (`S`), page layout Stage / Split / Dock (`L`), and light/dark theme (`T`) are live-switchable in the viewer toolbar once opened. **STOP** and **Wait for explicit approval**. Do not write the full choreography JSON and do not run `story interactive` until the user approves. Do not write `states.json` and do not run `director` until the user approves. Do not compile the HTML story until the user approves.
 
 3. **Build the base diagram** — only after Hard Gate approval. Build or reuse a native Archify diagram. Edges carry verb labels. Every node has its own `explanation`. Omit `meta.visual_preset` for `classic` unless the prompt named `classic`, `signal-flow`, `blueprint`, or `editorial`.
 
@@ -65,6 +67,16 @@ Read [`references/explain-workflow.md`](references/explain-workflow.md) for CLI 
    ```
 
    Treat `MISSING_EXPLANATION` stderr warnings as a quality gate. Resolve them before delivering: every highlighted node needs authored `explanation` and/or `storyNotes[stepId]`. `trace.pulse` defaults to `true` when `trace.edges` is non-empty.
+
+## Director path (evolution / options / stages)
+
+Keep the Hard Gate. After approval, compile one ArchifyDirector Viewer, then bind Story. Details: [Director authoring](../archify/references/director-authoring.md).
+
+1. **Author `states.json`** — 2–12 states, each with `diagram` or `file`. Two snapshots → `mode: "diff"` (`before` → `after`). Three or more named stages → `mode: "switch"`. One preset per `fromId>toId` pair.
+2. **Compile Director** — `node <archify-explain-root>/bin/archify-explain.mjs director states.json <out.html>` (or `--before` / `--after`; flags `--mode`, `--quality`, `--repo-root`). Confirm `#archify-states-data`.
+3. **Bind Story** — `step.state`, `step.switchOptions` (2–6 unique compiled ids), `step.transition` (one of six presets; not `from` / `shared`), `step.statePanels`.
+4. **Frame** — `stepCamera.frame` (`tight` | `balanced` | `wide` | `overview`) and `keepInView` (node/frame ids, max 24). Cite ids only.
+5. **Never Double-Chrome** — Story that uses `state` / `switchOptions` / `statePanels` owns the switcher. Do not add a second pill bar. Then compile `story interactive` against the Director HTML.
 
 ## Overlay decision table
 
