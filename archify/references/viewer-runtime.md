@@ -44,7 +44,9 @@ exposes `goTo`, `next`, `prev`, `replay`, and `state()` (`settled` is true when
 no tween is in flight). `archify:state-change` fires once when a transition
 starts; `archify:state-settled` fires when it finishes. Diff mode can show
 `+` / `~` / `−` badges; switch mode uses neutral option accents. Still and
-`prefers-reduced-motion: reduce` snap instantly. Export captures the currently
+`prefers-reduced-motion: reduce` snap instantly. Live connection flow replans
+delays for the active state's topology and shares one Web Animations `startTime`
+epoch when newly revealed overlays start. Export captures the currently
 visible state.
 
 ## Motion and presentation
