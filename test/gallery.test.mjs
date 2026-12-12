@@ -7,6 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SCENARIO_RECIPES } from '../archify/recipes/scenarios.mjs';
+import { checkRenderOutputHtml } from '../archify/scripts/check-render-output.mjs';
+import { DIRECTOR_CASES } from '../website/src/data/gallery-presentation.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const skillRoot = path.resolve(__dirname, '..', 'archify');
@@ -133,6 +135,56 @@ test('generated proof gallery matches its sources, receipts, and checked-in arti
     assert.ok(fs.existsSync(checked), `${relative}: checked-in gallery output missing`);
     assert.equal(normalize(fs.readFileSync(fresh, 'utf8')), normalize(fs.readFileSync(checked, 'utf8')),
       `${relative}: checked-in gallery output is stale; run node scripts/build-gallery.mjs`);
+  }
+});
+
+const DIRECTOR_SHOWCASES = [
+  { id: 'director-edge-evolution', index: 'D1', output: 'director-edge-evolution.html', compile: 'director' },
+  { id: 'director-checkout-diff', index: 'D2', output: 'director-checkout-diff.html', compile: 'story-director' },
+];
+
+test('Proof Lab directorEntries, cards, receipts, and render-check stay aligned', () => {
+  assert.deepEqual(DIRECTOR_CASES.map((item) => item.id), DIRECTOR_SHOWCASES.map((item) => item.id));
+  const manifest = JSON.parse(fs.readFileSync(path.join(repoRoot, 'docs', 'gallery', 'manifest.json'), 'utf8'));
+  const html = fs.readFileSync(path.join(repoRoot, 'docs', 'gallery.html'), 'utf8');
+  const cards = [...html.matchAll(/<article class="director-card[\s\S]*?<\/article>/g)].map((match) => match[0]);
+  assert.equal(manifest.entryCount, 16);
+  assert.equal(manifest.checkCount, 144);
+  assert.equal(manifest.directorEntries.length, cards.length);
+  assert.equal(cards.length, DIRECTOR_SHOWCASES.length);
+
+  for (const [offset, showcase] of DIRECTOR_SHOWCASES.entries()) {
+    const recipe = DIRECTOR_CASES[offset];
+    const entry = manifest.directorEntries[offset];
+    const card = cards[offset];
+    const receipt = JSON.parse(fs.readFileSync(path.join(repoRoot, 'examples', `${showcase.id}.receipt.json`), 'utf8'));
+    const exampleHtml = path.join(repoRoot, 'examples', showcase.output);
+    const galleryHtml = path.join(repoRoot, 'docs', 'gallery', 'artifacts', showcase.output);
+    const sourcePath = path.join(repoRoot, 'archify', 'examples', recipe.input);
+    assert.deepEqual({
+      id: entry.id, compile: entry.compile, artifact: entry.artifact, input: entry.input, focus: entry.focus,
+    }, {
+      id: showcase.id, compile: showcase.compile,
+      artifact: `gallery/artifacts/${showcase.output}`,
+      input: `gallery/sources/${recipe.input}`, focus: recipe.focus,
+    });
+    assert.equal(entry.checks.every((check) => check.ok) && entry.checks.length === 9 && entry.composition.status === 'pass', true, showcase.id);
+    assert.match(card, new RegExp(`id="proof-${showcase.id}"[\\s\\S]*class="card-index">${showcase.index}<[\\s\\S]*data-src-base="gallery/artifacts/${showcase.output}"[\\s\\S]*href="gallery/artifacts/${showcase.output}(?:#focus=${recipe.focus})?"`));
+    assert.doesNotMatch(card, /create-link/);
+    assert.equal(receipt.ok, true, showcase.id);
+    assert.equal(receipt.artifact.sha256, sha256(exampleHtml), `${showcase.id}: example`);
+    assert.equal(receipt.source.rawSha256, sha256(sourcePath), `${showcase.id}: source`);
+    assert.equal(entry.artifactSha256, receipt.artifact.sha256);
+    assert.equal(sha256(galleryHtml), receipt.artifact.sha256);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'docs', 'gallery', 'sources', recipe.input)), true);
+    for (const extra of recipe.extras || []) {
+      const extraReceipt = receipt.extras.find((item) => item.path === extra);
+      assert.equal(extraReceipt?.sha256, sha256(path.join(repoRoot, 'archify', 'examples', extra)), extra);
+    }
+    const checked = checkRenderOutputHtml(fs.readFileSync(exampleHtml, 'utf8'), { file: exampleHtml });
+    assert.equal(checked.ok && checked.checks.length === 9, true, `${showcase.id}: ${JSON.stringify(checked.checks)}`);
+    assert.equal(checked.composition.status, receipt.validation.composition);
+    assert.equal(checked.checks.filter((check) => check.ok).length, receipt.validation.checksPassed);
   }
 });
 

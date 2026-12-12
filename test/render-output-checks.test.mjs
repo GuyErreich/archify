@@ -499,6 +499,19 @@ test('render output check: measures a non-Latin legend label with the shared tex
   assert.equal(result.ok, true);
 });
 
+test('render output check: Director overlay geometry after Legend is not scored as legend boxes', () => {
+  const arrow = '<path d="M 20 60 L 180 60" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>';
+  const legend = `<!-- Legend -->
+    <text x="40" y="120" class="t-primary" font-size="10">Legend</text>
+    <rect x="40" y="132" width="14" height="9" class="c-backend"/>`;
+  const overlay = '<rect x="20" y="48" width="160" height="28"/>';
+  const collidingLegend = '<path d="M 20 112 L 180 112" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>';
+  const clearance = (svg) => checkHtml(svg).result.checks.find((item) => item.name === 'legend_clearance');
+  assert.equal(clearance(`${arrow}${legend}<g data-director-el="node">${overlay}</g>`).ok, true);
+  assert.equal(clearance(`${arrow}${legend}${overlay}`).ok, false);
+  assert.equal(clearance(`${collidingLegend}${legend}<g data-director-el="node">${overlay}</g>`).ok, false);
+});
+
 test('render output check: rejects arrows crossing legend text', () => {
   const { code, result } = checkHtml(`
     <path d="M 20 112 L 180 112" class="a-dashed" stroke-width="1.4" marker-end="url(#arrowhead-dashed)"/>
