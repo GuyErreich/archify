@@ -46,6 +46,48 @@ const RAW_RECIPES = [
     },
   },
   {
+    id: 'architecture-evolution', type: 'architecture', proof: 'web-app',
+    presentation: { preset: 'classic', motion: 'static' },
+    start: {
+      en: { descriptionPrompt: 'Use Archify Director to show this architecture evolving across named states: [paste each topology]. Keep stable component ids, one transitionPreset per from>to pair, 1–3 word state labels, and POSIX-relative paths (states.json, before.json, after.json, evolution.html). Compile with archify director states.json evolution.html. No repository is required.' },
+      zh: { descriptionPrompt: '用 Archify Director 把下面的架构演进画成多状态图：[粘贴每个拓扑]。组件 id 跨状态保持稳定，每个 from>to 只写一个 transitionPreset，状态标签 1–3 个词，路径只用 POSIX 相对路径（states.json、before.json、after.json、evolution.html）。用 archify director states.json evolution.html 编译。不需要代码库。' },
+    },
+    signals: [
+      ['architecture evolution', 20], ['multi-state', 20], ['multi state', 20],
+      ['before after', 16], ['before-after', 16], ['before/after', 16],
+      ['director', 18], ['states.json', 20], ['transition preset', 16],
+      ['option comparison', 14], ['architecture diff', 16],
+      ['架构演进', 20], ['多状态', 20], ['前后对比', 18], ['状态切换', 16],
+      ['导演编译', 16],
+    ],
+    en: {
+      title: 'Architecture evolution', question: 'How does the topology change across named states, and what should the reader compare?',
+      summary: 'One Viewer compiled from two or more native diagrams, with matched ids, one preset per pair, and optional Story binding.',
+      useWhen: 'Before/after diffs, multi-state evolution, or option comparison that must morph in place.',
+      avoidWhen: 'The audience needs one static map, exact call order, or a git three-dot PR pack (use archify-pr).',
+      include: [
+        'states.json with 2–12 states and stable ids',
+        'one transitionPreset per from>to pair',
+        'archify director compile',
+        '1–3 word labels; Story never double-chrome',
+      ],
+      prompt: 'Follow references/director-authoring.md. Author POSIX-relative states.json (forward slashes only) with 2–12 states; each state has id plus diagram or file. Reuse the same component and edge ids across states. Set mode to diff for two snapshots or switch for three or more options. Author at most one of transitions["from>to"] or the destination states[].transition; allowed presets are standard, insert-between, swap-in-place, expand-fanout, collapse-merge, instant. Keep state labels to 1–3 words. Compile with: node bin/archify.mjs director states.json evolution.html --quality showcase. Do not hand-edit #archify-states-data. For a walkthrough, bind step.state, step.switchOptions (2–6 ids), step.transition, step.statePanels, and camera.frame plus keepInView; leave showGlobalSwitcher false. Keep data panels to 4 rows on mobile. Still and prefers-reduced-motion must snap.',
+    },
+    zh: {
+      title: '架构演进', question: '拓扑如何跨命名状态变化，读者应该对比什么？',
+      summary: '把两张或更多原生图编译进同一个 Viewer，匹配 id，每对只写一个预设，并可绑定 Story。',
+      useWhen: '适合前后对比、多状态演进，或必须在原地变形的方案比较。',
+      avoidWhen: '如果只要一张静态图、精确调用顺序，或 git 三点 PR 包，请用单图或 archify-pr。',
+      include: [
+        '2–12 个状态且 id 稳定的 states.json',
+        '每个 from>to 一对一个 transitionPreset',
+        '用 archify director 编译',
+        '1–3 词标签；Story 禁止双层控件',
+      ],
+      prompt: '遵循 references/director-authoring.md。用 POSIX 相对路径编写 states.json（只使用正斜杠），包含 2–12 个状态；每个状态有 id，以及 diagram 或 file。跨状态复用相同的组件和连线 id。两张快照用 diff，三个及以上方案用 switch。transitions["from>to"] 与目标 states[].transition 只写其中一个；允许的预设为 standard、insert-between、swap-in-place、expand-fanout、collapse-merge、instant。状态标签保持 1–3 个词。编译：node bin/archify.mjs director states.json evolution.html --quality showcase。不要手改 #archify-states-data。若要导览，绑定 step.state、step.switchOptions（2–6 个 id）、step.transition、step.statePanels，以及 camera.frame 与 keepInView；showGlobalSwitcher 保持 false。移动端 data 面板不超过 4 行。Still 与 prefers-reduced-motion 必须瞬间切换。',
+    },
+  },
+  {
     id: 'agent-tool-call', type: 'workflow', proof: 'agent-tool-call',
     presentation: { preset: 'signal-flow', motion: 'trace' },
     start: {

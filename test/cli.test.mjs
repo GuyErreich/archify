@@ -11,6 +11,7 @@ import {
   assertCheckFailureReceipt, cli, deliveryPendingPath, deliveryProvenancePath,
   makeFakeOpeners, run, sha256, skillRoot, tmp,
 } from './helpers/cli.mjs';
+import { SCENARIO_RECIPES } from '../archify/recipes/scenarios.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -257,10 +258,28 @@ test('cli: guide lists all scenario recipes by diagram type', () => {
   const result = run(['guide']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /Archify scenario recipes \(17\)/);
+  assert.match(result.stdout, new RegExp(`Archify scenario recipes \\(${SCENARIO_RECIPES.length}\\)`));
   for (const type of ['architecture', 'workflow', 'sequence', 'dataflow', 'lifecycle', 'erd', 'class', 'tree', 'timeline', 'waterfall']) {
     assert.match(result.stdout, new RegExp(`\\[${type}\\]`));
   }
+  assert.match(result.stdout, /architecture-evolution\s+\[architecture\]/);
+});
+
+test('cli: guide looks up architecture-evolution by id and in the JSON catalog', () => {
+  const catalog = run(['guide', '--json']);
+  assert.equal(catalog.status, 0, catalog.stderr);
+  const listed = JSON.parse(catalog.stdout);
+  assert.equal(listed.mode, 'list');
+  assert.equal(listed.recipes.length, SCENARIO_RECIPES.length);
+  assert.equal(listed.recipes.some((recipe) => recipe.id === 'architecture-evolution'), true);
+
+  const detail = run(['guide', 'architecture-evolution', '--json']);
+  assert.equal(detail.status, 0, detail.stderr);
+  const parsed = JSON.parse(detail.stdout);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.confidence, 'high');
+  assert.equal(parsed.recommendation.id, 'architecture-evolution');
+  assert.equal(parsed.recommendation.type, 'architecture');
 });
 
 test('cli: guide recommends a scenario as structured json', () => {
