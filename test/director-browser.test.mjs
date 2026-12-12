@@ -579,7 +579,7 @@ test('ArchifyDirector Phase 1 viewer runtime and switcher in real Chrome', {
         const host = el.parentNode;
         const svg = el.ownerSVGElement;
         const grouped = host && host !== svg;
-        const kids = grouped ? [...host.querySelectorAll('path, line, polyline')] : [el];
+        const kids = grouped ? [...host.querySelectorAll('path:not([data-ambient-flow-overlay]), line, polyline')] : [el];
         const members = (kids.length ? kids : [el]).map(paint);
         const hostView = grouped ? paint(host) : null;
         return {
