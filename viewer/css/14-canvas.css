@@ -343,12 +343,24 @@ svg [data-legend-count-badge] rect {
   stroke: var(--panel-border);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
+  transition: x 220ms ease, y 220ms ease, width 220ms ease, opacity 180ms ease;
 }
 svg [data-legend-count-badge] text {
   fill: var(--text-muted);
   font-size: 8px;
   font-weight: 700;
   text-anchor: middle;
+  transition: x 220ms ease, y 220ms ease, opacity 180ms ease;
+}
+html[data-motion="still"] svg [data-legend-count-badge] rect,
+html[data-motion="still"] svg [data-legend-count-badge] text {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  svg [data-legend-count-badge] rect,
+  svg [data-legend-count-badge] text {
+    transition: none;
+  }
 }
 svg [data-legend-kind][role="button"]:hover [data-legend-hit] {
   stroke: color-mix(in srgb, var(--database-stroke) 58%, transparent);

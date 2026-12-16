@@ -29,8 +29,8 @@
     }
   ],
   "artifact": {
-    "sha256": "d9d5a5313440edde9fc5c2341c3971b4967436453f0336b5fc4ed5316f6875cb",
-    "bytes": 1275120
+    "sha256": "e6470404765e0cb9c9ac05ca217ff971f143bab554f7f25ef2165858985321ea",
+    "bytes": 1287372
   },
   "validation": {
     "checksPassed": 9,

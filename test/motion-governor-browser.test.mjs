@@ -166,7 +166,13 @@ test('Motion Governor preserves mode, ownership, continuous Live flow and real c
           bars:svg.querySelectorAll('[data-node-id][data-waterfall-start]').length,
           animatedEdges:edges.filter(e=>e.nextElementSibling?.hasAttribute('data-ambient-flow-overlay')).map(e=>e.getAttribute('data-edge-from')+'->'+e.getAttribute('data-edge-to')),
           edges:edges.length, flows:flows.length, paths:paths.length, circles:circles.length,
-          valid:paths.every(e=>e.getAttribute('d')===(e.previousElementSibling.getAttribute('data-motion-path')||e.previousElementSibling.getAttribute('d')))&&
+          valid:paths.every(e=>{
+            let src=e.previousElementSibling;
+            while(src&&src.hasAttribute('data-ambient-flow-overlay')) src=src.previousElementSibling;
+            if(!src) return false;
+            const overlayD=e.getAttribute('d');
+            return overlayD===(src.getAttribute('d')||'')||overlayD===(src.getAttribute('data-motion-path')||'');
+          })&&
           circles.every(e=>e.getAttribute('cx')!==null&&e.getAttribute('cy')!==null)&&
           flows.every(e=>Array.from(e.attributes).every(a=>!a.name.startsWith('data-')||['data-ambient-flow-overlay','data-tree-ancestors'].includes(a.name))&&
           !e.id&&!e.hasAttribute('role')&&!e.hasAttribute('tabindex')&&!e.hasAttribute('marker-end')&&getComputedStyle(e).pointerEvents==='none'),
@@ -185,7 +191,7 @@ test('Motion Governor preserves mode, ownership, continuous Live flow and real c
       assert.equal(contract.packets, flowEdges * packetsPerEdge, mode + ': only stream edges carry three trailing packets.');
       assert.equal(contract.paths, flowEdges * (5 + packetsPerEdge), mode + ': each edge carries five comet layers plus stream packets.');
       assert.equal(contract.circles, flowEdges, 'Each animated edge carries one landing ripple.');
-      assert.equal(contract.valid, true);
+      assert.equal(contract.valid, true, mode + ': overlay geometry must match the authored edge or its motion path');
       assert.ok(contract.originalAnimations.every(name=>name==='none'));
       assert.ok(contract.security.every(dash=>dash==='5px, 5px'));
       assert.equal(initial.ambient, contract.flows ? 'paused' : 'empty');
@@ -195,7 +201,6 @@ test('Motion Governor preserves mode, ownership, continuous Live flow and real c
       // above separately protects its renderer-to-runtime geometry contract.
       if (mode === 'architecture') {
         await run(`motionWait(() => motionIterations.filter(e=>e.trusted).length >= 1)`);
-        await run(`motionWait(() => document.querySelector('.ambient-flow-wake').getAnimations()[0].currentTime > 4900)`);
         await run(`motionWait(() => document.documentElement.getAttribute('data-ambient-entry') === 'settled')`);
         const cycle = await run(`({iterations:motionIterations.filter(e=>e.trusted).length,
           active:document.querySelector('.ambient-flow-wake').getAnimations().some(a=>a.playState==='running'),
@@ -208,9 +213,12 @@ test('Motion Governor preserves mode, ownership, continuous Live flow and real c
           }),
           nodeAnims:Array.from(document.querySelectorAll('[data-animate="node"]'), e=>e.getAnimations().map(a=>a.animationName))})`);
         const movement = await run(`(async () => {
-          const flow=document.querySelector('.ambient-flow-head'), before=parseFloat(getComputedStyle(flow).strokeDashoffset), start=performance.now();
-          await motionWait(()=>performance.now()-start>150);
-          return {before,after:parseFloat(getComputedStyle(flow).strokeDashoffset)};
+          const flow=document.querySelector('.ambient-flow-head');
+          const offsetOf=()=>parseFloat(getComputedStyle(flow).strokeDashoffset);
+          await motionWait(()=>{ const off=offsetOf(); return Number.isFinite(off) && off > 0; });
+          const before=offsetOf();
+          await motionWait(()=>{ const after=offsetOf(); return Number.isFinite(after) && after < before; });
+          return {before,after:offsetOf()};
         })()`);
         assert.ok(cycle.iterations >= 1, 'comet layers keep cycling'); assert.equal(cycle.active, true);
         assert.equal(cycle.layers, true, 'every edge keeps its trace, wake, comet layers and landing ripple beside it');

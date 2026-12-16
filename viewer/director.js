@@ -43,10 +43,13 @@
       var raf = 0;
       var badgesOn = mode === 'diff';
       var DURATION = 850;
-      var EXIT_END = 0.45 * DURATION;
-      var FLIP_START = 0.08 * DURATION;
+      var EDGE_EXIT_END = 140;
+      var EXIT_END = 450;
+      var FLIP_START = 140;
       var FLIP_END = 0.90 * DURATION;
       var ENTER_START = 0.28 * DURATION;
+      var MARKER_ENTER = 0.85;
+      var DASH_SCALE = 0.85;
       var SAMPLE_COUNT = 24;
       var PRESETS = {
         standard: true,
@@ -67,6 +70,12 @@
       var badgeLayer = null;
       var canvas = document.querySelector('.diagram-container');
 
+      function setTransitioning(active) {
+        transitioning = !!active;
+        if (transitioning) html.setAttribute('data-director-transitioning', 'true');
+        else html.removeAttribute('data-director-transitioning');
+      }
+
       function finiteNumber(value) {
         return typeof value === 'number' && Number.isFinite(value);
       }
@@ -81,6 +90,11 @@
       function ease(t) {
         var x = clamp01(t);
         return x * x * x * (x * (x * 6 - 15) + 10);
+      }
+
+      function easeOutCubic(t) {
+        var x = 1 - clamp01(t);
+        return 1 - x * x * x;
       }
 
       function phase(now, start, end) {
@@ -278,7 +292,7 @@
       }
 
       function paintOverlay(node, hidden) {
-        if (hidden) {
+        if (hidden || transitioning) {
           node.classList.add('director-flow-hidden');
           node.style.display = 'none';
           node.style.animationPlayState = 'paused';
@@ -287,6 +301,191 @@
           node.style.display = '';
           node.style.animationPlayState = '';
         }
+      }
+
+      function freezeLiveOverlays() {
+        var nodes = svg.querySelectorAll('.ambient-edge-flow');
+        var n;
+        for (n = 0; n < nodes.length; n += 1) paintOverlay(nodes[n], true);
+      }
+
+      function markerVisible(el, show) {
+        var stored = el.__archifyMarkerEnd;
+        var current = el.getAttribute('marker-end');
+        if (!show) {
+          if (current && current !== 'none') el.__archifyMarkerEnd = current;
+          if (current && current !== 'none') el.setAttribute('marker-end', 'none');
+          return;
+        }
+        if (stored) {
+          el.setAttribute('marker-end', stored);
+          el.__archifyMarkerEnd = '';
+        }
+      }
+
+      function liveBox(id) {
+        var rest = restNodes[id];
+        var live = liveNodes[id];
+        var dx;
+        var dy;
+        var s;
+        var w;
+        var h;
+        var x;
+        var y;
+        if (!rest) return null;
+        dx = live && finiteNumber(live.dx) ? live.dx : 0;
+        dy = live && finiteNumber(live.dy) ? live.dy : 0;
+        s = live && finiteNumber(live.scale) ? live.scale : 1;
+        w = finiteNumber(rest.width) ? rest.width : 0;
+        h = finiteNumber(rest.height) ? rest.height : 0;
+        x = (finiteNumber(rest.x) ? rest.x : 0) + dx;
+        y = (finiteNumber(rest.y) ? rest.y : 0) + dy;
+        if (s < 0.999 || s > 1.001) {
+          x += (1 - s) * w / 2;
+          y += (1 - s) * h / 2;
+          w *= s;
+          h *= s;
+        }
+        if (!(w > 0) || !(h > 0)) return null;
+        return { x: x, y: y, width: w, height: h };
+      }
+
+      function boxBorderPoint(box, toward) {
+        var cx;
+        var cy;
+        var dx;
+        var dy;
+        var adx;
+        var ady;
+        var hw;
+        var hh;
+        var t;
+        if (!box || !toward) return null;
+        cx = box.x + box.width / 2;
+        cy = box.y + box.height / 2;
+        dx = toward[0] - cx;
+        dy = toward[1] - cy;
+        adx = dx < 0 ? -dx : dx;
+        ady = dy < 0 ? -dy : dy;
+        hw = box.width / 2;
+        hh = box.height / 2;
+        if (adx < 0.001 && ady < 0.001) return [cx, cy];
+        if (adx * hh > ady * hw) t = hw / adx;
+        else t = hh / ady;
+        if (!finiteNumber(t)) return [cx, cy];
+        return [cx + dx * t, cy + dy * t];
+      }
+
+      function authoredNodeBox(stateId, id) {
+        var state = id && stateId ? stateById[stateId] : null;
+        var box = state && state.nodes ? state.nodes[id] : null;
+        var w;
+        var h;
+        if (!box) return null;
+        w = finiteNumber(box.width) ? box.width : 0;
+        h = finiteNumber(box.height) ? box.height : 0;
+        if (!(w > 0) || !(h > 0)) return null;
+        return box;
+      }
+
+      function portUV(authored, box) {
+        var rw;
+        var rh;
+        var rx;
+        var ry;
+        var u;
+        var v;
+        if (!box || !authored || !finiteNumber(authored[0]) || !finiteNumber(authored[1])) return null;
+        rw = finiteNumber(box.width) ? box.width : 0;
+        rh = finiteNumber(box.height) ? box.height : 0;
+        rx = finiteNumber(box.x) ? box.x : 0;
+        ry = finiteNumber(box.y) ? box.y : 0;
+        if (!(rw > 0) || !(rh > 0)) return null;
+        u = (authored[0] - rx) / rw;
+        v = (authored[1] - ry) / rh;
+        if (!finiteNumber(u) || !finiteNumber(v) || u < 0 || u > 1 || v < 0 || v > 1) return null;
+        return [u, v];
+      }
+
+      function applyPortUV(live, uv) {
+        return [
+          live.x + uv[0] * live.width,
+          live.y + uv[1] * live.height
+        ];
+      }
+
+      function mapPort(id, authored, toward, stateId) {
+        var live = liveBox(id);
+        var uv;
+        if (!live) return null;
+        uv = portUV(authored, authoredNodeBox(stateId, id));
+        if (!uv) return boxBorderPoint(live, toward || authored);
+        return applyPortUV(live, uv);
+      }
+
+      function mapPortLerp(id, fromAuthored, toAuthored, fromId, toId, flipT, toward) {
+        var live = liveBox(id);
+        var fromUV;
+        var toUV;
+        var uv;
+        if (!live) return null;
+        fromUV = portUV(fromAuthored, authoredNodeBox(fromId, id));
+        toUV = portUV(toAuthored, authoredNodeBox(toId, id));
+        if (!fromUV || !toUV) return boxBorderPoint(live, toward || toAuthored || fromAuthored);
+        uv = [lerp(fromUV[0], toUV[0], flipT), lerp(fromUV[1], toUV[1], flipT)];
+        return applyPortUV(live, uv);
+      }
+
+      function pinEdgeEnds(pts, el, kind, fromId, toId, flipT, fromPts, toPts) {
+        var out;
+        var from;
+        var to;
+        var start;
+        var end;
+        var last;
+        var towardStart;
+        var towardEnd;
+        var fromStart;
+        var fromEnd;
+        var toStart;
+        var toEnd;
+        if (!pts || pts.length < 2) return pts;
+        out = pts.slice();
+        last = out.length - 1;
+        from = el.getAttribute('data-director-from') || el.getAttribute('data-edge-from');
+        to = el.getAttribute('data-director-to') || el.getAttribute('data-edge-to');
+        towardStart = out[1];
+        towardEnd = out[last - 1];
+        fromStart = fromPts && fromPts.length > 1 ? fromPts[0] : out[0];
+        fromEnd = fromPts && fromPts.length > 1 ? fromPts[fromPts.length - 1] : out[last];
+        toStart = toPts && toPts.length > 1 ? toPts[0] : out[0];
+        toEnd = toPts && toPts.length > 1 ? toPts[toPts.length - 1] : out[last];
+        if (kind === 'persist') {
+          start = mapPortLerp(from, fromStart, toStart, fromId, toId, flipT, towardStart);
+          end = mapPortLerp(to, fromEnd, toEnd, fromId, toId, flipT, towardEnd);
+        } else if (kind === 'enter') {
+          start = mapPort(from, toStart, towardStart, toId);
+          end = mapPort(to, toEnd, towardEnd, toId);
+        } else {
+          start = mapPort(from, fromStart, towardStart, fromId);
+          end = mapPort(to, fromEnd, towardEnd, fromId);
+        }
+        if (start) out[0] = start;
+        if (end) out[last] = end;
+        return out;
+      }
+
+      function nodeScale(id) {
+        var live = id ? liveNodes[id] : null;
+        if (live && finiteNumber(live.scale)) return live.scale;
+        return 1;
+      }
+
+      function endpointsReady(el, record) {
+        var from = (record && record.from) || (el && (el.getAttribute('data-director-from') || el.getAttribute('data-edge-from')));
+        var to = (record && record.to) || (el && (el.getAttribute('data-director-to') || el.getAttribute('data-edge-to')));
+        return nodeScale(from) >= DASH_SCALE && nodeScale(to) >= DASH_SCALE;
       }
 
       function syncLiveMotion(stateId) {
@@ -323,6 +522,8 @@
         var role = host && host.getAttribute && host.getAttribute('data-graph-role');
         var revealed = false;
         var wasHidden;
+        var freezeOverlays = transitioning;
+        var grouped = !!(host && (role === 'automatic-crossover' || host.querySelectorAll('[data-director-el="edge"]').length === 1));
         var hostWasHidden = !!(host && host.style && host.style.visibility === 'hidden');
         for (n = 0; n < family.length; n += 1) {
           node = family[n];
@@ -335,8 +536,9 @@
             node.style.visibility = '';
             node.style.pointerEvents = '';
           }
+          if (!freezeOverlays) markerVisible(node, true);
         }
-        if (host && (role === 'automatic-crossover' || host.querySelectorAll('[data-director-el="edge"]').length === 1)) {
+        if (grouped) {
           if (hidden) {
             host.style.visibility = 'hidden';
             host.style.pointerEvents = 'none';
@@ -345,13 +547,12 @@
             host.style.visibility = '';
             host.style.pointerEvents = '';
           }
-        } else {
-          // Grouped hosts hide the family through host visibility. Pausing
-          // grouped overlays with display:none resets comet opacity to 0.
+        }
+        if (!grouped || freezeOverlays || !hidden) {
           for (n = 0; n < overlays.length; n += 1) {
             wasHidden = overlays[n].classList.contains('director-flow-hidden');
-            paintOverlay(overlays[n], hidden);
-            if (!hidden && wasHidden) revealed = true;
+            paintOverlay(overlays[n], hidden || freezeOverlays);
+            if (!hidden && !freezeOverlays && wasHidden) revealed = true;
           }
         }
         if (revealed) syncLiveMotion(currentId);
@@ -428,6 +629,8 @@
         var n;
         var el;
         var visible;
+        var key;
+        var rec;
         for (g = 0; g < groups.length; g += 1) {
           for (n = 0; n < groups[g].length; n += 1) {
             el = groups[g][n];
@@ -438,7 +641,12 @@
             if (visible) el.removeAttribute('data-director-hidden');
             else el.setAttribute('data-director-hidden', 'true');
             if (el.getAttribute('data-director-el') === 'edge') {
-              paintEdgeFamily(el, visible ? 1 : 0, !visible);
+              key = el.getAttribute('data-director-key');
+              rec = key ? edgeRecord(stateId, key) : null;
+              el.style.strokeDasharray = '';
+              el.style.strokeDashoffset = '';
+              markerVisible(el, true);
+              paintEdgeFamily(el, visible ? 1 : 0, !visible, visible && rec ? pointsPath(rec.points) : '');
             }
           }
         }
@@ -691,6 +899,7 @@
         var fromState = stateById[fromId];
         preset = preset && PRESETS[preset] ? preset : resolvePreset(fromId, toId);
         var exitEnd = EXIT_END;
+        var edgeExitEnd = EDGE_EXIT_END;
         var flipStart = FLIP_START;
         var flipEnd = FLIP_END;
         var enterStart = ENTER_START;
@@ -713,7 +922,15 @@
           flipStart = 0.12 * DURATION;
           flipEnd = 0.92 * DURATION;
         }
-        var exitT = instant ? 1 : ease(phase(t, 0, exitEnd));
+        if (flipStart < EDGE_EXIT_END) {
+          var flipBump = EDGE_EXIT_END - flipStart;
+          flipStart = EDGE_EXIT_END;
+          flipEnd += flipBump;
+          if (enterStart < flipStart && preset !== 'expand-fanout') enterStart += flipBump;
+        }
+        if (edgeExitEnd > flipStart) edgeExitEnd = flipStart;
+        var exitT = instant ? 1 : easeOutCubic(phase(t, 0, exitEnd));
+        var edgeExitT = instant ? 1 : easeOutCubic(phase(t, 0, edgeExitEnd));
         var flipT = instant ? 1 : ease(phase(t, flipStart, flipEnd));
         var enterT = instant ? 1 : ease(phase(t, enterStart, DURATION));
         var enterOrigin = (!instant && preset === 'expand-fanout') ? sharedAnchor(fromId, toId, 'enter') : null;
@@ -775,7 +992,7 @@
             } else if (preset === 'swap-in-place') {
               scale = lerp(live.scale || 1, 0.86, exitT);
             } else if (preset === 'standard') {
-              scale = lerp(live.scale || 1, 0.94, exitT);
+              scale = lerp(live.scale || 1, 0.96, exitT);
             }
             element.setAttribute('data-director-phase', 'exit');
             element.setAttribute('data-director-mark', mode === 'diff' ? 'removed' : 'exit');
@@ -853,26 +1070,31 @@
           }
           el.removeAttribute('data-director-hidden');
           if (inFrom && !inTo) {
-            opacity = lerp(live.opacity, 0, exitT);
-            pts = fromPts;
+            opacity = lerp(live.opacity, 0, edgeExitT);
+            pts = instant ? fromPts : pinEdgeEnds(fromPts, el, 'exit', fromId, toId, flipT, fromPts, toPts);
             el.setAttribute('data-director-phase', 'exit');
             el.setAttribute('data-director-mark', mode === 'diff' ? 'removed' : 'exit');
-            if (preset === 'collapse-merge') dashDraw(el, 1 - exitT);
+            if (preset === 'collapse-merge') dashDraw(el, 1 - edgeExitT);
             else {
               el.style.strokeDasharray = '';
               el.style.strokeDashoffset = '';
             }
+            markerVisible(el, opacity >= 0.02);
             paintEdgeFamily(el, opacity, opacity < 0.02, pointsPath(pts));
           } else if (!inFrom && inTo) {
-            opacity = lerp(live.opacity, 1, enterT);
-            pts = toPts;
+            var enterReady = instant || endpointsReady(el, edgeRecord(toId, id));
+            opacity = enterReady ? lerp(live.opacity, 1, enterT) : 0;
+            pts = instant ? toPts : pinEdgeEnds(toPts, el, 'enter', fromId, toId, flipT, fromPts, toPts);
             el.setAttribute('data-director-phase', 'enter');
             el.setAttribute('data-director-mark', mode === 'diff' ? 'added' : 'enter');
-            paintEdgeFamily(el, opacity, false, pointsPath(pts));
-            dashDraw(el, enterT);
+            paintEdgeFamily(el, opacity, !enterReady, pointsPath(pts));
+            if (enterReady) dashDraw(el, enterT);
+            else dashDraw(el, 0);
+            markerVisible(el, enterReady && enterT >= MARKER_ENTER);
           } else {
             opacity = 1;
             pts = lerpPoints(fromPts, toPts, flipT);
+            if (!instant) pts = pinEdgeEnds(pts, el, 'persist', fromId, toId, flipT, fromPts, toPts);
             el.removeAttribute('data-director-phase');
             if (mode === 'diff' && (status === 'rewired' || status === 'modified')) {
               el.setAttribute('data-director-mark', 'moved');
@@ -881,6 +1103,7 @@
             }
             el.style.strokeDasharray = '';
             el.style.strokeDashoffset = '';
+            markerVisible(el, true);
             paintEdgeFamily(el, opacity, false, pointsPath(pts));
           }
           liveEdges[id] = { t: flipT, opacity: opacity };
@@ -907,13 +1130,14 @@
           }
           el.removeAttribute('data-director-hidden');
           if (hasFromLabel && !hasToLabel) {
-            opacity = lerp(live.opacity, 0, exitT);
+            opacity = lerp(live.opacity, 0, edgeExitT);
             dx = live.dx;
             dy = live.dy;
             el.setAttribute('data-director-phase', 'exit');
             setLabelText(el, fromEdge.label);
           } else if (!hasFromLabel && hasToLabel) {
-            opacity = lerp(live.opacity, 1, enterT);
+            var labelReady = instant || endpointsReady(el, toEdge);
+            opacity = labelReady ? lerp(live.opacity, 1, enterT) : 0;
             dx = lerp(live.dx, (targetLabel ? targetLabel[0] : 0) - (restLabel ? restLabel[0] : 0), flipT);
             dy = lerp(live.dy, (targetLabel ? targetLabel[1] : 0) - (restLabel ? restLabel[1] : 0), flipT);
             el.setAttribute('data-director-phase', 'enter');
@@ -949,7 +1173,7 @@
       }
 
       function finish(toId, fromId, instant, preset) {
-        transitioning = false;
+        setTransitioning(false);
         settled = true;
         commitVisual(toId);
         emitDirectorEvent('archify:state-settled', fromId, toId, instant, preset);
@@ -969,7 +1193,7 @@
           html.setAttribute('data-director-state', stateId);
           html.setAttribute('data-director-ready', 'true');
           settled = true;
-          transitioning = false;
+          setTransitioning(false);
           syncSwitcher();
           syncLiveMotion(stateId);
           return true;
@@ -986,13 +1210,14 @@
         var preset = resolvePreset(fromId, stateId, options);
         var instant = !!options.instant || prefersStill() || preset === 'instant';
         html.setAttribute('data-director-state', stateId);
-        transitioning = !instant;
+        setTransitioning(!instant);
         settled = instant;
+        if (transitioning) freezeLiveOverlays();
         syncSwitcher();
         frameStateCamera(stateId, instant);
         if (instant) {
           paintFrame(fromId, stateId, DURATION, true, preset);
-          transitioning = false;
+          setTransitioning(false);
           settled = true;
           commitVisual(stateId);
           emitDirectorEvent('archify:state-change', fromId, stateId, true, preset);
@@ -1000,7 +1225,6 @@
           return true;
         }
         emitDirectorEvent('archify:state-change', fromId, stateId, false, preset);
-        syncLiveMotion(stateId);
         var started = 0;
         function tick(now) {
           if (localId !== transitionId) return;
