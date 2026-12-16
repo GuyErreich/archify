@@ -282,19 +282,18 @@ test('architecture: the queue first draft gives a complete boundary repair and n
   const input = path.join(fixtures, 'queue-luna.architecture.json');
   const { status, receipt } = validate('architecture', input);
   assert.equal(status, 1);
-  const issue = receipt.diagnostics.find((entry) => entry.code === 'layout/self-loop-ports');
-  assert.ok(issue, JSON.stringify(receipt.diagnostics, null, 2));
+  // N>=3 bottom fanout spreads worker's same-side retry ports past the 24px floor.
+  assert.equal(
+    receipt.diagnostics.some((entry) => entry.code === 'layout/self-loop-ports'),
+    false,
+    JSON.stringify(receipt.diagnostics, null, 2),
+  );
   const gap = receipt.diagnostics.find(({ code }) => code === 'composition/label-gap');
   assert.ok(gap);
   assert.equal(gap.evidence.verifiedRepair, undefined);
-  assert.equal(issue.subject.id, 'retry');
-  assert.match(issue.message, /remove fromSide\/toSide/);
-  assert.doesNotMatch(issue.message, /farther apart/);
-  assert.deepEqual(
-    receipt.diagnostics.flatMap(({ evidence }) => evidence.verifiedRepair ? [evidence.verifiedRepair.kind] : []),
-    ['optional-boundary-component-placement'],
-  );
-  assertVerifiedBoundaryRepair(t, input, receipt);
+  assert.equal(gap.evidence.minimumGapPx, 144);
+  assert.ok(receipt.diagnostics.some(({ code }) => code === 'layout/boundary-encloses-non-member'));
+  assertOnlyLabelDefects(receipt);
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archify-self-loop-'));
   try {

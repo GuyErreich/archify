@@ -116,8 +116,18 @@ test('vertical spine labels share the unobstructed side and reciprocal horizonta
     repairOwnership: true,
     ownershipMargin: 4,
   });
-  assert.ok(placedSpine.every(label => label.lx > 160),
-    `expected all spine labels on unobstructed right side, got ${JSON.stringify(placedSpine.map(l => l.lx))}`);
+  // Longest-segment placement sits at the run midpoint, then prefers the first
+  // clear beside-shaft slot (left, then right). The pendant card only blocks
+  // the middle shaft's left, so that label uses the open right.
+  for (const [index, label] of placedSpine.entries()) {
+    const [start, end] = verticalRoutes[index].points;
+    const midY = (start[1] + end[1]) / 2;
+    assert.ok(Math.abs(label.ly - (midY + 3)) <= 1, JSON.stringify({ index, label, midY }));
+    const offset = Math.abs(label.lx - start[0]);
+    assert.ok(offset >= label.width / 2 + 6 - 0.001, JSON.stringify({ index, label }));
+  }
+  assert.ok(placedSpine[1].lx > 160,
+    `expected the left-blocked middle shaft on the right, got ${JSON.stringify(placedSpine.map(l => l.lx))}`);
 
   const horizontalRoutes = [
     { relationIndex: 0, points: [[60, 120], [260, 120]] },

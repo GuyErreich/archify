@@ -66,7 +66,7 @@ for (const { count, framed, length, offset, longest, straight } of [
   { count: 3, framed: false, length: 1200, offset: 150, longest: 320, straight: 3 },
   { count: 4, framed: false, length: 2300, offset: 200, longest: 700, straight: 3 },
   { count: 4, framed: true, length: 2800, offset: 270, longest: 650, straight: 2 },
-  { count: 5, framed: false, length: 2600, offset: 160, longest: 850, straight: 4 },
+  { count: 5, framed: false, length: 4750, offset: 850, longest: 1380, straight: 2 },
   { count: 5, framed: true, length: 3500, offset: 420, longest: 950, straight: 3 },
 ]) {
   test(`a shared sink stays near ${count} sources${framed ? ' with a frame' : ''}`, t => {
@@ -101,10 +101,10 @@ const dispatchLinks = [
 
 for (const { degree, framed, length, offset, longest, bends } of [
   { degree: 5, framed: true, length: 1740, offset: 350, longest: 500, bends: 5 },
-  { degree: 6, framed: false, length: 1750, offset: 210, longest: 300, bends: 4 },
+  { degree: 6, framed: false, length: 1750, offset: 210, longest: 300, bends: 5 },
   { degree: 7, framed: true, length: 2850, offset: 415, longest: 525, bends: 9 },
-  { degree: 8, framed: false, length: 2600, offset: 340, longest: 430, bends: 9 },
-  { degree: 8, framed: true, length: 3050, offset: 380, longest: 470, bends: 9 },
+  { degree: 8, framed: false, length: 3050, offset: 340, longest: 430, bends: 9 },
+  { degree: 8, framed: true, length: 3650, offset: 380, longest: 470, bends: 9 },
 ]) {
   test(`a hub with ${degree} relationships keeps its branches compact${framed ? ' with a frame' : ''}`, t => {
     const excluded = degree === 5 ? ['settings', 'alerts', 'checker']

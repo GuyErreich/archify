@@ -1759,14 +1759,19 @@ export function automaticPortSpread(relations, boxes, { gutter = 16, maxSpacing 
 
     const extent = verticalSide ? items[0].rect.height : items[0].rect.width;
     const usable = Math.max(0, extent - gutter * 2);
-    const spacing = Math.min(maxSpacing, usable / (items.length - 1));
+    const evenBottomFanout = items[0].side === 'bottom' && items.length >= 3 && usable > 0;
+    const spacing = evenBottomFanout
+      ? usable / (items.length - 1)
+      : Math.min(maxSpacing, usable / (items.length - 1));
     if (!(spacing > 0)) continue;
 
     // Width-aware callers reserve the whole group together. Moving a single
     // port around the legacy 14px slots can wrongly report a full side while
     // its still-unrouted neighbours could have fitted farther apart.
     let offsets;
-    if (spacingFor) {
+    if (evenBottomFanout) {
+      offsets = items.map((_, index) => (index - (items.length - 1) / 2) * spacing);
+    } else if (spacingFor) {
       const gaps = items.slice(1).map((item, index) => Math.max(maxSpacing,
         spacingFor(items[index].relation, item.relation)));
       const span = gaps.reduce((sum, gap) => sum + gap, 0);

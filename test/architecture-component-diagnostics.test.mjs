@@ -696,9 +696,9 @@ test('Architecture withholds bounds repairs for mixed directions, new collisions
     const route = prepareCrossingPath(roundedPathSegments(connections[0].points, 8));
     return drawnPathRectClearance(route, labels[0]);
   };
-  assert.equal(labelDistance(), 8);
+  assert.equal(labelDistance(), 7);
   detached.components[0].pos[0] = 0;
-  assert.equal(labelDistance(), 58);
+  assert.equal(labelDistance(), 57);
   assert.equal(validateShowcase({ meta: canvas, ...detached }).ok, true, 'the HTML gate alone accepts the detached label');
   failedDiagnostic(validateShowcase({ connections: [], meta: { viewBox: [3320, 360] }, ...wide }), 'composition/desktop-readability');
 });
@@ -1161,9 +1161,9 @@ test('Architecture moves the farther endpoint only for an isolated short direct 
   rewrite(input, diagram);
   const issue = failedDiagnostic(validate(input, cwd), 'composition/label-gap');
   assert.equal(issue.evidence.clearGapPx, 85);
-  assert.equal(issue.evidence.minimumGapPx, 122);
+  assert.equal(issue.evidence.minimumGapPx, 124);
   const candidate = applyVerifiedRepair(diagram, issue, 'architecture', 'optional-component-position', [
-    { op: 'replace', path: '/components/1/pos', value: [347, 55] },
+    { op: 'replace', path: '/components/1/pos', value: [349, 55] },
   ]);
   assert.deepEqual(candidate.connections, diagram.connections);
   rewrite(input, candidate);
@@ -1172,7 +1172,7 @@ test('Architecture moves the farther endpoint only for an isolated short direct 
   assert.equal(layout.status, 0, layout.stdout + layout.stderr);
   const { points } = JSON.parse(layout.stdout).connections[0];
   assert.equal(points.length, 2);
-  assert.equal(points[1][0] - points[0][0], 122);
+  assert.equal(points[1][0] - points[0][0], 124);
 
   diagram.meta.viewBox = [550, 320];
   rewrite(input, diagram);

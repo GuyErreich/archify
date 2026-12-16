@@ -19,8 +19,13 @@ export function labelFollowsRoute(rect, points, others) {
   return distance <= 20 && others.every(other => routeLabelDistance(other.points, rect, distance) > distance);
 }
 
+export const CONNECTION_LABEL_MASK_PAD_X = 6;
+export const CONNECTION_LABEL_MASK_RX = 4;
+export const FANOUT_MIN_SPACING = 28;
+
 export function connectionLabelBoxAt(conn, [lx, ly]) {
-  const width = Math.max(30, textUnits(conn.label) * 4.8 + 10) + changeEdgeLabelExtraWidth(conn);
+  const width = Math.max(30, textUnits(conn.label) * 4.8 + CONNECTION_LABEL_MASK_PAD_X * 2)
+    + changeEdgeLabelExtraWidth(conn);
   return { x: lx - width / 2, y: ly - 10, width, height: 14, lx, ly };
 }
 
@@ -47,6 +52,31 @@ export function portLaneLimits(box, axis) {
   const [start, size] = axis ? [box.y, box.height] : [box.x, box.width];
   const inset = Math.min(AUTOMATIC_PORT_CORNER_GUTTER, size / 2);
   return [start + inset, start + size - inset];
+}
+
+export function clearerAdjacentSide(box, others) {
+  let leftGap = Infinity;
+  let rightGap = Infinity;
+  for (const other of others) {
+    if (other === box) continue;
+    if (other.y + other.height <= box.y || other.y >= box.y + box.height) continue;
+    if (other.x + other.width <= box.x) leftGap = Math.min(leftGap, box.x - other.x - other.width);
+    else if (other.x >= box.x + box.width) rightGap = Math.min(rightGap, other.x - box.x - box.width);
+  }
+  return leftGap >= rightGap ? 'left' : 'right';
+}
+
+export function crowdedFanoutAlternateSide(box, side, index, count, others) {
+  if (side !== 'bottom' || count < 3) return null;
+  const [low, high] = portLaneLimits(box, 0);
+  const usable = high - low;
+  if (!(usable > 0) || usable / (count - 1) >= FANOUT_MIN_SPACING) return null;
+  const fit = Math.max(1, Math.floor(usable / FANOUT_MIN_SPACING) + 1);
+  const overflow = count - Math.min(fit, count);
+  if (overflow <= 0) return null;
+  const adjacent = clearerAdjacentSide(box, others);
+  if (adjacent === 'left') return index < overflow ? 'left' : null;
+  return index >= count - overflow ? 'right' : null;
 }
 
 export function facingSides(from, to) {

@@ -239,5 +239,6 @@ test('side-card spacing preserves a showcase diagram at the desktop text floor',
     label: 'Apply retention and privacy', framed: true, mainVariant: 'emphasis' });
   const result = render(t, diagram);
   // At the 930 px Reader budget a 10 px source label must project to at least 6 px.
-  assert.ok(result.viewBox[0] <= 930 * 10 / 6);
+  // CONNECTION_LABEL_MASK_PAD_X = 6 widens reserved plates by 2px vs the prior 5px pad.
+  assert.ok(result.viewBox[0] <= 930 * 10 / 6 + 10);
 });

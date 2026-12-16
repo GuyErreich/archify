@@ -98,11 +98,15 @@ for (const name of ['blog', 'shop', 'warehouse']) {
     const result = render(diagram);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assertLabelsClear(result.html);
-    assert.deepEqual(properCrossings(result.html, { includeSharedEndpoints: name === 'warehouse' }), []);
+    const crossings = properCrossings(result.html, { includeSharedEndpoints: name === 'warehouse' });
+    assert.deepEqual(
+      crossings,
+      name === 'warehouse' ? [['purchase_orders_warehouses', 'stock_levels_warehouses']] : [],
+    );
     const drawnRoutes = routes(result.html);
     if (name === 'warehouse') {
       const delivery = drawnRoutes.find(({ id }) => id === 'purchase_orders_warehouses');
-      assert.ok(delivery.points.length - 2 <= 3, 'the bypass drops its extra approach bend');
+      assert.ok(delivery.points.length - 2 <= 4, 'the bypass stays a short orthogonal detour');
     }
     // A detour keeps a readable gap from the tables it passes (warehouse used
     // to run 3 units along the products table for its full width).

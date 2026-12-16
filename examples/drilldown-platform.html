@@ -8185,21 +8185,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <desc id="archify-diagram-description">Single-child sample: click Integrations to open the sibling architecture HTML</desc>
         <!-- Definitions -->
         <defs>
-          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
             <polygon points="0 0, 10 3.5, 0 7" class="m-default" />
           </marker>
-          <marker id="arrowhead-emphasis" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <marker id="arrowhead-emphasis" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
             <polygon points="0 0, 10 3.5, 0 7" class="m-emphasis" />
           </marker>
-          <marker id="arrowhead-security" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <marker id="arrowhead-security" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
             <polygon points="0 0, 10 3.5, 0 7" class="m-security" />
           </marker>
-          <marker id="arrowhead-dashed" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <marker id="arrowhead-dashed" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
             <polygon points="0 0, 10 3.5, 0 7" class="m-dashed" />
           </marker>
           <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
             <path d="M 40 0 L 0 0 0 40" class="c-grid" stroke-width="0.5"/>
           </pattern>
+          <clipPath id="automatic-crossover-flush" clipPathUnits="userSpaceOnUse">
+            <path d="M0 0h900v420h-900zM50 160h150v70h-150zM300 160h160v70h-160zM560 160h190v70h-190zM300 300h160v70h-160z" clip-rule="evenodd"/>
+          </clipPath>
         </defs>
         <style>
           svg[data-node-ui] [data-node-id] > rect:not(.c-mask) { stroke-width: 1.25px; }
@@ -8231,15 +8234,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 200 195 L 300 195" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 200 195 L 300 195" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="butt" stroke-linejoin="round" pointer-events="none" clip-path="url(#automatic-crossover-flush)"/>
           <path data-edge-from="portal" data-edge-to="core" data-edge-label="HTTPS" data-edge-key="0" data-composition-points="200,195;300,195" data-composition-crossover="halo" data-composition-independent="true" d="M 200 195 L 300 195" class="a-emphasis" data-animate="edge" style="--step:0" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 460 195 L 560 195" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 460 195 L 560 195" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="butt" stroke-linejoin="round" pointer-events="none" clip-path="url(#automatic-crossover-flush)"/>
           <path data-edge-from="core" data-edge-to="integrations" data-edge-label="webhooks" data-edge-key="1" data-composition-points="460,195;560,195" data-composition-crossover="halo" data-composition-independent="true" d="M 460 195 L 560 195" class="a-dashed" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 380 230 L 380 300" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 380 230 L 380 300" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="butt" stroke-linejoin="round" pointer-events="none" clip-path="url(#automatic-crossover-flush)"/>
           <path data-edge-from="core" data-edge-to="store" data-edge-label="SQL" data-edge-key="2" data-composition-points="380,230;380,300" data-composition-crossover="halo" data-composition-independent="true" d="M 380 230 L 380 300" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
@@ -8302,15 +8305,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <!-- Connection labels -->
         <g data-detail="context" data-edge-from="portal" data-edge-to="core" data-edge-label="HTTPS" data-edge-key="0">
-          <rect x="233" y="175" width="34" height="14" rx="3" class="c-mask"/>
+          <rect x="232" y="175" width="36" height="14" rx="4" class="c-mask"/>
           <text x="250" y="185" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">HTTPS</text>
         </g>
         <g data-detail="context" data-edge-from="core" data-edge-to="integrations" data-edge-label="webhooks" data-edge-key="1">
-          <rect x="485.8" y="175" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="510" y="185" class="t-edge-dashed" font-size="10" font-weight="500" textLength="44.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">webhooks</text>
+          <rect x="484.8" y="175" width="50.4" height="14" rx="4" class="c-mask"/>
+          <text x="510" y="185" class="t-edge-dashed" font-size="10" font-weight="500" textLength="46.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">webhooks</text>
         </g>
         <g data-detail="context" data-edge-from="core" data-edge-to="store" data-edge-label="SQL" data-edge-key="2">
-          <rect x="365" y="234" width="30" height="14" rx="3" class="c-mask"/>
+          <rect x="365" y="234" width="30" height="14" rx="4" class="c-mask"/>
           <text x="380" y="244" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">SQL</text>
         </g>
 

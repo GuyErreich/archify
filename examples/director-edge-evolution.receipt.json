@@ -13,8 +13,8 @@
   },
   "extras": [],
   "artifact": {
-    "sha256": "df4b95ab8246d29345ef98168426da0d400dae7333b53095cf4af71d682611d3",
-    "bytes": 1272531
+    "sha256": "e248bbec98c333e237831742eaad8cf7ff9f2a8c9580315921f15812109ee35b",
+    "bytes": 1272807
   },
   "validation": {
     "checksPassed": 9,

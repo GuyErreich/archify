@@ -1228,7 +1228,7 @@ test('architecture: showcase rejects a connection label that leaves the canvas',
   const { code, stderr } = render('architecture', offCanvasLabelDocument());
   assert.notEqual(code, 0, `expected non-zero exit; stderr:\n${stderr}`);
   assert.match(stderr, /\[composition\/label-canvas-containment\] showcase architecture label "a very long edge label that runs off the canvas" on connections\[0\] id "left-to-right"/);
-  assert.match(stderr, /extends past the right edge by 37\.8px/);
+  assert.match(stderr, /extends past the right edge by 38\.8px/);
   assert.match(stderr, /viewBox 720x400/);
   assert.match(stderr, /labelAt.*labelDx.*labelDy.*labelSegment/);
 });

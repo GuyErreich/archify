@@ -149,7 +149,7 @@ test('band search checks the rotated marker shape, ignores null markers and resp
   const [label] = scene.labels;
   const marker = arrowheadTriangle([52, 53], [41, 41], 2);
   const center = { ...label, x: 45, y: 46.5 };
-  const beside = { ...label, x: 40, y: 53.5 };
+  const beside = { ...label, x: 29, y: 46.5 };
   assert.equal(maskCoversArrowhead(center, marker), true);
   assert.equal(rectsOverlap(beside, marker.bounds), true);
   assert.equal(maskCoversArrowhead(beside, marker), false);
@@ -158,7 +158,7 @@ test('band search checks the rotated marker shape, ignores null markers and resp
   const [placed] = placeAutomaticLabels(scene);
   assert.deepEqual([placed.x, placed.y], [beside.x, beside.y]);
 
-  const protectedEndpoints = new Map([[0, [{ x: 39, y: 54, width: 2, height: 2 }]]]);
+  const protectedEndpoints = new Map([[0, [{ x: 28, y: 46, width: 2, height: 2 }]]]);
   assert.equal(placeAutomaticLabels({ ...scene, protectedEndpoints })[0], label);
 });
 
